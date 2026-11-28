@@ -445,3 +445,15 @@ Kattavuus Pelaajalle (mitä EI kutsuta avauksessa; V8 precise coverage). Työkal
 - **Seuraava vipu on auth-haun alku (5,9 s):** sen siirtäminen ennen raskaita skriptejä vaatii (1) Auth-polun tavujen laiskaksi siirron (kattavuus, ~0,5 s / 100 kt ennen authia) ja (2) gapi/popupRedirectResolver pois (−0,7 s, gapi-A/B). Vaihe 0 -suunnitelmat: `docs/VAIHE0_PELAAJA_KATTAVUUS.md` ja `docs/VAIHE0_PELAAJA_MODULAARINEN_AUTH.md`. **Tavoite TTI 7,7 → < 5 s.**
 
 **Mittarin huomautus.** A/B-skriptin vartija ⚠ "Dokumentin koko eroaa 7,6× (A suurempi) … vertailu on sekoittunut" laukesi — oikein, ja tässä ajossa **odotettu** (pääskriptin irrotus on muutoksen tarkoitus; kanavat olivat oikeat). Jatkossa `ab_vuorotellen.js --odotettu-dokero="<syy>"` (PR #1344) kirjaa syyn (`ℹ … ODOTETTU`, `meta.odotettu_dokero`) eikä merkitse vertailua sekoittuneeksi; vartija ennallaan ilman valintaa.
+
+### 19.8 A/B-tulos — K1: sv-libikartat vain sv-kielellä (#1350), 28.11.2026
+
+**Ajo:** `ab_2026-11-28T21-38-15` (Tero, staging; vuorotteleva A/B, `--sivut=pelaaja --profiilit=puhelin`). **A = ennen** (`vertailu/ennen-k1` = `80a60a2f`, main ennen #1350:tä; haara poistettu A/B:n jälkeen), **B = jälkeen** (`08fa8bff`, #1350).
+
+| Profiili · tila | Mittari | B−A | Tulkinta |
+|---|---|---|---|
+| puhelin · kylmä | auth-haun alku | **−375 ms** | johdonmukainen (sama suunta kaikilla kierroksilla) |
+| puhelin · kylmä | interaktiivinen (TTI) | **−328 ms** | johdonmukainen |
+| puhelin · kylmä | siirretyt tavut | 1,04 → **0,98 MB** | −~0,06 MB (≈ −70 kt koodattua `tm_lib_i18n` + `tm_teknistaktiset_sv`) |
+
+**Päätelmä.** K1 **hyväksytty** (yhteissuunnitelman portti K1 ≥ −0,25 s auth-alussa ja interaktiivisessa ylittyi molemmissa). Mitattu vaikutus (−0,33…−0,38 s) vastaa arviota (−0,36 s, ~0,5 s / 100 kt ennen authia, §19.3) → kokonaisarvio TTI-vivuista ei muutu. Kielilisä-malli (sv ladataan vain `tm_lang = sv`) on nyt tuotantokelpoisesti käytössä Pelaajassa ja ottaa käyttöön deploy-muotoisen laiska-testimallin, jota B tarvitsee. Seuraava: Teron kattavuusajo (1b) → B-prototyyppi.

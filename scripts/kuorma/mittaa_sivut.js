@@ -225,8 +225,7 @@ async function main(argv, deps) {
       const s = SIVUT[sivuAvain]; let tila;
       if (s.rooli) {
         if (!(s.rooli in tilat)) {
-          let t = M.haeTunnus(tunnukset, s.rooli, o.seura);
-          if (t && s.rooli === 'pelaaja') { const pid = M.haePalloId(tunnusTeksti, o.seura); t = pid ? Object.assign({ palloId: pid }, t) : null; }
+          const t = M.kirjautumisTunnus(tunnukset, tunnusTeksti, s.rooli, o.seura);
           if (!t && s.rooli === 'pelaaja') { virhe('  ⚠ Pelaajan PalloID + PIN -tunnusta ei löydy (seura ' + o.seura + ') — pelaaja-sivu mitataan KIRJAUTUMATTOMANA (vain kirjautumisnäkymä). Luo tunnus: generoi_aineisto.js --pin-pelaaja (tai --vain-pinit).'); tilat[s.rooli] = null; }
           else if (!t) { virhe('Tunnusta ei löydy (rooli ' + s.rooli + ', seura ' + o.seura + ').'); await selain.close(); return 2; }
           else { kirjaa('  kirjaudutaan: rooli ' + s.rooli); try { const kohde = s.pelaajaHaku ? {} : null; tilat[s.rooli] = await kirjaudu(selain, o.url, t, token, tunnukset, s.tiedosto, kohde); if (kohde) kohteet[s.rooli] = kohde; } catch (e) { virhe('  ' + e.message); await selain.close(); return 1; } }
