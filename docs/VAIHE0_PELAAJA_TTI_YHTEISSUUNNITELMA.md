@@ -77,3 +77,8 @@ Jos B-prototyyppi epäonnistuu (< −1,5 s tai pääskriptin ylätaso riippuu ki
 3. **Tuotantomittaus:** ei automaattista mittausta tuotannossa; Tero mittaa käsin kerran (ohje §6) ennen kuin "< 5 s" kirjataan saavutetuksi.
 
 **Aloitus:** K1 (kaista Tero) — toteutus omassa PR:ssään. K1:n rajaus tarkentui toteutuksessa: `tm_tt_sv_valinta.js` (2,1 kt) jätettiin ajettavaksi (kestää puuttuvan kartan, eikä siirto olisi säästänyt kuin 2 kt); K1 = `tm_lib_i18n.js` + `tm_teknistaktiset_sv.js` (~70 kt gz).
+
+## 8. Toteutusseuranta (28.11.2026)
+
+- **K1 — valmis ja hyväksytty** (#1350, A/B `ab_2026-11-28T21-38-15`): auth-alku **−375 ms**, interaktiivinen **−328 ms**, johdonmukainen; tavut 1,04 → 0,98 MB. Portti (≥ −0,25 s, §6) ylittyi; arvio −0,36 s osui. Yksityiskohdat: `docs/KYLMA_AVAUS_DIAGNOOSI.md` §19.8. Vertailuhaara `vertailu/ennen-k1` poistettu.
+- **1b Kattavuusajo — odottaa uudelleenajoa.** Ensimmäinen ajo (`kattavuus_skriptit.js --sivu=pelaaja`) kaatui "kirjautuminen epäonnistui (auth/invalid-login-credentials)": skripti haki tunnuksen ilman PalloIDtä → jaettu kirjautumisfunktio putosi sähköposti+salasana-polulle. Korjattu: `mittaus_lib.kirjautumisTunnus` (PalloID + PIN → `pelaajaKirjaudu` → custom token) on nyt yhteinen `mittaa_sivut.js`:lle ja `kattavuus_skriptit.js`:lle; testit varmistavat PalloIDn välityksen ja ettei skripti kutsu `signInWithEmailAndPassword`ia. **B-prototyyppi (vaihe 2) odottaa kattavuusajoa.**

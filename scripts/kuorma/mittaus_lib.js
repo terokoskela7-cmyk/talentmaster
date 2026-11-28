@@ -99,6 +99,11 @@ function haePalloId(teksti, seuraNro) {
 }
 /** Tunnus roolille ja seuranumerolle ("vp", 1 → vp.s01@kuorma.test). → { email, salasana } tai null. */
 function haeTunnus(map, rooli, seuraNro) { const e = rooli + '.s' + String(seuraNro).padStart(2, '0') + '@kuorma.test'; return map.has(e) ? { email: e, salasana: map.get(e) } : null; }
+/** Kirjautumistunnus rooliin — YKSI polku mittaa_sivut.js:lle ja kattavuus_skriptit.js:lle. Pelaaja = PalloID + PIN ({ palloId, email, salasana=PIN } → pelaajaKirjaudu → custom token; EI sähköposti+salasana-kirjautumista); puuttuva PalloID → null. Muut roolit: { email, salasana }. */
+function kirjautumisTunnus(map, tunnusTeksti, rooli, seuraNro) {
+  const t = haeTunnus(map, rooli, seuraNro); if (!t || rooli !== 'pelaaja') return t;
+  const pid = haePalloId(tunnusTeksti, seuraNro); return pid ? Object.assign({ palloId: pid }, t) : null;
+}
 function piilota(teksti, map) { let s = String(teksti == null ? '' : teksti); for (const p of (map instanceof Map ? map.values() : map || [])) if (p) s = s.split(p).join('***'); return s; }
 
 /** Vain stagingin Hosting (live tai kanava): https://talentmaster-staging[--kanava-tunniste].web.app. Tuotanto ja kaikki muu hylätään. */
@@ -157,4 +162,4 @@ function dokumenttiKokoVaroitus(koot) {
   return 'Dokumentin koko eroaa ' + (r > 1 ? r.toFixed(1) + '× (A suurempi)' : (1 / r).toFixed(1) + '× (B suurempi)') + ' (A ' + Math.round(a / 1024) + ' kt, B ' + Math.round(b / 1024) + ' kt purettuna) — kanavat eivät ole samaa deploy-muotoa; A/B-vertailu on sekoittunut. Deployaa molemmat saman deploy-muunnoksen (versiotiiviste) läpi.';
 }
 
-module.exports = { odottavatUrlit, silmukkaTeksti, odottavatLataukset, MITTAUS_EI_VALMIS, MITTAUS_TTI_ENNEN_AUTHIA, kirjautumisAlaraja, tarkistaTtiAuthiin, dokumenttiKokoVaroitus, RAJAT, rajaAika, rajaLuvut, tilasto, mediaani, prosenttipiste, laskeInteraktiivinen, firestoreDokKoko, nimiKoko, arvoKoko, kustannus, lueTunnukset, haeTunnus, haePalloId, piilota, kanavaUrlSallittu, parsiFunktioLoki };
+module.exports = { kirjautumisTunnus, odottavatUrlit, silmukkaTeksti, odottavatLataukset, MITTAUS_EI_VALMIS, MITTAUS_TTI_ENNEN_AUTHIA, kirjautumisAlaraja, tarkistaTtiAuthiin, dokumenttiKokoVaroitus, RAJAT, rajaAika, rajaLuvut, tilasto, mediaani, prosenttipiste, laskeInteraktiivinen, firestoreDokKoko, nimiKoko, arvoKoko, kustannus, lueTunnukset, haeTunnus, haePalloId, piilota, kanavaUrlSallittu, parsiFunktioLoki };

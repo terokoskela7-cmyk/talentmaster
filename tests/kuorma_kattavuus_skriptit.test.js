@@ -3,6 +3,8 @@ import { describe, it, expect } from 'vitest';
 import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
 const K = require('../scripts/kuorma/kattavuus_skriptit.js');
+const M = require('../scripts/kuorma/mittaus_lib.js');
+const fs = require('fs'), os = require('os'), path = require('path');
 
 // lähde: 100 merkkiä; ylätaso 0–100; sisäfunktiot: a 20–50, b 60–90
 const lahde = 'window.tmX = {};\n' + 'x'.repeat(83);   // 100
@@ -62,5 +64,27 @@ describe('kattavuus_skriptit', () => {
     const f = [{ functionName: '', ranges: [{ startOffset: 0, endOffset: 100, count: 1 }] }, { functionName: '', ranges: [{ startOffset: 20, endOffset: 40, count: 2 }] }];
     const a = K.analysoiSkripti('0123456789'.repeat(10), f);
     expect(a.kutsutut_nimet).toEqual(['(anon@20) 012345678901234567890123456789012345678901234567×2']); expect(a.kutsuttuja).toBe(1);
+  });
+  describe('pelaajan kirjautuminen = PalloID + PIN (ei sähköposti+salasana)', () => {
+    const TEKSTI = '# x\npelaaja.s01@kuorma.test\t1234\tpelaaja\t1\tSYNT0100001\nvp.s01@kuorma.test\tSalasana1\tvp\t1\n';
+    it('kirjautumisTunnus: pelaaja → { palloId, email, salasana=PIN }; ilman PalloIDtä → null; muu rooli → vain { email, salasana }', () => {
+      const m = M.lueTunnukset(TEKSTI);
+      expect(M.kirjautumisTunnus(m, TEKSTI, 'pelaaja', 1)).toMatchObject({ palloId: 'SYNT0100001', salasana: '1234' });
+      expect(M.kirjautumisTunnus(m, TEKSTI.replace('\tSYNT0100001', ''), 'pelaaja', 1)).toBeNull();
+      expect(M.kirjautumisTunnus(m, TEKSTI, 'vp', 1).palloId).toBeUndefined();
+    });
+    it('main --sivu=pelaaja: kirjautumiseen välitetään palloId (→ pelaajaKirjaudu), ei pelkkää sähköposti+salasanaa', async () => {
+      const kansio = fs.mkdtempSync(path.join(os.tmpdir(), 'katt-')), tf = path.join(kansio, 'tunnukset.txt'); fs.writeFileSync(tf, TEKSTI);
+      const nahdyt = []; const sivu = { goto: async () => {}, waitForFunction: async () => {}, evaluate: async (f, t) => { nahdyt.push(t); return { ok: false, koodi: 'testi-pysayta' }; } };
+      const ctx = { addInitScript: async () => {}, newPage: async () => sivu, close: async () => {} };
+      const pw = { chromium: { launch: async () => ({ newContext: async () => ctx, close: async () => {} }) } };
+      const v = [];
+      const koodi = await K.main(['--url=https://talentmaster-staging--k.web.app', '--sivu=pelaaja', '--tunnukset=' + tf], { virhe: (x) => v.push(x), kirjaa: () => {}, env: { STAGING_APPCHECK_DEBUG_TOKEN: 'x', TM_CHROME_PATH: '/x' }, playwright: pw });
+      expect(koodi).toBe(1); expect(nahdyt).toHaveLength(1); expect(nahdyt[0].palloId).toBe('SYNT0100001'); expect(nahdyt[0].salasana).toBe('1234');
+      expect(v.join('\n')).toMatch(/testi-pysayta/); expect(v.join('\n')).not.toMatch(/1234/);
+    });
+    it('vartija: kattavuus_skriptit.js ei itse kutsu signInWithEmailAndPassword (pelaajaroolille kirjaudutaan mittaa_sivut.kirjaudu-polulla)', () => {
+      expect(fs.readFileSync(path.join(__dirname, '../scripts/kuorma/kattavuus_skriptit.js'), 'utf8')).not.toContain('signInWithEmailAndPassword');
+    });
   });
 });

@@ -92,7 +92,7 @@ async function main(argv, deps) {
   if (!S.PROFIILIT[o.profiili] || !S.SIVUT[o.sivu] || !(o.rooli || S.SIVUT[o.sivu].rooli)) { virhe('Tuntematon profiili/sivu tai sivu ei vaadi kirjautumista.'); return 2; }
   if (!env.STAGING_APPCHECK_DEBUG_TOKEN) { virhe('STAGING_APPCHECK_DEBUG_TOKEN puuttuu ympäristöstä (ei repoon, ei tulosteeseen).'); return 2; }
   let tunnusTeksti, tunnukset; try { tunnusTeksti = fs.readFileSync(o.tunnukset, 'utf8'); tunnukset = M.lueTunnukset(tunnusTeksti); } catch (e) { virhe('Tunnustiedostoa ei voitu lukea (' + o.tunnukset + ').'); return 2; }
-  const t = M.haeTunnus(tunnukset, (o.rooli || S.SIVUT[o.sivu].rooli), o.seura); if (!t) { virhe('Tunnusta ei löydy (rooli ' + (o.rooli || S.SIVUT[o.sivu].rooli) + ', seura ' + o.seura + ').'); return 2; }
+  const t = M.kirjautumisTunnus(tunnukset, tunnusTeksti, (o.rooli || S.SIVUT[o.sivu].rooli), o.seura); if (!t) { virhe('Tunnusta ei löydy (rooli ' + (o.rooli || S.SIVUT[o.sivu].rooli) + ', seura ' + o.seura + (o.rooli === 'pelaaja' || (!o.rooli && o.sivu === 'pelaaja') ? '; pelaajalle PalloID + PIN — generoi_aineisto.js --pin-pelaaja' : '') + ').'); return 2; }
   const chromePolku = env.TM_CHROME_PATH || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].find((p) => fs.existsSync(p));
   const { chromium } = d.playwright || require('playwright-core'), selain = await chromium.launch({ executablePath: chromePolku, args: ['--no-sandbox', '--hide-scrollbars'] }), token = env.STAGING_APPCHECK_DEBUG_TOKEN;
   try {
