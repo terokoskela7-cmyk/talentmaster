@@ -65,3 +65,25 @@ Tarvitsee pelaajatunnuksen `.briefit/staging_tunnukset.txt`:ssä (`generoi_ainei
 - **Ylätason sivuvaikutukset** (rekisteröinti `window`-asetuksina) → jokainen erä typeof-vartioilla + deploy-muodon testillä; `tm_mediaviesti` erikseen.
 - **Pelaajalla ei ole laiskoja portteja nyt** (§19.6) → laiska-malli on uusi infrastruktuuri Pelaajalle (#1328-oppi: portit `DOMContentLoaded`issa, testit deploy-muodossa).
 - Ei kosketa: PIN/kutsulinkki, SW-päivitys, sv-tekstit (K1 vain siirtää lataushetkeä).
+
+## 7. Tulos: kirjautunut Tänään -kattavuus (mitattu 29.11.2026, kuorma, puhelin, seura 1)
+
+Ajo: `kattavuus_skriptit.js --sivu=pelaaja --profiili=puhelin --seura=1 --lisaodotus=6000` (PalloID + PIN → `pelaajaKirjaudu`, korjaus #1351), staging-kanava `kuorma-7tm6a9na`. Tulos Teron koneella `mittaus_tulokset/kattavuus_pelaaja/` (`kattavuus.json` + `.txt`; ei repossa).
+
+**61 omaa skriptiä: EI_KUTSUTTU 21 kpl / 173 kt gz · VAHAN 0 · KAYTOSSA 40 kpl / 426 kt gz.** (§1:n kirjautumisnäkymä: 34 / 336 kt EI_KUTSUTTU → kirjautuneena 13 skriptiä / 163 kt tulee käyttöön, kuten odotettu.)
+
+**K2-arvio vahvistui summana** (173,6 kt arvio vs. 173 kt mitattu), mutta **koostumus eroaa**:
+- *Pysyy käytössä (ei K2:ssa):* `tm_eerikkila_normit` 38 kt (2/77 funktiota: vain `raeKvartaali`×7), `docs/testit_indeksit` 19 kt (5/30), `tm_mediaviesti` 14 kt (3/43), `tm_tukitavoitteet`/`tm_joukkuejakso`/`tm_taman_tueksi`/`tm_idp_pelaaja(_dok)` (kutsuttu Tänäänissä).
+- *Uutena ei-kutsuttuna (ei §2:ssa K2:ksi):* `tm-microcycles` 16 kt (0/11), `tm_viikkokatsaus` 6,5, `tm_ennatykset` 6,3, `tm_tekniikka` 7,5, `tm_fyysinen` 5,8, `tm_normisto` 5, `tm_havaintohistoria` 5,5, `tm_ilmoitus_lista` 5, `tm_kortti_rubriikit` 3,5, `tm_kaavio_*` (render 5,8 / policy 5,4 / konsepti 2,7), `tm_piirros` 5,5, `tm_reitin_valinta` 7,7.
+- Mitattu EI_KUTSUTTU-joukko on siis perusta (ei §2:n ryhmittely) — mutta **ei-kutsuttu ≠ turvallinen siirtää** (ks. rajaukset).
+
+### 7.1 Rajaukset vaiheen 2 / laiskan joukon määrittelyyn (PM 29.11.)
+
+| Skripti | Päätös | Perustelu |
+|---|---|---|
+| `tm_verkko.js` (2,6 kt) | **Vaihe 1** (pysyy ennen authia) | verkkokatkokäsittely; 0 kutsua vain koska katkoa ei ollut ajossa — pois siirto jättäisi katkon käsittelemättä |
+| `tm_idp.js` (13,5) + `tm_piirros.js` (5,5) | **Laiskaksi vain, jos** Polku/Näyttö/IDP-render **varmistaa ryhmän ENNEN piirtoa** (`varmista()`-portti; ei `typeof`-fallbackia) | §28-kypsyysvahti: `tm_koti_luvut.js:182`, `tm_tukitavoitteet.js:190` ja `tm_fyysinen.js` lukevat `idpKypsyysEstetty`/`IDP_KYPSYYS_GATED` `tm_idp`:stä, ja puuttuva funktio tuottaa **`false` = ei estetty (fail-open)**. Laiska lataus ilman porttia voisi siis näyttää PRE/LAH-pelaajalle gated-sisältöä. Pakollinen testi: kylmä avaus → suoraan Polku → kypsyysvahti aktiivinen (gated-osa-alue estetty) |
+| `tm-demo.js` (4,4) | **Pois tuotantolatauksesta** | Selvitetty: tiedosto on TMBus-demopaneeli (`?demo` tai `localStorage['tm-demo-panel']==='on'`); **ei vie yhtään `window`-nimeä, eikä yksikään Pelaajan/libien viite käytä sitä**. Pelaajan `_isDemoUser` on eri mekanismi (muistinvarainen demopelaaja), ei tarvitse tiedostoa. Malli: Master lataa sen vain demo-tilassa (`TalentMaster_Master_v16.html:246–255`). Toteutus: ehdollinen latauskoukku (`?demo`/tallennettu lippu) deploy-muunnoksessa; SW-allowlist (`sw_pelaaja.js:60`) ennallaan. K0-PR |
+| `tm_eerikkila_normit` (38 kt) | **Huomio jatkoon** | KAYTOSSA mutta 2/77 funktiota (vain `raeKvartaali`) → pilkkominen myöhemmin: pieni `raeKvartaali`-osa vaiheeseen 1, muu laiskaksi. Ei tässä erässä |
+
+**Vaiheiden 1/2 jako B-prototyypille** (kattavuuden KAYTOSSA/EI_KUTSUTTU perusteella): vaihe 1 = SDK (app, app-check, auth, firestore, functions) + `tm_appcheck` + `tm_verkko` + `tm_lang` + K3-boot (kielipaketit) + pääskripti + P6; vaihe 2 = kaikki muu (KAYTOSSA-kirjastot ladataan taustalla, EI_KUTSUTTU-kirjastot laiskasti `varmista()`-portin takaa). Tarkempi jako ja prototyypin tulos: yhteissuunnitelma §9.
