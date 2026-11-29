@@ -1,0 +1,67 @@
+# TILAPÄINEN mittaus (poistetaan ennen mergeä): selaintestien kaatumisprosentti eri rinnakkaisuuksilla, 10 toistoa / variantti.
+name: chrome-vakaus-mittaus
+on:
+  push:
+    branches: [fix/ci-selaintestit-vakaus]
+    paths: ['.github/workflows/chrome-vakaus-mittaus.yml']
+jobs:
+  osat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 14
+      matrix:
+        variantti: [w3-n4, w2-n4, w1-n8]
+        toisto: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        osa: [1, 2, 3, 4, 5, 6, 7, 8]
+        exclude:
+          - { variantti: w3-n4, osa: 5 }
+          - { variantti: w3-n4, osa: 6 }
+          - { variantti: w3-n4, osa: 7 }
+          - { variantti: w3-n4, osa: 8 }
+          - { variantti: w2-n4, osa: 5 }
+          - { variantti: w2-n4, osa: 6 }
+          - { variantti: w2-n4, osa: 7 }
+          - { variantti: w2-n4, osa: 8 }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Chrome-testit (${{ matrix.variantti }} osa ${{ matrix.osa }})
+        env:
+          TM_CHROME_TESTS: '1'
+        run: |
+          v='${{ matrix.variantti }}'; w="${v%%-*}"; w="${w#w}"; n="${v##*-n}"
+          s=$(date +%s)
+          TM_CHROME_PATH="$(which google-chrome)" npx vitest run $(cat .github/chrome_testit.txt) --shard=${{ matrix.osa }}/$n --maxWorkers=$w || r=$?
+          echo "KESTO $v osa ${{ matrix.osa }}: $(( $(date +%s) - s )) s"
+          exit ${r:-0}
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        variantti: [w3, w1]
+        toisto: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Laiska deploy-muodossa (${{ matrix.variantti }})
+        env:
+          TM_CHROME_TESTS: '1'
+          TM_DEPLOY_MUOTO: '1'
+        run: |
+          w="${{ matrix.variantti }}"; w="${w#w}"; s=$(date +%s)
+          TM_CHROME_PATH="$(which google-chrome)" npx vitest run $(cat .github/chrome_laiska_deploy.txt) --maxWorkers=$w || r=$?
+          echo "KESTO deploy w$w: $(( $(date +%s) - s )) s"
+          exit ${r:-0}
