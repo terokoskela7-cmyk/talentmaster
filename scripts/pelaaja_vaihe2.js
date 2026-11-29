@@ -1,0 +1,108 @@
+'use strict';
+/* PELAAJA · B-PROTOTYYPPI — kaksivaiheinen lataus (yhteissuunnitelma §4 vaihe 2; EI MENE TUOTANTOON ilman A/B-porttia).
+   Hypoteesi (KYLMA_AVAUS §19.8, VAIHE0_PELAAJA_KATTAVUUS §3/§7): Pelaajan auth alkaa vasta kun KAIKKI skriptit on ladattu ja ajettu (_initFirebase DOMContentLoadedissa, deferatut ennen sitä).
+   Muunnos (DEPLOY-muoto, opt-in `TM_PELAAJA_VAIHE2=1` versiotiiviste.js:ssä; oletuksena EI muutu mikään):
+     VAIHE 1 (pysyy `defer`-tageina, ennen DOMContentLoadedia): Sentry, SDK:t, tm_appcheck, tm_verkko, tm_lang (+ kielipaketit), pääskripti, P6 → `_initFirebase` + auth käynnistyvät ilman muita kirjastoja.
+     VAIHE 2: kaikki muut lib/*.js + harjoitelogiikka_v4 + tm-bus + tm_why_lauseet + docs/testit_indeksit → `tm_pelaaja_vaihe2.js` lataa ne taustalla (`async=false`: rinnakkaishaku, suoritus järjestyksessä) heti pääskriptin jälkeen; `<link rel=preload>` aloittaa haun jo jäsennyksessä.
+     PIN-näkymä piirretään uudelleen kun vaihe 2 valmis ("Tällä viikolla" tarvitsee harjoitelogiikan).
+     PORTIT: (1) `_kaynnistaAppUI()` (kaikkien kirjautumisreittien yhteinen UI-käynnistys) odottaa vaihetta 2; (2) `draw()` kääritään — muu kuin lataus-/PIN-näkymä odottaa vaiheen 2 valmistumista (sama kuvio kuin tmLangValmis/tmLangLataa); sen jälkeen piirto kuten ennen. Kirjautumisnäkymä ei odota mitään.
+     tm-demo.js: ladataan vain `?demo` / `localStorage['tm-demo-panel']==='on'` (ei yhtään riippuvaa — VAIHE0_PELAAJA_KATTAVUUS §7.1).
+   EI toteutettu tässä (jatkoon): EI_KUTSUTTU-ryhmän laiska lataus `varmista()`-portin takaa (K2; tm_idp/tm_piirros vain portilla, §28-kypsyysvahti on fail-open ilman libiä). Prototyypissä KAIKKI vaihe 2 on ladattu ennen ensimmäistä Tänään-piirtoa → kypsyysvahti on aktiivinen. */
+const crypto = require('crypto');
+
+const SIVU = 'TalentMaster_Pelaaja_v7.html';
+const TIEDOSTO = 'tm_pelaaja_vaihe2.js';
+/** Vaihe 1:ssä pysyvät lib-skriptit (kaikki muut lib/*.js → vaihe 2). */
+const VAIHE1_LIB = ['lib/tm_appcheck.js', 'lib/tm_verkko.js', 'lib/tm_lang.js'];
+/** Muut paikalliset skriptit, jotka kuuluvat vaiheeseen 2 (juuressa / docs/). */
+const VAIHE2_MUUT = ['harjoitelogiikka_v4.js', 'tm-bus.js', 'tm_why_lauseet.js', 'docs/testit_indeksit.js'];
+const DEMO = 'tm-demo.js';
+const RE_TAGI = /<script src="([^"]+)" defer><\/script>/g;
+const polku = (src) => src.replace(/[?#].*$/, '');
+const vaihe2 = (src) => { const p = polku(src); return (/^lib\/[^/]+\.js$/.test(p) && VAIHE1_LIB.indexOf(p) < 0) || VAIHE2_MUUT.indexOf(p) >= 0 || p === DEMO; };
+
+function tiiviste(s) { return crypto.createHash('sha256').update(String(s).replace(/\r\n/g, '\n')).digest('hex').slice(0, 8); }
+
+/** Vaihe 2 -tiedoston sisältö (SRC = lataus- ja suoritusjärjestys, DEMO erikseen). */
+function lataajaJs(srcit, demoSrc, palauta) {
+  return `/* Pelaaja B-prototyyppi: vaiheen 2 lataaja (scripts/pelaaja_vaihe2.js generoi — älä muokkaa käsin). */
+(function () {
+  'use strict';
+  var SRC = ${JSON.stringify(srcit)}, DEMO = ${JSON.stringify(demoSrc)}, PALAUTA = ${JSON.stringify(palauta || [])};
+  var valmis = false, lupaus = null, virheet = [], tallessa = {};
+  /* NIMITÖRMÄYKSET: pääskripti ja jokin vaiheen 2 kirjasto määrittelevät saman globaalin nimen (esim. harjoitelogiikka_v4: _laskeStage, PANKKI). Ennen: kirjastot ajettiin ENNEN pääskriptiä → pääskriptin määrittely voitti. Nyt kirjastot ajetaan jälkeen → palautetaan pääskriptin versiot, jotta lopputila = ennen. */
+  function palauta() { PALAUTA.forEach(function (n) { if (tallessa[n] !== undefined) window[n] = tallessa[n]; }); }
+  function demoPaalla() { try { return /[?&]demo\\b/.test(location.search) || localStorage.getItem('tm-demo-panel') === 'on'; } catch (e) { return false; } }
+  function lataa() {
+    if (lupaus) return lupaus;
+    lupaus = new Promise(function (valmiina) {
+      var lista = SRC.slice(); if (DEMO && demoPaalla()) lista.push(DEMO);
+      var jaljella = lista.length; PALAUTA.forEach(function (n) { tallessa[n] = window[n]; });
+      function kuittaa() { if (--jaljella === 0) { palauta(); valmis = true; window.TM_VAIHE2_VIRHEET = virheet; valmiina(); } }
+      if (!jaljella) { valmis = true; valmiina(); return; }
+      lista.forEach(function (src) {   // async=false: haku rinnan, suoritus lisäysjärjestyksessä (kuten defer-ketju ennen)
+        var s = document.createElement('script'); s.src = src; s.async = false;
+        s.onload = kuittaa; s.onerror = function () { virheet.push(src); try { console.error('[vaihe2] lataus epäonnistui: ' + src); } catch (e) {} kuittaa(); };
+        document.head.appendChild(s);
+      });
+    });
+    return lupaus;
+  }
+  window.tmVaihe2Valmis = function () { return valmis; };
+  window.tmVaihe2Lataa = lataa;
+  /* Portti: muu kuin lataus-/PIN-näkymä piirretään vasta kun vaihe 2 on ajettu. Pääskriptin draw() on globaali funktiodeklaraatio → bare draw()-kutsut osuvat tähän. */
+  var vanhaDraw = window.draw;
+  if (typeof vanhaDraw === 'function') window.draw = function () {
+    if (!valmis && typeof _sc === 'string' && _sc !== 'lataa' && _sc !== 'pin') { lataa().then(function () { window.draw(); }); return; }
+    return vanhaDraw.apply(this, arguments);
+  };
+  /* Portti 2: sovelluksen käynnistys (_kaynnistaAppUI: kaikkien kirjautumisreittien — PIN, sähköposti, huoltaja, demo — yhteinen kohta; kutsuu mm. tmPhvTila/_laskeStage) odottaa vaihetta 2.
+     Firestore-luvut (pelaajadokumentti jne.) ehtivät silti rinnakkain kirjastojen haun kanssa — portti on vasta ennen UI:n käynnistystä, ei ennen dataa. Löydös: pelkkä draw()-portti ei riitä (ReferenceError tmPhvTila demoKirjaudu → _kaynnistaAppUI -polulla). */
+  var vanhaApp = window._kaynnistaAppUI;
+  if (typeof vanhaApp === 'function') window._kaynnistaAppUI = function () {
+    if (!valmis) { var t = this, a = arguments; lataa().then(function () { window._kaynnistaAppUI.apply(t, a); }); return; }
+    return vanhaApp.apply(this, arguments);
+  };
+  /* PIN-näkymän "Tällä viikolla" -lohko lasketaan harjoitelogiikasta (vaihe 2) → ensipiirto ilman sitä näyttää oletussisällön. Kun vaihe 2 on valmis ja ollaan yhä PIN-näkymässä, piirretään uudelleen (draw ei nollaa _pin-syötettä; go() nollaisi). */
+  lataa().then(function () { if (typeof _sc === 'string' && _sc === 'pin' && typeof window.draw === 'function') window.draw(); });
+})();
+`;
+}
+
+/** Globaalit nimet, jotka pääskripti/P6 JA joku vaiheen 2 -skripti määrittelee (ylätason function/var/window.X=). let/const-törmäys heittäisi jo ennen (SyntaxError) → ei mukana. */
+function nimet(js) {
+  const n = new Set();
+  for (const m of js.matchAll(/^(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)/gm)) n.add(m[1]);
+  for (const m of js.matchAll(/^var\s+([A-Za-z_$][\w$]*)/gm)) n.add(m[1]);
+  for (const m of js.matchAll(/^\s*window\.([A-Za-z_$][\w$]*)\s*=(?!=)/gm)) n.add(m[1]);
+  return n;
+}
+function tormaykset(paaJs, lukija, srcit) {
+  const p = nimet(paaJs), ulos = new Set();
+  for (const src of srcit) { const t = lukija(polku(src)); if (t == null) continue; for (const x of nimet(t)) if (p.has(x)) ulos.add(x); }
+  return [...ulos].sort();
+}
+
+/** → { html, tiedosto: { nimi, js }, siirretyt: [src…] } tai { virhe }. html = deploy-muotoinen sivu (src-osoitteissa ?v). Idempotentti (jo muunnettu → ei muutu). */
+function muunna(html, opts) {
+  if (html.indexOf(TIEDOSTO) >= 0) return { html, tiedosto: null, siirretyt: [] };
+  const siirretyt = []; let demoSrc = null;
+  const ilman = html.replace(RE_TAGI, (all, src) => {
+    if (!vaihe2(src)) return all;
+    if (polku(src) === DEMO) { demoSrc = src; return ''; }
+    siirretyt.push(src); return '';
+  });
+  if (!siirretyt.length) return { virhe: 'vaihe 2: ei siirrettäviä skriptejä (sivun muoto muuttunut?)' };
+  const p6 = /<script src="tm_pelaaja_p6\.js\?v=[0-9a-f]{8}" defer><\/script>/.exec(ilman);
+  if (!p6) return { virhe: 'vaihe 2: P6-tagia (tm_pelaaja_p6.js) ei löydy — deploy-muunnos (LOHKOT_ULOS) ajettava ensin' };
+  const o = opts || {}, palauta = o.paaskripti && o.lukija ? tormaykset(o.paaskripti, o.lukija, siirretyt.concat(demoSrc ? [demoSrc] : [])) : [];
+  const js = lataajaJs(siirretyt, demoSrc, palauta), t = tiiviste(js);
+  const tagi = '<script src="' + TIEDOSTO + '?v=' + t + '" defer></script>';
+  const preload = siirretyt.map((s) => '<link rel="preload" as="script" href="' + s + '">').join('');
+  const j = ilman.indexOf('<head>') + 6; if (j < 6) return { virhe: 'vaihe 2: <head> puuttuu' };
+  const ulos = ilman.slice(0, j) + preload + ilman.slice(j);
+  const k = ulos.indexOf(p6[0]) + p6[0].length;
+  return { html: ulos.slice(0, k) + tagi + ulos.slice(k), tiedosto: { nimi: TIEDOSTO, js, t }, siirretyt, palauta };
+}
+
+module.exports = { muunna, tormaykset, nimet, lataajaJs, SIVU, TIEDOSTO, VAIHE1_LIB, VAIHE2_MUUT, vaihe2 };
