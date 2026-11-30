@@ -45,7 +45,7 @@ describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('V-KOTI B · s
       await p.reload(); await p.waitForFunction(() => window.__navOn !== undefined); // tila säilyy uudelleenlatauksessa
       expect(await p.locator('#nvSide .nv-tyokalut').count()).toBe(1); await p.locator('[data-nv-tyokalut]').click(); expect(await p.evaluate(() => localStorage.getItem('tm_valmentaja_nav_tyokalut'))).toBe('0');
       // + Havainto joka näkymässä (näkyvä, ylhäällä, avaa havainnon joukkue esivalittuna = openDrill('adar'))
-      for (const ws of NAKYMAT) { await p.evaluate((w) => setWs(w), ws); const n = await aktiivinenNakyma(p); expect(n.nakyma, ws).toBe(ws); const b = p.locator('#nvPlus .nv-plus'); expect(await b.isVisible(), ws).toBe(true); expect((await b.boundingBox()).y, ws).toBeLessThan(160); }
+      for (const ws of NAKYMAT) { await p.evaluate((w) => setWs(w), ws); const n = await aktiivinenNakyma(p); expect(n.nakyma, ws).toBe(ws); const b = p.locator('#nvPlus .nv-plus'); await b.waitFor({ state: 'visible', timeout: 10000 }); expect(await b.evaluate((e) => e.getBoundingClientRect().y), ws).toBeLessThan(160); }   /* CI 30.11.2026: boundingBox() palautti null kun näkymän uudelleenpiirto vaihtoi elementin isVisible():n ja sen välissä → yksi atominen luku */
       await p.locator('#nvPlus .nv-plus').click(); expect(await p.evaluate(() => window.__od)).toEqual(['adar']);
       // Joukkue-välilehdet vain Tilanne/Kausi-näkymissä
       await p.evaluate(() => setWs('pulse')); expect(await p.locator('#nvTabs .nv-v').allInnerTexts()).toEqual(['Tilanne', 'Kausi ja jaksot']); expect(await p.locator('#nvTabs .nv-v.on').innerText()).toBe('Tilanne');

@@ -106,6 +106,8 @@ async function masterPolku(selain, kieli) {
     + (kieli === 'sv' ? 'masterVaihdaKieli("sv");' : 'masterVaihdaKieli("fi");') + 'setWs("inbox");renderInbox();';
   await p.goto('file://' + sivu(lue('TalentMaster_Master_v16.html'), JUURI, { rooli: 'valmentaja', pohjat: false, kutsu: alku })); await p.waitForSelector('#probe-out', { state: 'attached', timeout: 20000 });
   expect(await p.locator('#probe-out').textContent()).toBe('ok');
+  /* Determinismi (CI-kuorma 30.11.2026): masterVaihdaKieli('sv') piirtää uudelleen vasta kielipakettien latauksen jälkeen; ilman odotusta Inbox kerättiin ajoittain ennen sitä (suomea sv-tilassa). lataa() palauttaa saman lupauksen → jatko ajetaan vasta kun vaihda():n render-callback on ajettu. */
+  await p.evaluate(() => window.tmKieliPaketit.lataa(window.tmNykyinenKieli())); await p.waitForFunction(() => window.tmKieliPaketit.valmis(), null, { timeout: 30000 });
   const toastit = async (vaihe) => { for (const t of await p.evaluate(() => window.__toastit.splice(0))) kerätyt.push({ vaihe: vaihe + ' [toast]', teksti: t }); await k(p, vaihe + ' [toast-wrap]', '#toast-wrap'); };
   // Inbox: rivit kaikissa tiloissa + ＋ klippi -nappi; Arkisto (suljettu)
   await k(p, 'Inbox-rivit', '#inboxList [data-viesti-tyyppi="klippi"], #mvKlippiNappi');
