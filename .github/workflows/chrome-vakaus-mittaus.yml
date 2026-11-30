@@ -1,4 +1,4 @@
-# TILAPÄINEN mittaus (poistetaan ennen mergeä): selaintestien kaatumisprosentti eri rinnakkaisuuksilla, 10 toistoa / variantti.
+# TILAPÄINEN mittaus (poistetaan ennen PR:ää): korjatun selaintestiketjun (CDN-välimuisti + oletusreitti) kaatumisprosentti, 10 toistoa. Askeleet = test.yml:n chrome-osat / chrome-laiska-deploy.
 name: chrome-vakaus-mittaus
 on:
   push:
@@ -7,23 +7,13 @@ on:
 jobs:
   osat:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 8
     strategy:
       fail-fast: false
       max-parallel: 10
       matrix:
-        variantti: [w3-n4, w2-n4, w1-n8]
         toisto: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
-        osa: [1, 2, 3, 4, 5, 6, 7, 8]
-        exclude:
-          - { variantti: w3-n4, osa: 5 }
-          - { variantti: w3-n4, osa: 6 }
-          - { variantti: w3-n4, osa: 7 }
-          - { variantti: w3-n4, osa: 8 }
-          - { variantti: w2-n4, osa: 5 }
-          - { variantti: w2-n4, osa: 6 }
-          - { variantti: w2-n4, osa: 7 }
-          - { variantti: w2-n4, osa: 8 }
+        osa: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -31,15 +21,19 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
-      - name: Chrome-testit (${{ matrix.variantti }} osa ${{ matrix.osa }})
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/cdn-valimuisti
+          key: cdn-valimuisti-${{ hashFiles('.github/cdn_valimuisti.txt') }}
+      - name: CDN-välimuistin esitäyttö
+        env:
+          TM_CDN_VALIMUISTI: ${{ runner.temp }}/cdn-valimuisti
+        run: node tests/helpers/cdn_valimuisti.mjs
+      - name: Chrome-testit (osa ${{ matrix.osa }}/4)
         env:
           TM_CHROME_TESTS: '1'
-        run: |
-          v='${{ matrix.variantti }}'; w="${v%%-*}"; w="${w#w}"; n="${v##*-n}"
-          s=$(date +%s)
-          TM_CHROME_PATH="$(which google-chrome)" npx vitest run $(cat .github/chrome_testit.txt) --shard=${{ matrix.osa }}/$n --maxWorkers=$w || r=$?
-          echo "KESTO $v osa ${{ matrix.osa }}: $(( $(date +%s) - s )) s"
-          exit ${r:-0}
+          TM_CDN_VALIMUISTI: ${{ runner.temp }}/cdn-valimuisti
+        run: TM_CHROME_PATH="$(which google-chrome)" npx vitest run $(cat .github/chrome_testit.txt) --shard=${{ matrix.osa }}/4
   deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -47,7 +41,6 @@ jobs:
       fail-fast: false
       max-parallel: 4
       matrix:
-        variantti: [w3, w1]
         toisto: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - uses: actions/checkout@v5
@@ -56,12 +49,17 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
-      - name: Laiska deploy-muodossa (${{ matrix.variantti }})
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/cdn-valimuisti
+          key: cdn-valimuisti-${{ hashFiles('.github/cdn_valimuisti.txt') }}
+      - name: CDN-välimuistin esitäyttö
+        env:
+          TM_CDN_VALIMUISTI: ${{ runner.temp }}/cdn-valimuisti
+        run: node tests/helpers/cdn_valimuisti.mjs
+      - name: Laiska-selaintestit deploy-muodossa
         env:
           TM_CHROME_TESTS: '1'
           TM_DEPLOY_MUOTO: '1'
-        run: |
-          w="${{ matrix.variantti }}"; w="${w#w}"; s=$(date +%s)
-          TM_CHROME_PATH="$(which google-chrome)" npx vitest run $(cat .github/chrome_laiska_deploy.txt) --maxWorkers=$w || r=$?
-          echo "KESTO deploy w$w: $(( $(date +%s) - s )) s"
-          exit ${r:-0}
+          TM_CDN_VALIMUISTI: ${{ runner.temp }}/cdn-valimuisti
+        run: TM_CHROME_PATH="$(which google-chrome)" npx vitest run $(cat .github/chrome_laiska_deploy.txt)
