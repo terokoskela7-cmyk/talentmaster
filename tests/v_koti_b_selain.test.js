@@ -21,6 +21,7 @@ const kaynnista = async (selain, opts, koko) => {
   await p.evaluate(() => (window.tmLaiska ? window.tmLaiska.varmista() : null)); await p.waitForFunction(() => !window.tmLaiska || window.tmLaiska.valmis(), null, { timeout: 30000 });
   return { sk, p, virheet };
 };
+const bb = async (l) => { await l.waitFor({ state: 'visible', timeout: 10000 }); return l.evaluate((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }); };   /* CI 30.11.2026: boundingBox() palautti null kun uudelleenpiirto vaihtoi elementin → odota näkyviin + yksi atominen luku */
 const aktiivinenNakyma = (p) => p.evaluate(() => ({ ws: _ws, nakyma: (document.querySelector('.ws-view.active') || {}).dataset && document.querySelector('.ws-view.active').dataset.view }));
 describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('V-KOTI B · selain', () => {
   let selain; const avaa = async () => { const { chromium } = require('playwright-core'); selain = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox', '--allow-file-access-from-files', '--hide-scrollbars'] }); };
@@ -75,14 +76,14 @@ describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('V-KOTI B · s
       const { sk, p } = await kaynnista(selain, { lippu: true, ryhmia: true }, { width: 390, height: 844 });
       expect(await p.locator('#mobTabbar').isVisible()).toBe(false); expect(await p.locator('#nvMob').isVisible()).toBe(true);
       expect((await p.locator('#nvMob > *').allInnerTexts()).map((x) => x.trim())).toEqual(['Koti', 'Kalenteri', '+', 'Pelaajat', 'Valikko']);
-      const plus = await p.locator('#nvMob .nv-mplus').boundingBox(), mob = await p.locator('#nvMob').boundingBox(); expect(plus.width).toBeGreaterThanOrEqual(56); expect(Math.abs(plus.x + plus.width / 2 - 195)).toBeLessThan(8);   // keskellä
+      const plus = await bb(p.locator('#nvMob .nv-mplus')), mob = await bb(p.locator('#nvMob')); expect(plus.width).toBeGreaterThanOrEqual(56); expect(Math.abs(plus.x + plus.width / 2 - 195)).toBeLessThan(8);   // keskellä
       await p.evaluate(() => window.__badge(3)); expect(await p.locator('#nvViesti .nv-mviesti').isVisible()).toBe(true); expect(await p.locator('#nvViesti .nv-badge').innerText()).toBe('3');
       expect(await p.locator('#nvSide').isVisible()).toBe(true);   // sivupalkki on drawer (ulkona kunnes avataan)
-      expect((await p.locator('#nvSide').boundingBox()).x).toBeLessThan(0);
-      await p.locator('#nvMob .nv-mitem').last().click(); await p.waitForTimeout(350); expect((await p.locator('#nvSide').boundingBox()).x).toBeGreaterThanOrEqual(-1);
+      expect((await bb(p.locator('#nvSide'))).x).toBeLessThan(0);
+      await p.locator('#nvMob .nv-mitem').last().click(); await p.waitForTimeout(350); expect((await bb(p.locator('#nvSide'))).x).toBeGreaterThanOrEqual(-1);
       const drawer = (await p.locator('#nvSide .nv-item:visible, #nvSide .nv-otsikko:visible').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim()); expect(drawer.some((x) => /^Joukkue/.test(x))).toBe(true); expect(drawer.some((x) => /^Ryhmät/.test(x))).toBe(true); expect(drawer.some((x) => /^Työkalut/i.test(x))).toBe(true); expect(drawer.some((x) => /^Asetukset/.test(x))).toBe(true);
       expect(drawer.some((x) => /^Koti|^Kalenteri|^Pelaajat|^Viestit/.test(x))).toBe(false);   // alapalkissa/yläkulmassa
-      await p.locator('#nvSide [data-nv="joukkue"]').click(); await p.waitForTimeout(350); await expect.poll(async () => (await aktiivinenNakyma(p)).nakyma, { timeout: 10000 }).toBe('pulse'); expect((await p.locator('#nvSide').boundingBox()).x).toBeLessThan(0);   // drawer sulkeutuu
+      await p.locator('#nvSide [data-nv="joukkue"]').click(); await p.waitForTimeout(350); await expect.poll(async () => (await aktiivinenNakyma(p)).nakyma, { timeout: 10000 }).toBe('pulse'); expect((await bb(p.locator('#nvSide'))).x).toBeLessThan(0);   // drawer sulkeutuu
       for (const ws of NAKYMAT) { await p.evaluate((w) => setWs(w), ws); expect(await p.locator('#nvMob .nv-mplus').isVisible(), ws).toBe(true); }
       await p.locator('#nvMob .nv-mplus').click(); expect(await p.evaluate(() => window.__od)).toEqual(['adar']);
       expect(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true); await sk.close();
@@ -108,7 +109,7 @@ describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('V-KOTI B · s
         const { sk, p } = await kaynnista(selain, { lippu: true, ryhmia: false, valitsin, kokoelmat }, koko); await p.waitForSelector('#sa-joukkue-valitsin', { state: 'attached' });
         const mobiili = koko.width < 800; if (mobiili) { await p.locator('#nvMob .nv-mitem').last().click(); await p.waitForTimeout(350); }
         const sel = p.locator('#sa-joukkue-valitsin'); expect(await sel.isVisible(), 'valitsin näkyy ' + koko.width).toBe(true);
-        const y = (await sel.boundingBox()).y, joukkue = await p.locator('#nvSide [data-nv="joukkue"]').boundingBox(); expect(y).toBeLessThan(joukkue.y);   // laidan ylälaidassa, valikon yläpuolella
+        const y = (await bb(sel)).y, joukkue = await bb(p.locator('#nvSide [data-nv="joukkue"]')); expect(y).toBeLessThan(joukkue.y);   // laidan ylälaidassa, valikon yläpuolella
         expect(await p.locator('.sb-seura').isVisible()).toBe(false);   // valitsin nimen tilalle
         if (process.env.TM_KUVAT === '1') { mkdirSync(join(JUURI, 'docs/ui-kuvat/v-koti-b'), { recursive: true }); await p.screenshot({ path: join(JUURI, `docs/ui-kuvat/v-koti-b/valitsin_${koko.width}_dark.png`) }); }
         await p.evaluate(() => { window.__r = { koti: 0, cal: 0, pulse: 0 }; }); await sel.selectOption('DEMO U14'); await p.waitForFunction(() => window.__r.koti > 0 && window.__r.cal > 0 && window.__r.pulse > 0, null, { timeout: 8000 });
