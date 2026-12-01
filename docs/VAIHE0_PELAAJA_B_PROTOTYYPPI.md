@@ -45,3 +45,48 @@ Portti: **auth-alku ≥ −1,5 s JA interaktiivinen ≥ −1,0 s**, deploy-muodo
 - Käyttökelpoisuus **oikealla kirjautuneella** polulla (PIN → Firestore → Tänään) stagingissa: paikallinen testi kattaa vain demo-polun. `kattavuus_skriptit.js --sivu=pelaaja` kuormakanavalla B:stä näyttää, mitä ajetaan ennen/jälkeen authin.
 - Jos portti ylittyy: seuraavat PR:t (jokainen oma + A/B): (1) tuotantokelpoinen vaihe 2 (lippu pois, deploy-muunnos versiotiiviste.js:ään oletukseksi), (2) K2 laiskaksi `varmista()`-portin takaa (`tm_idp`/`tm_piirros` §28), (3) K0 `tm-demo.js` pois, (4) M2 modulaarinen Auth.
 - Jos ei ylity: fallback K1 + K2 + M2 (~5,8–6,1 s, **ei alle 5 s**) — lisävipuina SDK-kevennys (firestore compat 98 kt).
+
+## 6. A/B 1.12.2026 (Tero, puhelin, 3 kierrosta AB/BA/AB, kylmä mediaani) + B2
+
+| | A (main) | B (vaihe 2) | B−A | per kierros |
+|---|---|---|---|---|
+| auth-haun alku | 5609 | 5401 | −208 | −237 / −226 / −237 |
+| 1. Firestore | 6347 | 6134 | −213 | johdonmukainen |
+| interaktiivinen | 7347 | 7306 | −41 | +360 / +188 / −210 (kohinaa) |
+| siirto | 0,98 MB | 0,92 MB | | |
+
+Portti (auth ≥ −1,5 s JA interaktiivinen ≥ −1,0 s) **ei ylity**. B on aktiivinen (siirto pienempi), mutta auth alkaa B:ssäkin vasta ~5,4 s:ssa → pullonkaula on vaiheessa 1 (SDK:t + pääskripti), ei vaiheen 2 kirjastoissa.
+
+### 6.1 B2 = ilman preloadia (tehty 1.12.)
+`muunna()` ei enää lisää 54 `<link rel=preload as=script>` -riviä (`scripts/pelaaja_vaihe2.js`); kaikki muu ennallaan. Staattinen testi vaatii nyt, ettei vaiheen 2 preload-hintejä ole (A:n oma fonttipreload säilyy). Staattiset + selaintestit (9) vihreinä, lint ok. **A/B B2:lla ajamatta (Tero: Deploy Staging, kanava kuorma-b).**
+
+### 6.2 Vaihe 1 ennen `auth_haku`-hetkeä — STAATTINEN erittely (B-build, `versiotiiviste.laske` + gzip -9 / gstatic-siirtokoko)
+Kaikki vaiheen 1 skriptit ovat `defer`: haku alkaa jäsennyksessä rinnan, mutta **suoritus on peräkkäin dokumenttijärjestyksessä** → pääskripti (ja siten auth) odottaa jokaista edellä olevaa.
+
+| # | Tiedosto | gz kt | raw kt | Osuus |
+|---|---|---|---|---|
+| – | HTML (`TalentMaster_Pelaaja_v7.html`) | 17,5 | 62,5 | 5 % |
+| 1 | Sentry CDN `bundle.min.js` 10.58.0 | 30,1 | – | 8 % |
+| 2 | `tm_sentry.js` | 2,7 | 6,7 | 1 % |
+| 3 | firebase-app-compat 9.22.1 | 9,3 | – | 2 % |
+| 4 | firebase-app-check-compat | 7,8 | – | 2 % |
+| 5 | firebase-auth-compat | 38,1 | – | 10 % |
+| 6 | **firebase-firestore-compat** | **100,7** | – | **27 %** |
+| 7 | firebase-functions-compat | 3,3 | – | 1 % |
+| 8 | `lib/tm_appcheck.js` | 4,1 | 10,3 | 1 % |
+| 9 | `lib/tm_verkko.js` | 1,5 | 3,3 | <1 % |
+| 10 | `lib/tm_lang.js` (+ kielipaketit `type=text/plain`, ei suoriteta) | 27,7 | 87,9 | 7 % |
+| 11 | **`tm_pelaaja_main.js`** (pääskripti) | **127,2** | **412,4** | **34 %** |
+| 12 | `tm_pelaaja_p6.js` | 4,8 | 11,9 | 1 % |
+| 13 | `tm_pelaaja_vaihe2.js` (lataaja) | 2,5 | 5,4 | 1 % |
+| | **Yhteensä vaihe 1** | **≈ 377** | | |
+
+Vaihe 2 (taustalla, 54 tiedostoa): 1 439 kt raw / 442 kt gz.
+Puhelinprofiili (`mittaa_sivut.js`): 1,6 Mbit/s (200 kt/s), RTT 150 ms, CPU ×4 → vaihe 1 pelkkänä siirtona ≈ 1,9 s; auth alkaa ~5,4 s → **~3,5 s on CPU:ta** (jäsennys + suoritus ×4: pääskripti 412 kt raw, SDK:t, Sentry, tm_lang) ja RTT:tä, ei kaistaa. Tämä selittää, miksi vaiheen 2 pois siirto (−0,06 MB) ja preload eivät liikuttaneet auth-alkua enempää kuin −0,2 s.
+
+**Latauksen alku/loppu ja suoritusaika tiedosto kerrallaan** vaativat oikean stagingmittauksen (V8-kattavuus + aikajana kuorma-b:llä; tarvitsee debug-tokenin → Tero): `! STAGING_APPCHECK_DEBUG_TOKEN=<token> node scripts/kuorma/kattavuus_skriptit.js --url=https://talentmaster-staging--kuorma-b-<tunniste>.web.app --sivu=pelaaja --profiili=puhelin` sekä `scripts/kuorma/kylma_aikajana.js` samalle URL:lle. **Tätä taulukkoa ei ole mitattu aikajanana — vain koot.**
+
+### 6.3 Arvio: M2 vs. vaiheen 1 karsinta (ARVIO, ei mittaus)
+- **M2 (modulaarinen Auth/Firestore, ei gapi):** gapi-A/B (26.11., puhelin, mitattu) antoi auth-alku **−0,78 s**, interaktiivinen **−0,67 s**; mekanismi on `apis.google.com`-haku, jonka compat-Auth käynnistää mobiilissa → ei riipu vaiheen 1 koosta, joten **additiivinen B:n kanssa** (tässä B-mittauksessa gapi on edelleen mukana, koska auth on compat). Kokovoittoa CDN-ESM:llä ei oleteta. Arvio: **−0,7…−0,8 s auth-alkuun** (rajaus: doc `VAIHE0_PELAAJA_MODULAARINEN_AUTH` M2-hyväksymisehto ≥ −0,6 s).
+- **Vaiheen 1 karsinta** (Sentry CDN 30 kt + `tm_sentry` 2,7 + functions-compat 3,3 + `tm_lang` 27,7 → ennen pääskriptiä pois ≈ 64 kt gz = 17 % vaiheen 1 tavuista; pääskripti 34 % ja firestore-compat 27 % jäävät): siirto ≈ −0,3 s (64 kt / 200 kt/s) + CPU ×4 niiden jäsennys/suoritus (Sentry init + tm_lang 88 kt raw) arviolta −0,2…−0,4 s → **−0,4…−0,7 s auth-alkuun**. Riskit: virheet ennen Sentryn latausta jäävät kirjautumatta (puskuri `window.onerror`), tm_lang tarvitaan PIN-näkymän tekstiin ensipiirrossa (flash of fi), functions tarvitaan PIN-kutsussa (haku ennen käyttöä).
+- **Ei kumpikaan yksin riitä:** portti vaatii auth ≥ −1,5 s B:n päälle; B2 (preload pois) + M2 + karsinta antaisi arviolta −0,2 (B) −0,75 (M2) −0,5 (karsinta) ≈ **−1,4 s** — portin rajalla, ja epälineaarinen (kaista/CPU kilpailevat). Suurimmat jäljellä olevat palat ovat pääskripti (127 kt gz / 412 kt raw, 34 %) ja firestore-compat (100 kt, 27 %): jos tavoitellaan selvästi yli porttia, pääskriptin jako (kriittinen auth/PIN-polku erilleen) ja Firestoren lataus authin jälkeen (modulaarinen M2 tekee tämän mahdolliseksi) ovat isommat vivut kuin Sentry/tm_lang.
