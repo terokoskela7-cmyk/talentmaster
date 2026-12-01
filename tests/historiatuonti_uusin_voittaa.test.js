@@ -69,7 +69,7 @@ function luoDb(alku) {
   const db = { collection: (c) => ({ doc: (i) => doc(c + '/' + i) }), batch: () => { const ops = []; return { set: (r, d, o) => ops.push(() => kirj(r._path, d, o)), commit: async () => { ops.forEach((f) => f()); } }; } };
   return { db, D };
 }
-const LIBIT = ['tm_eerikkila_normit.js', 'tm_pvm.js', 'tm_testipaiva.js', 'tm_sukupuoli.js', 'tm_alusta.js', 'tm_ennatykset.js', 'tm_historia.js', 'tm_historiatuonti.js', 'tm_testikatalogi.js', 'tm_istunto.js'];
+const LIBIT = ['tm_eerikkila_normit.js', 'tm_pvm.js', 'tm_testipaiva.js', 'tm_sukupuoli.js', 'tm_alusta.js', 'tm_ennatykset.js', 'tm_historia.js', 'tm_historiatuonti.js', 'tm_testikatalogi.js', 'tm_istunto.js', 'tm_era_jako.js'];
 function sivu(D, db) {
   const kirjaus = { toast: [] };
   const el = () => ({ style: {}, textContent: '', innerHTML: '', disabled: false, classList: { add() {}, remove() {} } });
@@ -82,7 +82,7 @@ function sivu(D, db) {
   vm.createContext(sb);
   for (const l of LIBIT) vm.runInContext(lue('lib/' + l), sb, { filename: l });
   const tarvitaan = ['function _paivaIso', 'function _protokollaRistiriita', 'function laskeIka', 'function _ennatysKandidaatit', 'function _tkHhNorm', 'async function tallennaFirestoreen'];
-  vm.runInContext('const BATCH_KOKO = 400;\n' + tarvitaan.map((a) => funktio(EX, a)).join('\n') + '\nthis.__tallenna = tallennaFirestoreen;', sb, { filename: 'Excel_Tuonti(osa)' });
+  vm.runInContext('const BATCH_KOKO = 400;\nconst BATCH_PELAAJAT_RULES_GET = TM_ERA_JAKO.TM_BATCH_PELAAJAT_RULES_GET;\nconst BATCH_DOKIT_PELAAJARIVI = 200;\n' + tarvitaan.map((a) => funktio(EX, a)).join('\n') + '\nthis.__tallenna = tallennaFirestoreen;', sb, { filename: 'Excel_Tuonti(osa)' });
   return { sb, kirjaus };
 }
 const SAR = [{ testiId: 'lin30m', otsikko: 'Lin30m' }, { testiId: 'hyppy_cj', otsikko: 'CMJ' }, { testiId: 'mas', otsikko: 'MAS' }, { testiId: 'kasirata', otsikko: 'Kasirata' }];

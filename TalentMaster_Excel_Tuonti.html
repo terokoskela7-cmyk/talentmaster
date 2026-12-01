@@ -16,6 +16,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-functions-compat.js"></script>   <!-- S1: Seuran pulssi -napit (callable paivitaSeuranKooste) -->
 <script src="lib/tm_appcheck.js"></script>
+<script src="lib/tm_era_jako.js"></script>   <!-- erien jako Rulesin get()-rajan mukaan (v3.80 eiUuttaPerutulle: max 20 hakua/erä) -->
 <script src="lib/tm_istunto.js"></script>   <!-- istuntoturva: tuonti pysähtyy istuntovirheeseen -->
 <script src="lib/tm_kal_muistiinpano.js"></script>   <!-- tietosuoja: muistiinpanojen siirto -->
 <script src="lib/tm_sukupuoli.js"></script>   <!-- sukupuoli M/N (§7.12) -->
@@ -2630,6 +2631,7 @@ async function tarkistaPalloIDit() {
           firestoreDocId: doc ? doc.id : null
         };
       } catch(e) {
+        console.error('[PalloID-haku] ' + ((e && e.code) || 'virhe'));
         return { pelaaja: p, loytyy: false, firestoreNimi: null, firestoreData: null, firestoreDocId: null, virhe: e.message };
       }
     })
@@ -2645,14 +2647,16 @@ async function tarkistaPalloIDit() {
     r.pelaaja._firestoreData = r.firestoreData;
     r.pelaaja._firestoreDocId = r.firestoreDocId;
   });
-  eiLoydy.forEach(r => { r.pelaaja._loytyyFirestoresta = false; r.pelaaja._firestoreDocId = null; });
+  eiLoydy.forEach(r => { r.pelaaja._loytyyFirestoresta = false; r.pelaaja._firestoreDocId = null; r.pelaaja._haunVirhe = r.virhe || null; });
 
   // ── Historiapohja: nimi-yhdistys pelaajille joilla EI ole PalloID:tä ──
   // (Malli: PDF-polku.) Tapahtumapohjaisessa moodissa PalloID on pakollinen → tyhjät jäävät tunnistamatta.
   const nimiLoytyy = [], nimiMonta = [], nimiEiLoydy = [];
   if (tuontiData.moodi === 'historia' && tyhjat.length > 0) {
     await Promise.all(tyhjat.map(async p => {
-      const res = await yhdistaPelaajaXlsxNimella(p.sukunimi, p.etunimi, seuraId);
+      let res;
+      try { res = await yhdistaPelaajaXlsxNimella(p.sukunimi, p.etunimi, seuraId); }
+      catch (e) { console.error('[nimihaku] ' + ((e && e.code) || 'virhe')); res = { tila: 'virhe', uid: null, osumat: [], virhe: (e && e.message) || String(e) }; }
       p._nimiOsumat = res.osumat;
       p._tyhjaPalloID = true;        // edelleen ilman PalloID:tä, mutta nimellä yhdistetty
       if (res.tila === 'loytyy') {
@@ -2664,6 +2668,9 @@ async function tarkistaPalloIDit() {
       } else if (res.tila === 'monta') {
         p._loytyyFirestoresta = false; p._firestoreDocId = null; p._nimiTila = 'monta';
         nimiMonta.push(p);
+      } else if (res.tila === 'virhe') {
+        p._loytyyFirestoresta = false; p._firestoreDocId = null; p._nimiTila = 'virhe'; p._haunVirhe = res.virhe;
+        nimiEiLoydy.push(p);
       } else {
         p._loytyyFirestoresta = false; p._firestoreDocId = null; p._nimiTila = 'ei_loydy';
         nimiEiLoydy.push(p);
@@ -2693,7 +2700,9 @@ function naytaEsikatselu() {
   const taulukkoOver = document.getElementById('esikatselu-taulukko');
   const t = tuontiData.palloIdTarkistus;
   if (t) {
-    let palloHtml = '<div class="palloid-ryhmat">';
+    const _hv = t.eiLoydy.filter(r => r.virhe); let palloBanneri = '';
+    if (_hv.length) palloBanneri = '<div class="cell-err" style="margin-bottom:8px;padding:8px 10px;border-radius:8px;font-weight:600;">❌ Pelaajahaku epäonnistui ' + _hv.length + ' rivillä (ei "ei löydy"): ' + escapeHtml(_hv[0].virhe || '') + '</div>';
+    let palloHtml = palloBanneri + '<div class="palloid-ryhmat">';
     palloHtml += '<div class="palloid-ryhma ok"><div class="palloid-ryhma-count">' + t.loytyy.length + '</div><div class="palloid-ryhma-label">✅ Löytyy PalloID:llä</div></div>';
     palloHtml += '<div class="palloid-ryhma warn"><div class="palloid-ryhma-count">' + t.eiLoydy.length + '</div><div class="palloid-ryhma-label">⚠ Ei löydy — tunnistamaton PalloID</div></div>';
     // Historiapohja: nimellä yhdistetyt; muuten tyhjä PalloID hylätään
@@ -2865,6 +2874,8 @@ function naytaEsikatselu() {
         opts += '<option value="' + escapeHtml(o.id) + '"' + (p._firestoreDocId === o.id ? ' selected' : '') + '>' + escapeHtml(lbl) + '</option>';
       });
       html += '<td class="cell-warn"><select onchange="asetaXlsxPelaaja(' + pIdx + ', this.value)" style="background:var(--bg3);border:1px solid var(--border);border-radius:5px;color:var(--text);font-family:inherit;font-size:11px;padding:3px 5px;">' + opts + '</select></td>';
+    } else if (p._nimiTila === 'virhe') {
+      html += '<td class="cell-err">❌ Pelaajahaku epäonnistui: ' + escapeHtml(p._haunVirhe || '') + '</td>';
     } else if (p._nimiTila === 'ei_loydy') {
       html += '<td class="cell-err">❌ ei löydy</td>';
     } else {
@@ -2928,7 +2939,11 @@ function paivitaTallennusNappi() {
 // — WriteBatch (max 400/erä) — TKI-laskenta — moodi-haaroitus —
 // — Piilo-bugfix: serverTimestamp() arrayn sisällä → new Date().toISOString()
 // ════════════════════════════════════════
-const BATCH_KOKO = 400; // Firestore raja 500 — käytä 400 marginaalin kanssa
+const BATCH_KOKO = 400; // Firestore raja 500 — käytä 400 marginaalin kanssa (recalc/update-polut; ei alikokoelma-createja)
+// Alikokoelma-create (testitulokset ym.) → Rules v3.80 eiUuttaPerutulle tekee get(pelaajat/{p}) JOKAISELLE pelaajalle;
+// Firestoren raja on 20 dokumenttihakua / batched write (+1 onSuperAdmin exists) → erä ≤ 10 ERI pelaajaa (marginaali, älä nosta 19:ään).
+const BATCH_PELAAJAT_RULES_GET = TM_ERA_JAKO.TM_BATCH_PELAAJAT_RULES_GET;
+const BATCH_DOKIT_PELAAJARIVI = 200; // testitulos + pelaajan pikakentät = 2 kirjoitusta/rivi → 400 ≤ Firestoren 500
 
 // Apuri: ikä syntymäVuodesta ja testauspvm:stä
 
@@ -3167,11 +3182,16 @@ async function tallennaFirestoreen() {
   let onnistuneet = 0;
   let epaonnistuneet = 0;
   let seis = null;   // istuntovirhe → tuonti pysähtyy ensimmäiseen (ei satoja permission-denied-erää)
-  const eraMaara = Math.ceil(paketit.length / BATCH_KOKO);
+  const _pkgId = pkg => pkg.pelaaja._firestoreDocId || String(pkg.pelaaja.tunniste == null ? '' : pkg.pelaaja.tunniste).trim() || (pkg.pelaaja.sukunimi + '_' + pkg.pelaaja.etunimi);
+  const _pkgNimi = pkg => ((pkg.pelaaja.etunimi || '') + ' ' + (pkg.pelaaja.sukunimi || '')).trim();
+  const erat = TM_ERA_JAKO.tmJaaPelaajaEriin(paketit, _pkgId, { maxPelaajat: BATCH_PELAAJAT_RULES_GET, maxDokit: BATCH_DOKIT_PELAAJARIVI });   // ≤10 eri pelaajaa/erä (Rules get()-raja)
+  const eraMaara = erat.length;
+  const epaErat = [];   // epäonnistuneet erät: nimet vain ruudulle, konsoliin doc-ID:t + virhekoodi (§39 PII)
+  const _epaTeksti = () => epaErat.length ? ' Epäonnistui: ' + TM_ERA_JAKO.tmEraVirheYhteenveto(epaErat, _pkgNimi) : '';
 
   for (let eIdx = 0; eIdx < eraMaara; eIdx++) {
     { const _s = TM_ISTUNTO.tmTuontiSeis(firebase.auth(), null); if (_s) { seis = _s; break; } }   // currentUser null (istunto vaihtui/päättyi) → pysähdy ennen erää
-    const era = paketit.slice(eIdx * BATCH_KOKO, (eIdx + 1) * BATCH_KOKO);
+    const era = erat[eIdx];
     const batch = db.batch();
 
     era.forEach(pkg => {
@@ -3428,7 +3448,9 @@ async function tallennaFirestoreen() {
       await batch.commit();
       onnistuneet += era.length;
     } catch (e) {
-      console.error('[batch.commit erä ' + (eIdx+1) + ']', e);
+      const _koodi = TM_ERA_JAKO.tmEraVirheKoodi(e);
+      console.error('[batch.commit erä ' + (eIdx+1) + '] ' + _koodi + ' pelaajat: ' + TM_ERA_JAKO.tmEranPelaajaIdt(era, _pkgId).join(','));   // ei nimiä konsoliin (§39)
+      epaErat.push({ era: era, koodi: _koodi, eraNro: eIdx + 1 });
       epaonnistuneet += era.length;
       { const _s = TM_ISTUNTO.tmTuontiSeis(firebase.auth(), e); if (_s) { seis = _s; break; } }   // permission-denied / unauthenticated → pysähdy ensimmäiseen
     }
@@ -3439,8 +3461,8 @@ async function tallennaFirestoreen() {
   progressText.textContent = onnistuneet + ' / ' + paketit.length + ' tallennettu';
 
   if (seis) {   // montako ehdittiin tuoda + syy; "Yritä uudelleen" ohittaa jo tuodut (merge)
-    toast(TM_ISTUNTO.tmTuontiYhteenveto(onnistuneet, paketit.length, seis), 'err');
-    progressText.textContent = onnistuneet + ' / ' + paketit.length + ' tallennettu — pysäytetty (' + seis.syy + ')';
+    toast(TM_ISTUNTO.tmTuontiYhteenveto(onnistuneet, paketit.length, seis) + _epaTeksti(), 'err');
+    progressText.textContent = onnistuneet + ' / ' + paketit.length + ' tallennettu — pysäytetty (' + seis.syy + ')' + _epaTeksti();
     nappi.disabled = false;
     nappi.innerHTML = '💾 Yritä uudelleen';
     return;
@@ -3452,7 +3474,8 @@ async function tallennaFirestoreen() {
     asetaStepAktiivinen(5, false);
     nappi.innerHTML = '✅ Tallennettu';
   } else {
-    toast(onnistuneet + ' tallennettu, ' + epaonnistuneet + ' erää epäonnistui — katso konsoli', 'err');
+    toast(onnistuneet + ' tallennettu, ' + epaErat.length + ' erää (' + epaonnistuneet + ' riviä) epäonnistui.' + _epaTeksti(), 'err');
+    progressText.textContent = onnistuneet + ' / ' + paketit.length + ' tallennettu.' + _epaTeksti();
     nappi.disabled = false;
     nappi.innerHTML = '💾 Yritä uudelleen';
   }
@@ -3783,7 +3806,7 @@ async function pdfYhdistaPalloIDt() {
       if (r.osumat.length === 1) { r.pelaajaId = r.osumat[0].id; r._firestoreData = r.osumat[0].data; r.tila = 'loytyy'; }
       else if (r.osumat.length >= 2) { r.tila = 'monta'; }
       else { r.tila = 'ei_loydy'; }
-    } catch(e) { r.tila = 'ei_loydy'; r._virhe = e.message; }
+    } catch(e) { r.tila = 'virhe'; r._virhe = (e && e.message) || String(e); console.error('[PDF pelaajahaku] ' + ((e && e.code) || 'virhe')); }   // EI hiljaa 'ei_loydy' — virhe näkyviin (ei nimiä konsoliin, §39)
   }));
 }
 
@@ -3859,13 +3882,16 @@ function naytaPdfEsikatselu() {
   const loytyy = pdfData.rivit.filter(r => r.tila === 'loytyy').length;
   const monta = pdfData.rivit.filter(r => r.tila === 'monta').length;
   const eiloydy = pdfData.rivit.filter(r => r.tila === 'ei_loydy').length;
+  const hakuvirheet = pdfData.rivit.filter(r => r.tila === 'virhe');
   const found = pdfData.rivit.filter(r => r.pelaajaId);
   const dupN = found.filter(r => r._dup && r._dup.tila === 'duplikaatti').length;
   const ohitetaanN = found.filter(r => r._dup && r._dup.tila === 'duplikaatti' && r._dup.strategia === 'ohita').length;
   const uusiN = found.length - dupN;
 
   // Meta + ryhmät
-  let mh = '<div class="palloid-ryhmat">';
+  let mh = '';
+  if (hakuvirheet.length) mh += '<div class="cell-err" style="margin-bottom:10px;padding:10px 12px;border-radius:8px;font-size:13px;font-weight:600;">❌ Pelaajahaku epäonnistui ' + hakuvirheet.length + ' rivillä (EI "ei löydy"): ' + escapeHtml(hakuvirheet[0]._virhe || '') + '. Tallennusta ei voi tehdä näille riveille — lataa PDF uudelleen tai tarkista kirjautuminen/oikeudet.</div>';
+  mh += '<div class="palloid-ryhmat">';
   mh += '<div class="palloid-ryhma ok"><div class="palloid-ryhma-count">' + loytyy + '</div><div class="palloid-ryhma-label">✅ Löytyi (yhdistetään)</div></div>';
   mh += '<div class="palloid-ryhma warn"><div class="palloid-ryhma-count">' + monta + '</div><div class="palloid-ryhma-label">⚠ Monta osumaa — valitse</div></div>';
   mh += '<div class="palloid-ryhma err"><div class="palloid-ryhma-count">' + eiloydy + '</div><div class="palloid-ryhma-label">❌ Ei löydy TalentMasterista</div></div>';
@@ -3900,6 +3926,9 @@ function naytaPdfEsikatselu() {
         opts += '<option value="' + escapeHtml(o.id) + '"' + (r.pelaajaId === o.id ? ' selected' : '') + '>' + escapeHtml(o.id) + sv + jk + '</option>';
       });
       palloSolu = '<select onchange="pdfAsetaPelaaja(' + idx + ', this.value)" style="background:var(--bg3);border:1px solid var(--border);border-radius:5px;color:var(--text);font-family:inherit;font-size:11px;padding:3px 5px;">' + opts + '</select>';
+    } else if (r.tila === 'virhe') {
+      tilaSolu = '<span class="cell-err">❌</span>'; rowClass = 'cell-err';
+      palloSolu = '<span class="cell-err" style="font-weight:600;">Pelaajahaku epäonnistui: ' + escapeHtml(r._virhe || '') + '</span>';
     } else { tilaSolu = '<span class="cell-err">❌</span>'; palloSolu = '<span style="color:var(--text3);">ei löydy</span>'; }
 
     // Tallennus-tila (duplikaatti)
@@ -3995,10 +4024,15 @@ async function tallennaPdfFirestoreen() {
   nappi.disabled = true; prog.style.display = 'block';
 
   let ok = 0, fail = 0, seis = null;   // seis: istuntovirhe → pysähdy
-  const eraMaara = Math.ceil(tallennettavat.length / BATCH_KOKO);
+  const _pdfId = r => r.pelaajaId;
+  const _pdfNimi = r => ((r.etunimi || '') + ' ' + (r.sukunimi || '')).trim();
+  const erat = TM_ERA_JAKO.tmJaaPelaajaEriin(tallennettavat, _pdfId, { maxPelaajat: BATCH_PELAAJAT_RULES_GET, maxDokit: BATCH_DOKIT_PELAAJARIVI });   // ≤10 eri pelaajaa/erä (Rules get()-raja)
+  const eraMaara = erat.length;
+  const epaErat = [];   // nimet vain ruudulle; konsoliin doc-ID:t + virhekoodi (§39 PII)
+  const _epaTeksti = () => epaErat.length ? ' Epäonnistui: ' + TM_ERA_JAKO.tmEraVirheYhteenveto(epaErat, _pdfNimi) : '';
   for (let e = 0; e < eraMaara; e++) {
     { const _s = TM_ISTUNTO.tmTuontiSeis(firebase.auth(), null); if (_s) { seis = _s; break; } }   // currentUser null → pysähdy
-    const era = tallennettavat.slice(e * BATCH_KOKO, (e + 1) * BATCH_KOKO);
+    const era = erat[e];
     const batch = db.batch();
     era.forEach(r => {
       const docId = r.pelaajaId;
@@ -4070,14 +4104,14 @@ async function tallennaPdfFirestoreen() {
     });
     ptxt.textContent = (e + 1) + ' / ' + eraMaara + ' erä';
     try { await batch.commit(); ok += era.length; }
-    catch(err) { console.error('[PDF batch ' + (e + 1) + ']', err); fail += era.length; { const _s = TM_ISTUNTO.tmTuontiSeis(firebase.auth(), err); if (_s) { seis = _s; break; } } }
+    catch(err) { const _koodi = TM_ERA_JAKO.tmEraVirheKoodi(err); console.error('[PDF batch ' + (e + 1) + '] ' + _koodi + ' pelaajat: ' + TM_ERA_JAKO.tmEranPelaajaIdt(era, _pdfId).join(',')); epaErat.push({ era: era, koodi: _koodi, eraNro: e + 1 }); fail += era.length; { const _s = TM_ISTUNTO.tmTuontiSeis(firebase.auth(), err); if (_s) { seis = _s; break; } } }
     fill.style.width = Math.round(((e + 1) / eraMaara) * 100) + '%';
   }
-  if (seis) { toast(TM_ISTUNTO.tmTuontiYhteenveto(ok, tallennettavat.length, seis), 'err'); ptxt.textContent = ok + ' / ' + tallennettavat.length + ' tallennettu — pysäytetty (' + seis.syy + ')'; nappi.disabled = false; return; }
+  if (seis) { toast(TM_ISTUNTO.tmTuontiYhteenveto(ok, tallennettavat.length, seis) + _epaTeksti(), 'err'); ptxt.textContent = ok + ' / ' + tallennettavat.length + ' tallennettu — pysäytetty (' + seis.syy + ')' + _epaTeksti(); nappi.disabled = false; return; }
   fill.style.width = '100%';
   ptxt.textContent = ok + ' / ' + tallennettavat.length + ' tallennettu';
   if (fail === 0) { toast('✅ ' + ok + ' pelaajaa tallennettu PDF:stä', 'ok'); nappi.innerHTML = '✅ Tallennettu'; }
-  else { toast(ok + ' tallennettu, ' + fail + ' epäonnistui — katso konsoli', 'err'); nappi.disabled = false; }
+  else { toast(ok + ' tallennettu, ' + fail + ' epäonnistui.' + _epaTeksti(), 'err'); ptxt.textContent = ok + ' / ' + tallennettavat.length + ' tallennettu.' + _epaTeksti(); nappi.disabled = false; }
 }
 
 // ════════════════════════════════════════
