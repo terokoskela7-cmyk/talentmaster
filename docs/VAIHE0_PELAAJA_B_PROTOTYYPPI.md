@@ -1,0 +1,128 @@
+# Vaihe 0 — Pelaaja B-prototyyppi: kaksivaiheinen lataus (29.11.2026, PROTOTYYPPI — ei tuotantoon)
+
+Tausta: `docs/VAIHE0_PELAAJA_TTI_YHTEISSUUNNITELMA.md` §4 vaihe 2, §7 (portti), §9; kattavuus `docs/VAIHE0_PELAAJA_KATTAVUUS.md` §7. Hypoteesi: Pelaajan auth alkaa vasta kun kaikki skriptit on ladattu ja ajettu (`_initFirebase` DOMContentLoadedissa, deferatut ennen sitä). Jos auth käynnistyy ilman muita kirjastoja ja kirjastot haetaan taustalla, auth-alku (5,9 s) ja interaktiivinen (~7,3 s K1:n jälkeen) paranevat.
+
+## 1. Mitä on rakennettu (opt-in, oletuksena EI muutu mikään)
+
+`scripts/pelaaja_vaihe2.js` (kutsutaan `versiotiiviste.js`:stä vain kun `TM_PELAAJA_VAIHE2=1`; ilman lippua julkaisun sisältö on bitti bittiin entinen — testattu):
+
+| | Sisältö |
+|---|---|
+| **Vaihe 1** (`defer`, ennen DOMContentLoadedia) | Sentry, SDK:t (app, app-check, auth, firestore, functions), `tm_appcheck`, `tm_verkko`, `tm_lang` (+ kielipaketti-inline), pääskripti, P6 → `_initFirebase` + `onAuthStateChanged` käynnistyvät heti |
+| **Vaihe 2** (`tm_pelaaja_vaihe2.js`, defer P6:n jälkeen) | kaikki muut `lib/*.js` + `harjoitelogiikka_v4`, `tm-bus`, `tm_why_lauseet`, `docs/testit_indeksit` (54 tiedostoa, alkuperäisessä järjestyksessä). Haku rinnakkain (`async=false`: suoritus lisäysjärjestyksessä). **B2 (1.12.): ei `<link rel=preload>` -hintejä.** `tm-demo.js` vain `?demo`/`tm-demo-panel`-lipulla |
+| **Portit** | (1) `_kaynnistaAppUI()` — kaikkien kirjautumisreittien (PIN, sähköposti, huoltaja, demo) yhteinen UI-käynnistys — odottaa vaihetta 2; Firestore-luvut kulkevat silti rinnakkain kirjastojen haun kanssa. (2) `draw()`: muu kuin lataus-/PIN-näkymä odottaa. PIN-näkymä piirtyy heti ja uudelleen vaiheen 2 jälkeen |
+
+Julkaisu stagingiin: `deploy-staging.yml` → uusi valinta **`pelaaja_vaihe2`** (oletus pois), kanava `kuorma-b`. Paikallisesti: `TM_PELAAJA_VAIHE2=1 node scripts/versiotiiviste.js --kirjoita` (idempotentti, exit 0).
+
+## 2. Löydökset rakentaessa (myös K2/laiska-erille)
+
+1. **Pelkkä `draw()`-portti ei riitä.** `demoKirjaudu → _kaynnistaAppUI → _laskeStage → tmPhvTila` heitti ReferenceErrorin, jos kirjasto ei ollut vielä ajettu. Kaikki piirron ulkopuolinen kirjastokäyttö kulkee `_kaynnistaAppUI`:n kautta → portti sinne. (Selaintesti ajaa tämän viiveistetyllä vaiheella 2.)
+2. **Globaalien nimien törmäys muuttaa järjestyksen merkityksen.** `harjoitelogiikka_v4.js` määrittelee oman `_laskeStage(pelaaja)`-funktion; ennen kirjastot ajettiin ENNEN pääskriptiä, jolloin pääskriptin `_laskeStage(sy, pd)` voitti. Vaiheessa 2 kirjasto ajetaan jälkeen ja **ylikirjoittaisi pääskriptin version** → väärä `stage` (`3` vs. `2_rakentaja`), tyhjä "Pallo joka päivä" -selite ja puuttuva T-kortin perustelu. Korjaus: generaattori etsii törmäävät globaalit (`function`/`var`/`window.X=`) pääskriptin ja vaiheen 2 tiedostojen väliltä ja **palauttaa pääskriptin versiot** vaiheen 2 valmistuttua (nyt: `_laskeStage`). Tämä on yleinen riski jokaiselle laiskalle ryhmälle — K2-erät tarkistettava samalla skannauksella.
+3. **PIN-näkymän "Tällä viikolla" -lohko tarvitsee harjoitelogiikan** (vaihe 2) → ensipiirto näyttää oletussisällön; uudelleenpiirto vaiheen 2 jälkeen (draw ei nollaa PIN-syötettä).
+4. **`load`-tapahtuma viivästyy** vaiheen 2 mukana (dynaamisesti lisätyt skriptit); DOMContentLoaded ei. SW-rekisteröinti ym. `load`-kuuntelijat siirtyvät vastaavasti — ei vaikuta TTI:hin, mutta mittarit, jotka odottavat `load`ia, eivät ole vertailukelpoisia A:han.
+5. **Preload kilpailee kaistasta.** 54 preload-hintiä alkavat jäsennyksessä samaan aikaan kuin kriittinen polku (SDK, pääskripti). HTTP/2:ssa (Hosting) priorisointi hoitaa osan, mutta tämä on A/B:n päävaikutus: jos B ei paranna, kokeile ilman preloadia (`<link>`-rivit pois `muunna()`:sta).
+6. **§28-kypsyysvahti** (`tm_idp` → `idpKypsyysEstetty`, `tm_phv_tila`): prototyypissä KAIKKI vaihe 2 on ajettu ennen ensimmäistä Tänään-/Polku-piirtoa → vahti aktiivinen (testattu). Laiska K2-ryhmä (`tm_idp`, `tm_piirros`) vaatii oman `varmista()`-portin ennen piirtoa — ei toteutettu tässä (kattavuusdoc §7.1). Muista: `tm_koti_luvut.js:182` palauttaa `false` (= ei estetty), jos funktio puuttuu (fail-open).
+
+## 3. Testit (`tests/pelaaja_b_prototyyppi_selain.test.js`)
+
+Staattiset: oletus ei muutu; vaihe 1 -tagit täsmälleen listatut ja järjestyksessä; vaihe 2 -lista = A:n lib-skriptit miinus vaihe 1, samassa järjestyksessä; preloadit; idempotenssi; nimitörmäys (`_laskeStage`) palautetaan; **SW offline** (allowlist osuu `tm_pelaaja_vaihe2.js`:ään ja kaikkiin vaiheen 2 URL:eihin; `sw_pelaaja.js` regex `tm_pelaaja_(main|p6|vaihe2)`).
+Selain (Chrome, oikea HTTP-palvelin, oikea Firebase-SDK, verkko estetty, vaiheen 2 tiedostoille 1 500 ms viive `page.route`lla):
+- **PIN-näkymä (kylmä):** auth käynnistyy B:ssä **48 ms** vs. A **1 580 ms**; PIN-näkymä 60 ms vs. 1 601 ms; vaihe 2 valmis 1 545 ms; lopputeksti = A, samat sivuvirheet. *(Paikallinen, viiveistetty — ei A/B-luku, ei verrattavissa porttiin.)*
+- **Tänään kesken vaiheen 2** (`demoKirjaudu` kutsuttu kun vaihe 2 vielä kesken): ei piirtoa/virhettä ennen valmistumista; jälkeen Tänään-teksti = A; `idpKypsyysEstetty`, `IDP_KYPSYYS_GATED`, `tmPhvTila` olemassa ensimmäisessä piirrossa ja Polku-piirrossa; ei uusia sivuvirheitä.
+- **Kutsulinkki** (`?seura=&p=`): `_URL` ja teksti = A.
+Regressio: `versiotiiviste`, `l6_defer`, `pelaaja_deploy_muoto_selain` vihreinä.
+
+## 4. Portti ja Teron ajo (§7)
+
+Portti: **auth-alku ≥ −1,5 s JA interaktiivinen ≥ −1,0 s**, deploy-muodon testit (✓), PIN + kutsulinkki (✓ testi) ja SW offline (✓ staattinen; **offline-avaus oikealla SW:llä ajettava stagingissa vielä käsin**).
+
+1. A = `main` → `deploy-staging.yml` kanava `kuorma`; B = tämä haara → kanava **`kuorma-b`, `pelaaja_vaihe2` = päällä**.
+2. `! STAGING_APPCHECK_DEBUG_TOKEN=… node scripts/kuorma/ab_vuorotellen.js --a=…--kuorma-<tunniste>.web.app --b=…--kuorma-b-<tunniste>.web.app --sivut=pelaaja --profiilit=puhelin` (3 kierrosta; **lisää `--odotettu-dokero="B: vaihe 2 -lataus (pääskripti + kirjastot erillään)"`** jos dokumentin koko-vartija laukeaa).
+3. Tulkinta: sama suunta kaikilla kierroksilla. Huomaa: `load`-pohjaiset mittarit eivät ole vertailukelpoisia (§2.4); luotettavat ovat auth-haun alku ja interaktiivinen.
+
+## 5. Avoimet
+
+- Käyttökelpoisuus **oikealla kirjautuneella** polulla (PIN → Firestore → Tänään) stagingissa: paikallinen testi kattaa vain demo-polun. `kattavuus_skriptit.js --sivu=pelaaja` kuormakanavalla B:stä näyttää, mitä ajetaan ennen/jälkeen authin.
+- Jos portti ylittyy: seuraavat PR:t (jokainen oma + A/B): (1) tuotantokelpoinen vaihe 2 (lippu pois, deploy-muunnos versiotiiviste.js:ään oletukseksi), (2) K2 laiskaksi `varmista()`-portin takaa (`tm_idp`/`tm_piirros` §28), (3) K0 `tm-demo.js` pois, (4) M2 modulaarinen Auth.
+- Jos ei ylity: fallback K1 + K2 + M2 (~5,8–6,1 s, **ei alle 5 s**) — lisävipuina SDK-kevennys (firestore compat 98 kt).
+
+## 6. A/B 1.12.2026 (Tero, puhelin, 3 kierrosta AB/BA/AB, kylmä mediaani) + B2
+
+| | A (main) | B (vaihe 2) | B−A | per kierros |
+|---|---|---|---|---|
+| auth-haun alku | 5609 | 5401 | −208 | −237 / −226 / −237 |
+| 1. Firestore | 6347 | 6134 | −213 | johdonmukainen |
+| interaktiivinen | 7347 | 7306 | −41 | +360 / +188 / −210 (kohinaa) |
+| siirto | 0,98 MB | 0,92 MB | | |
+
+Portti (auth ≥ −1,5 s JA interaktiivinen ≥ −1,0 s) **ei ylity**. B on aktiivinen (siirto pienempi), mutta auth alkaa B:ssäkin vasta ~5,4 s:ssa → pullonkaula on vaiheessa 1 (SDK:t + pääskripti), ei vaiheen 2 kirjastoissa.
+
+### 6.1 B2 = ilman preloadia (tehty 1.12.)
+`muunna()` ei enää lisää 54 `<link rel=preload as=script>` -riviä (`scripts/pelaaja_vaihe2.js`); kaikki muu ennallaan. Staattinen testi vaatii nyt, ettei vaiheen 2 preload-hintejä ole (A:n oma fonttipreload säilyy). Staattiset + selaintestit (9) vihreinä, lint ok. **A/B B2:lla ajamatta (Tero: Deploy Staging, kanava kuorma-b).**
+
+### 6.2 Vaihe 1 ennen `auth_haku`-hetkeä — STAATTINEN erittely (B-build, `versiotiiviste.laske` + gzip -9 / gstatic-siirtokoko)
+Kaikki vaiheen 1 skriptit ovat `defer`: haku alkaa jäsennyksessä rinnan, mutta **suoritus on peräkkäin dokumenttijärjestyksessä** → pääskripti (ja siten auth) odottaa jokaista edellä olevaa.
+
+| # | Tiedosto | gz kt | raw kt | Osuus |
+|---|---|---|---|---|
+| – | HTML (`TalentMaster_Pelaaja_v7.html`) | 17,5 | 62,5 | 5 % |
+| 1 | Sentry CDN `bundle.min.js` 10.58.0 | 30,1 | – | 8 % |
+| 2 | `tm_sentry.js` | 2,7 | 6,7 | 1 % |
+| 3 | firebase-app-compat 9.22.1 | 9,3 | – | 2 % |
+| 4 | firebase-app-check-compat | 7,8 | – | 2 % |
+| 5 | firebase-auth-compat | 38,1 | – | 10 % |
+| 6 | **firebase-firestore-compat** | **100,7** | – | **27 %** |
+| 7 | firebase-functions-compat | 3,3 | – | 1 % |
+| 8 | `lib/tm_appcheck.js` | 4,1 | 10,3 | 1 % |
+| 9 | `lib/tm_verkko.js` | 1,5 | 3,3 | <1 % |
+| 10 | `lib/tm_lang.js` (+ kielipaketit `type=text/plain`, ei suoriteta) | 27,7 | 87,9 | 7 % |
+| 11 | **`tm_pelaaja_main.js`** (pääskripti) | **127,2** | **412,4** | **34 %** |
+| 12 | `tm_pelaaja_p6.js` | 4,8 | 11,9 | 1 % |
+| 13 | `tm_pelaaja_vaihe2.js` (lataaja) | 2,5 | 5,4 | 1 % |
+| | **Yhteensä vaihe 1** | **≈ 377** | | |
+
+Vaihe 2 (taustalla, 54 tiedostoa): 1 439 kt raw / 442 kt gz.
+Puhelinprofiili: 1,6 Mbit/s (200 kt/s), RTT 150 ms, CPU ×4. *(ARVIO-kappale korjattu 1.12. mittauksen jälkeen: aiempi väite "~3,5 s on CPU:ta" oli väärä — mittaus §6.4 osoittaa, että pääskriptin ajo on 16 ms ja firestore-compat 9 ms; auth-alku on KAISTASIDONNAINEN.)*
+
+Tiedostoittainen aikajana mitattu paikallisesti → §6.4. (Staging-kattavuusajo `kattavuus_skriptit.js` tarvitaan vielä vain sitä varten, mitkä pääskriptin FUNKTIOT ajetaan ennen authia — vipu 1.)
+
+### 6.3 Arvio: M2 vs. vaiheen 1 karsinta (ARVIO, ei mittaus)
+- **M2 (modulaarinen Auth/Firestore, ei gapi):** gapi-A/B (26.11., puhelin, mitattu) antoi auth-alku **−0,78 s**, interaktiivinen **−0,67 s**; mekanismi on `apis.google.com`-haku, jonka compat-Auth käynnistää mobiilissa → ei riipu vaiheen 1 koosta, joten **additiivinen B:n kanssa** (tässä B-mittauksessa gapi on edelleen mukana, koska auth on compat). Kokovoittoa CDN-ESM:llä ei oleteta. Arvio: **−0,7…−0,8 s auth-alkuun** (rajaus: doc `VAIHE0_PELAAJA_MODULAARINEN_AUTH` M2-hyväksymisehto ≥ −0,6 s).
+- **Vaiheen 1 karsinta** (Sentry CDN 30 kt + `tm_sentry` 2,7 + functions-compat 3,3 + `tm_lang` 27,7 → ennen pääskriptiä pois ≈ 64 kt gz = 17 % vaiheen 1 tavuista; pääskripti 34 % ja firestore-compat 27 % jäävät): siirto ≈ −0,3 s (64 kt / 200 kt/s) + CPU ×4 niiden jäsennys/suoritus (Sentry init + tm_lang 88 kt raw) arviolta −0,2…−0,4 s → **−0,4…−0,7 s auth-alkuun**. Riskit: virheet ennen Sentryn latausta jäävät kirjautumatta (puskuri `window.onerror`), tm_lang tarvitaan PIN-näkymän tekstiin ensipiirrossa (flash of fi), functions tarvitaan PIN-kutsussa (haku ennen käyttöä).
+- **Ei kumpikaan yksin riitä:** portti vaatii auth ≥ −1,5 s B:n päälle; B2 (preload pois) + M2 + karsinta antaisi arviolta −0,2 (B) −0,75 (M2) −0,5 (karsinta) ≈ **−1,4 s** — portin rajalla, ja epälineaarinen (kaista/CPU kilpailevat). Suurimmat jäljellä olevat palat ovat pääskripti (127 kt gz / 412 kt raw, 34 %) ja firestore-compat (100 kt, 27 %): jos tavoitellaan selvästi yli porttia, pääskriptin jako (kriittinen auth/PIN-polku erilleen) ja Firestoren lataus authin jälkeen (modulaarinen M2 tekee tämän mahdolliseksi) ovat isommat vivut kuin Sentry/tm_lang.
+
+### 6.4 MITATTU paikallisesti 1.12.2026: `kylma_aikajana.js TalentMaster_Pelaaja_v7.html 4 slow --deploy`
+Ei stagingia, ei tunnusta. Deploy-muotoinen puu (versiotiiviste), gzip, Chrome 390×844, Slow 4G 1,6 Mbit/s + 150 ms, CPU ×4, kirjautumaton kylmä avaus. `init` = `firebase.initializeApp`-kutsun hetki (App Check + Auth alkavat; ≈ staging-mittarin `auth_haku`:n alku miinus ~0,3 s). 3 ajoa / haara; A = main, B2 = `TM_PELAAJA_VAIHE2=1` ilman preloadia, B(preload) = edellinen versio (kalibrointi, 2 ajoa).
+
+| ms | A (3 ajoa) | **B2 (3 ajoa)** | B + preload (2 ajoa) |
+|---|---|---|---|
+| **init (auth/AppCheck alkaa)** | 5067 / 5010 / 5032 | **2500 / 2541 / 2502** | 4988 / 4997 |
+| FCP | 420 / 380 / 396 | 376 / 396 / 388 | 376 / 384 |
+| pääskripti ladattu → ajettu | 5024 → ajo **16–17 ms** | 2460 → ajo **15–16 ms** | 4955 |
+| firestore-compat ladattu → ajo | 3202 → ajo **9–10 ms** | 2319 → ajo **8–10 ms** | 3299 |
+| kaikki ei-reCAPTCHA-kirjastot ladattu | 5024 | 6264 *(vaihe 2, reCAPTCHA 354 kt kilpailee 2,7 s alkaen)* | 4955 |
+
+**Tulos (MITATTU):** B2 aikaistaa auth-alkua **−2,5 s** (5,04 → 2,51 s), johdonmukaisesti. **B preloadilla = A** (4,99 vs 5,04 s) → paikallinen malli toistaa Teron staging-A/B:n (B−A −0,2 s): **preload oli syy.** Aiempi B ei parantunut, koska 54 hintiä veivät saman kaistan kuin kriittinen polku.
+
+**Pääskriptin oma ajo ja firestore-compat ennen authia (MITATTU):** pääskriptin compile+evaluate **16–17 ms**, firestore-compat **9–10 ms**, auth-compat 23 ms, Sentry+tm_sentry ~15–30 ms, kaikki vaiheen 1 JS yhteensä < 100 ms. Ennen authia **kuluu aika siirtoon, ei ajoon**: A:ssa pääskripti valmistuu vasta 5,0 s:ssa, koska 73 skriptiä (1 274 kt) jakavat 200 kt/s; B2:ssa vaihe 1 (≈ 360 kt) valmistuu 2,46 s:ssa (≈ 165 kt/s todellinen läpisyöttö, RTT mukana).
+
+**Varaukset (MITATTU-rajat):** paikallinen palvelin ilman `apis.google.com`-gapi-hakua ja ilman oikeaa auth-pyyntöä (`init` ≠ `auth_haku`); reCAPTCHA latautuu tässä (ei debug-tokenia) heti initin jälkeen ja pidentää B2:n vaiheen 2 valmistumista (6,3 s) — stagingissa debug-tokenilla ei, tuotannossa kyllä (~354 kt, A1-laiska lykkää vain ensimmäiseen backend-kutsuun). **Interaktiivinen** (kirjautunut Tänään) ei mitattu tässä; sen portti (≥ −1,0 s) on eri asia kuin auth-alku: vaiheen 2 kirjastot ovat B2:ssa valmiit vasta kun kaikki tavut on siirretty (samat tavut kuin A:ssa) ja `draw()` odottaa niitä → interaktiivinen paranee vain sen verran kuin Firestore-luku ja authin verkkokierros limittyvät kirjastojen latauksen kanssa.
+
+### 6.5 Kaksi isointa vipua — ARVIO (ei mitattu; pohjana §6.4:n kaistamalli: aika ≈ 0,24 s + tavut / 165 kt/s)
+**Vipu 1 — pääskriptin jako** (auth + PIN-näkymä omaksi pieneksi skriptiksi, loput authin jälkeen). Pääskripti on 124 kt gz = 34 % vaiheen 1:stä ja ajo vain 16 ms → hyöty on **kokonaan tavuja**. Jos kirjautumis-/PIN-polku on ~25–35 kt gz (raaka ~80–110 kt; *tarkka raja vaatii `kattavuus_skriptit.js --sivu=pelaaja`:n funktiokattavuuden*), ennen authia siirrettävä määrä pienenee ~90–100 kt → **−0,55…−0,6 s init-ajassa (B2:n päälle, 2,5 → ~1,9 s paikallisesti)**. Muu pääskripti latautuu authin kanssa rinnan → interaktiiviseen vaikutus pienempi (**arvio −0,2…−0,4 s**), koska samat tavut siirretään silti. Riskit: pääskriptin sisäiset globaalit/IIFE-sidokset (jako ei ole mekaaninen; ~412 kt raakaa yhtä scopea), `draw()`-portin laajennus, nimitörmäykset.
+**Vipu 2 — Firestoren lataus vasta authin jälkeen (M2, modulaarinen SDK).** firestore-compat on 99 kt = 27 % vaiheen 1:stä, auth-compat 38 kt. Compat-Firestorea ei voi jättää pois (`firebase.firestore()` kuuluu samaan appiin; §8 A hylätty) → vaatii M2:n. Pelkkä Firestore pois ennen authia: **−0,55…−0,6 s init-ajassa** (99 kt / 165 kt/s). M2 lisää **gapi-hyödyn −0,78 s** (mitattu 26.11. puhelimella; ei toistu tässä paikallisessa ajossa) → **−1,3…−1,4 s auth-alkuun puhelimella** B2:n päälle (arvio, mukana modulaarisen Authin pienempi koko ~ −5…−10 kt ei oleteta). Interaktiiviseen Firestore-lataus pitää käynnistää heti authin alussa (rinnan securetoken-kierroksen kanssa), jolloin hyöty jää **~−0,3…−0,5 s**. Riskit: istunnon palautus (persistenssijärjestys), App Check -laiskuuden portaus, ESM-URLien SW-cache (doc §8.4).
+**Yhdessä (vivut 1+2, ei täysin additiivinen, sama kaista):** init paikallisesti 2,5 → arviolta **~1,3 s** (−1,15 s B2:n päälle) + gapi −0,78 s puhelimella. **Johtopäätös:** auth-alun osalta B2 yksin on jo yli portin (−2,5 s ≥ −1,5 s paikallisesti) — Teron ajettava A/B kertoo, pitääkö se stagingissa. **Portin toinen ehto (interaktiivinen ≥ −1,0 s) on riski:** B2 ei vähennä siirrettäviä tavuja, vain järjestää ne; jos interaktiivinen ei ylity, vivut 1 ja 2 (pienempi kriittinen polku + limittäinen Firestore) ovat oikea jatko, ei Sentry/tm_lang-karsinta (−0,3…−0,5 s init, §6.3).
+
+### 6.6 Teron A/B 1.12.2026 B2:lla (puhelin, AB/BA/AB, kylmä mediaani; B = B2 kuorma-b + `--esta-b=apis.google.com`) — MITATTU
+| | A | B (B2 + gapi estetty) | B−A | per kierros |
+|---|---|---|---|---|
+| auth-haun alku | 5609 | 2446 | **−3163** | −3166 / −3156 / −3163 |
+| 1. Firestore | 6057 | 3689 | −2368 | johdonmukainen |
+| interaktiivinen | 7148 | 5929 | **−1219** | −1248 / −1149 / −955 |
+| lämmin interaktiivinen | 2453 | 1993 | −460 | johdonmukainen |
+
+Portti (auth ≥ −1,5 s JA interaktiivinen ≥ −1,0 s) **ylittyy kaikilla kierroksilla**. **Ilman gapi-estoa B2 antoi vain −0,1 s** (auth odottaa `gapi_iframes`-latausta, joka kilpailee vaiheen 2 kanssa) → **B2 ja M2 kuuluvat yhteen, kumpikaan ei yksin riitä.** §6.4:n paikallinen malli (B2 init −2,5 s) ennusti suunnan oikein; puhelimella auth-haun alku −3,2 s on suurempi, koska gapi-esto poistaa myös gapin oman latauksen ja iframen.
+
+### 6.7 557 s vs 57 s: syy on MITTARISSA, ei sivussa — MITATTU/LUETTU 1.12.2026
+- `scripts/kuorma/mittaa_sivut.js` kuuntelee CDP:n `Network.requestWillBeSent` + `loadingFinished`, mutta **ei `loadingFailed`ia**. `--esta-b=apis.google.com` keskeyttää pyynnön (`abort('blockedbyclient')`) → `Script`-pyyntö jää `valmis:false`-tilaan ikuisesti → `odottavatLataukset() > 0` → avaussilmukka ei pääty ennen 90 s aikarajaa (jokainen avaus). Sama virhetyyppi kuin `onAuthIframe`-poikkeus (kommentti: "~1098 s"). Toistettu: aborttoitu Script antaa `requestWillBeSent` → `loadingFailed` (ei `loadingFinished`iä).
+- **Sivu itse ei jää odottamaan abortattua gapia** (compat Auth: ensimmäinen `onAuthStateChanged` 6–15 ms, ei gapia desktop-UA:lla; mobiili-UA:lla gapi pyydetään, abort → 15 ms). Mutta: **jos gapi-pyyntö jää roikkumaan (ei vastausta, ei aborttia), mobiili-UA:lla `onAuthStateChanged` EI lauennut 6 s:ssa lainkaan** → Pelaaja jäisi latausnäkymään (verkko joka blackholaa `apis.google.com`). Katso M2-päätösmuistio.

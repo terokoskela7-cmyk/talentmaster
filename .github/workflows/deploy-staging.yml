@@ -23,6 +23,10 @@ on:
         description: 'Hosting (konfiguraatio korvataan työtilassa)'
         type: boolean
         default: true
+      pelaaja_vaihe2:
+        description: 'Pelaaja B-prototyyppi: kaksivaiheinen lataus (TM_PELAAJA_VAIHE2=1, scripts/pelaaja_vaihe2.js). VAIN stagingin A/B-mittaukseen (kanava kuorma-b); oletus pois = tuotantomuoto'
+        type: boolean
+        default: false
       kanava:
         description: 'Hosting-kanava: live = talentmaster-staging.web.app · kuorma / kuorma-b = esikatselukanavat (App Check -debug-token toimii vain *--*.web.app-hosteilla, P4). kuorma-b = toinen kanava samassa projektissa: vuorotteleva A/B (scripts/kuorma/ab_vuorotellen.js) tarvitsee kaksi rinnakkaista versiota'
         type: choice
@@ -108,6 +112,8 @@ jobs:
       # Tiivisteet lasketaan KORVAUKSEN JÄLKEEN → ?v ja SW-cache vastaavat julkaistavaa sisältöä.
       - name: Versiotiivisteet
         if: ${{ inputs.hosting }}
+        env:
+          TM_PELAAJA_VAIHE2: ${{ inputs.pelaaja_vaihe2 && '1' || '' }}
         run: node scripts/versiotiiviste.js --kirjoita
       - name: Deploy Hosting (live)
         if: ${{ inputs.hosting && inputs.kanava == 'live' }}

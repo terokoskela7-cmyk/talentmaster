@@ -95,7 +95,7 @@ describe('Pelaaja deploy-muoto (staattinen)', () => {
     expect(VT.lykkaaSivu(REPO.replace("window.TM_SENTRY={app:'pelaaja'};", 'x'), VT.LYKKAYS['TalentMaster_Pelaaja_v7.html']).virhe).toMatch(/ankkurilohkoa/);
   });
   it('SW: sw_pelaaja.js cachettaa irrotetut tiedostot (offline-avaus) — allowlist osuu molempiin ?v-URL:eihin; SW-cachenimi muuttuu kun pääskripti muuttuu (shell sisältää ?v)', () => {
-    const sw = readFileSync(join(JUURI, 'sw_pelaaja.js'), 'utf8'), re = /\/tm_pelaaja_(main|p6)\.js/; expect(sw).toContain('tm_pelaaja_(main|p6)');
+    const sw = readFileSync(join(JUURI, 'sw_pelaaja.js'), 'utf8'), re = /\/tm_pelaaja_(main|p6)\.js/; expect(sw).toContain('tm_pelaaja_(main|p6|vaihe2)');
     const f = new Function(sw.slice(sw.indexOf('function onAllowlist'), sw.indexOf("self.addEventListener('fetch'")) + '; return onAllowlist;')();
     for (const n of ['tm_pelaaja_main.js', 'tm_pelaaja_p6.js']) expect(f('https://x.github.io/talentmaster/' + n + '?v=abcd1234'), n).toBe(true); expect(re.test('/lib/tm_pelaaja_x.js')).toBe(false);
     expect(r.raportti.sw['sw_pelaaja.js']).toMatch(/^tm-pelaaja-[0-9a-f]{8}$/);

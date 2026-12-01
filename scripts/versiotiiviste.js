@@ -211,6 +211,10 @@ function laske(juuri) {
       tiedostot[irrotettu.nimi] = irrotettu.js; rivi[irrotettu.nimi] = irrotettu.t;
     }
     lohkoIrrotetut.forEach((l, i) => { valmis = valmis.replace('<!--@@LOHKO' + i + '@@-->', '<script src="' + l.nimi + '?v=' + l.t + '" defer></script>'); tiedostot[l.nimi] = l.js; rivi[l.nimi] = l.t; });
+    if (process.env.TM_PELAAJA_VAIHE2 === '1' && sivu === 'TalentMaster_Pelaaja_v7.html') {   // B-PROTOTYYPPI (opt-in, oletuksena pois): vaihe 2 -lataus, ks. scripts/pelaaja_vaihe2.js
+      const PV2 = require('./pelaaja_vaihe2.js'), b = PV2.muunna(valmis, { paaskripti: lohkoIrrotetut.map((l) => l.js).join('\n'), lukija: (pol) => { const q = path.join(juuri, pol); return fs.existsSync(q) ? fs.readFileSync(q, 'utf8') : null; } });
+      if (b.virhe) virheet.push(sivu + ': ' + b.virhe); else if (b.tiedosto) { valmis = b.html; tiedostot[b.tiedosto.nimi] = b.tiedosto.js; rivi[b.tiedosto.nimi] = b.tiedosto.t; }
+    }
     raportti.sivut[sivu] = rivi;
     if (irrotettu || alkuIrrotettu || lohkoIrrotetut.length || valmis !== fs.readFileSync(path.join(juuri, sivu), 'utf8')) tiedostot[sivu] = valmis;
   }
