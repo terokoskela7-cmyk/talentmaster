@@ -3,7 +3,7 @@
    Hypoteesi (KYLMA_AVAUS §19.8, VAIHE0_PELAAJA_KATTAVUUS §3/§7): Pelaajan auth alkaa vasta kun KAIKKI skriptit on ladattu ja ajettu (_initFirebase DOMContentLoadedissa, deferatut ennen sitä).
    Muunnos (DEPLOY-muoto, opt-in `TM_PELAAJA_VAIHE2=1` versiotiiviste.js:ssä; oletuksena EI muutu mikään):
      VAIHE 1 (pysyy `defer`-tageina, ennen DOMContentLoadedia): Sentry, SDK:t, tm_appcheck, tm_verkko, tm_lang (+ kielipaketit), pääskripti, P6 → `_initFirebase` + auth käynnistyvät ilman muita kirjastoja.
-     VAIHE 2: kaikki muut lib/*.js + harjoitelogiikka_v4 + tm-bus + tm_why_lauseet + docs/testit_indeksit → `tm_pelaaja_vaihe2.js` lataa ne taustalla (`async=false`: rinnakkaishaku, suoritus järjestyksessä) heti pääskriptin jälkeen; `<link rel=preload>` aloittaa haun jo jäsennyksessä.
+     VAIHE 2: kaikki muut lib/*.js + harjoitelogiikka_v4 + tm-bus + tm_why_lauseet + docs/testit_indeksit → `tm_pelaaja_vaihe2.js` lataa ne taustalla (`async=false`: rinnakkaishaku, suoritus järjestyksessä) heti pääskriptin jälkeen; B2: ei preload-hintejä.
      PIN-näkymä piirretään uudelleen kun vaihe 2 valmis ("Tällä viikolla" tarvitsee harjoitelogiikan).
      PORTIT: (1) `_kaynnistaAppUI()` (kaikkien kirjautumisreittien yhteinen UI-käynnistys) odottaa vaihetta 2; (2) `draw()` kääritään — muu kuin lataus-/PIN-näkymä odottaa vaiheen 2 valmistumista (sama kuvio kuin tmLangValmis/tmLangLataa); sen jälkeen piirto kuten ennen. Kirjautumisnäkymä ei odota mitään.
      tm-demo.js: ladataan vain `?demo` / `localStorage['tm-demo-panel']==='on'` (ei yhtään riippuvaa — VAIHE0_PELAAJA_KATTAVUUS §7.1).
@@ -98,9 +98,9 @@ function muunna(html, opts) {
   const o = opts || {}, palauta = o.paaskripti && o.lukija ? tormaykset(o.paaskripti, o.lukija, siirretyt.concat(demoSrc ? [demoSrc] : [])) : [];
   const js = lataajaJs(siirretyt, demoSrc, palauta), t = tiiviste(js);
   const tagi = '<script src="' + TIEDOSTO + '?v=' + t + '" defer></script>';
-  const preload = siirretyt.map((s) => '<link rel="preload" as="script" href="' + s + '">').join('');
-  const j = ilman.indexOf('<head>') + 6; if (j < 6) return { virhe: 'vaihe 2: <head> puuttuu' };
-  const ulos = ilman.slice(0, j) + preload + ilman.slice(j);
+  // B2 (1.12.2026): EI <link rel=preload> -rivejä (54 hintiä kilpaili kaistasta kriittisen polun kanssa; doc §2.5). Haku alkaa vasta tm_pelaaja_vaihe2.js:n suorituksessa.
+  const ulos = ilman;
+  if (ulos.indexOf('<head>') < 0) return { virhe: 'vaihe 2: <head> puuttuu' };
   const k = ulos.indexOf(p6[0]) + p6[0].length;
   return { html: ulos.slice(0, k) + tagi + ulos.slice(k), tiedosto: { nimi: TIEDOSTO, js, t }, siirretyt, palauta };
 }

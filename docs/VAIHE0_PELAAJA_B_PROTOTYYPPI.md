@@ -9,7 +9,7 @@ Tausta: `docs/VAIHE0_PELAAJA_TTI_YHTEISSUUNNITELMA.md` §4 vaihe 2, §7 (portti)
 | | Sisältö |
 |---|---|
 | **Vaihe 1** (`defer`, ennen DOMContentLoadedia) | Sentry, SDK:t (app, app-check, auth, firestore, functions), `tm_appcheck`, `tm_verkko`, `tm_lang` (+ kielipaketti-inline), pääskripti, P6 → `_initFirebase` + `onAuthStateChanged` käynnistyvät heti |
-| **Vaihe 2** (`tm_pelaaja_vaihe2.js`, defer P6:n jälkeen) | kaikki muut `lib/*.js` + `harjoitelogiikka_v4`, `tm-bus`, `tm_why_lauseet`, `docs/testit_indeksit` (54 tiedostoa, alkuperäisessä järjestyksessä). Haku rinnakkain (`async=false`: suoritus lisäysjärjestyksessä) + `<link rel=preload>` head-osaan. `tm-demo.js` vain `?demo`/`tm-demo-panel`-lipulla |
+| **Vaihe 2** (`tm_pelaaja_vaihe2.js`, defer P6:n jälkeen) | kaikki muut `lib/*.js` + `harjoitelogiikka_v4`, `tm-bus`, `tm_why_lauseet`, `docs/testit_indeksit` (54 tiedostoa, alkuperäisessä järjestyksessä). Haku rinnakkain (`async=false`: suoritus lisäysjärjestyksessä). **B2 (1.12.): ei `<link rel=preload>` -hintejä.** `tm-demo.js` vain `?demo`/`tm-demo-panel`-lipulla |
 | **Portit** | (1) `_kaynnistaAppUI()` — kaikkien kirjautumisreittien (PIN, sähköposti, huoltaja, demo) yhteinen UI-käynnistys — odottaa vaihetta 2; Firestore-luvut kulkevat silti rinnakkain kirjastojen haun kanssa. (2) `draw()`: muu kuin lataus-/PIN-näkymä odottaa. PIN-näkymä piirtyy heti ja uudelleen vaiheen 2 jälkeen |
 
 Julkaisu stagingiin: `deploy-staging.yml` → uusi valinta **`pelaaja_vaihe2`** (oletus pois), kanava `kuorma-b`. Paikallisesti: `TM_PELAAJA_VAIHE2=1 node scripts/versiotiiviste.js --kirjoita` (idempotentti, exit 0).

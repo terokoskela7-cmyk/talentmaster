@@ -32,12 +32,12 @@ describe('Pelaaja B-prototyyppi (staattinen)', () => {
     expect(j).toEqual(['https://browser.sentry-cdn.com/10.58.0/bundle.min.js', 'tm_sentry.js', 'sdk:firebase-app-compat.js', 'sdk:firebase-app-check-compat.js', 'sdk:firebase-auth-compat.js', 'sdk:firebase-firestore-compat.js', 'sdk:firebase-functions-compat.js', 'lib/tm_appcheck.js', 'lib/tm_verkko.js', 'lib/tm_lang.js', 'tm_pelaaja_main.js', 'tm_pelaaja_p6.js', 'tm_pelaaja_vaihe2.js']);
     expect(B.raportti.sivut[SIVU]['tm_pelaaja_vaihe2.js']).toMatch(/^[0-9a-f]{8}$/);
   });
-  it('vaihe 2 -lista = täsmälleen A:n lib/-skriptit (paitsi vaihe 1) + harjoitelogiikka_v4/tm-bus/tm_why_lauseet/testit_indeksit, samassa järjestyksessä; tm-demo.js vain ehdollisena; jokaiselle preload', () => {
+  it('vaihe 2 -lista = täsmälleen A:n lib/-skriptit (paitsi vaihe 1) + harjoitelogiikka_v4/tm-bus/tm_why_lauseet/testit_indeksit, samassa järjestyksessä; tm-demo.js vain ehdollisena; EI preload-hintejä (B2)', () => {
     const v2 = B.tiedostot['tm_pelaaja_vaihe2.js'], SRC = JSON.parse(/var SRC = (\[.*?\]), DEMO/.exec(v2)[1]).map((s) => s.replace(/\?.*/, ''));
     const odotus = srcit(a).filter((s) => !/^https?:/.test(s) && !/^tm_(sentry|pelaaja_main|pelaaja_p6)\.js$/.test(s) && !/^lib\/tm_(appcheck|verkko|lang)\.js$/.test(s) && s !== 'tm-demo.js');
     expect(SRC).toEqual(odotus); expect(SRC.length).toBeGreaterThan(50);
     expect(v2).toContain('DEMO = "tm-demo.js'); expect(SRC).not.toContain('tm-demo.js');
-    expect((b.match(/<link rel="preload" as="script"/g) || []).length).toBe(SRC.length);
+    expect((b.match(/<link rel="preload" as="script"/g) || []).length).toBe((a.match(/<link rel="preload" as="script"/g) || []).length);   // B2: ei vaiheen 2 preload-hintejä (A:n omat säilyvät)
   });
   it('nimitörmäykset: pääskriptin ja vaiheen 2 kirjaston yhteiset globaalit (_laskeStage: harjoitelogiikka_v4 vs. pääskripti) palautetaan pääskriptin versioiksi — ennen kirjastot ajettiin ENNEN pääskriptiä (pääskripti voitti)', () => {
     const v2 = B.tiedostot['tm_pelaaja_vaihe2.js'], P = JSON.parse(/PALAUTA = (\[.*?\])/.exec(v2)[1]);
