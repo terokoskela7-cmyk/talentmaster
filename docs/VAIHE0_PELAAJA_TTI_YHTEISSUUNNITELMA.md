@@ -82,3 +82,9 @@ Jos B-prototyyppi epäonnistuu (< −1,5 s tai pääskriptin ylätaso riippuu ki
 
 - **K1 — valmis ja hyväksytty** (#1350, A/B `ab_2026-11-28T21-38-15`): auth-alku **−375 ms**, interaktiivinen **−328 ms**, johdonmukainen; tavut 1,04 → 0,98 MB. Portti (≥ −0,25 s, §6) ylittyi; arvio −0,36 s osui. Yksityiskohdat: `docs/KYLMA_AVAUS_DIAGNOOSI.md` §19.8. Vertailuhaara `vertailu/ennen-k1` poistettu.
 - **1b Kattavuusajo — odottaa uudelleenajoa.** Ensimmäinen ajo (`kattavuus_skriptit.js --sivu=pelaaja`) kaatui "kirjautuminen epäonnistui (auth/invalid-login-credentials)": skripti haki tunnuksen ilman PalloIDtä → jaettu kirjautumisfunktio putosi sähköposti+salasana-polulle. Korjattu: `mittaus_lib.kirjautumisTunnus` (PalloID + PIN → `pelaajaKirjaudu` → custom token) on nyt yhteinen `mittaa_sivut.js`:lle ja `kattavuus_skriptit.js`:lle; testit varmistavat PalloIDn välityksen ja ettei skripti kutsu `signInWithEmailAndPassword`ia. **B-prototyyppi (vaihe 2) odottaa kattavuusajoa.**
+
+## 9. Kattavuusajo valmis, B-prototyyppi alkaa (29.11.2026)
+
+- **1b Kattavuusajo — valmis** (kuorma 29.11., kirjautunut Tänään, puhelin): EI_KUTSUTTU 21 kpl / 173 kt gz, KAYTOSSA 40 / 426 kt → **vahvistaa K2-arvion** (173,6 kt; koostumus eroaa — `docs/VAIHE0_PELAAJA_KATTAVUUS.md` §7). Eräehdotus: erä 1 104 kt / 7 skriptiä, erä 2 69 kt / 14.
+- **Rajaukset** (PM): `tm_verkko` vaiheeseen 1; `tm_idp` + `tm_piirros` laiskaksi vain `varmista()`-portilla ENNEN piirtoa (§28-kypsyysvahti on fail-open ilman libiä) + testi kylmä avaus → Polku → vahti aktiivinen; `tm-demo.js` pois tuotantolatauksesta (ei yhtään riippuvaa — K0); `tm_eerikkila_normit` pilkotaan myöhemmin (2/77 funktiota käytössä).
+- **Seuraava: B-prototyyppi (§4 vaihe 2)** — portti §7:n mukaan: auth-alku ≥ −1,5 s **JA** interaktiivinen ≥ −1,0 s, deploy-muodon testit + PIN/kutsulinkki + SW offline. Prototyyppi ei mene mainiin (draft-PR / selvitys).
