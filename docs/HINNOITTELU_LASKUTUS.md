@@ -74,12 +74,8 @@ Per-pelaaja-maksu lasketaan **aktiivisista pelaajista** kuukauden lopun tilantee
 
 ---
 
-## 6. Sibbo-pilotti (konkretia, sovittu 2026-06)
-- Kohde: 2014–2016 syntyneiden joukkueet, aktiivipilotti n. 2–3 kk (VP + valmentajat + perheet käyttöön).
-- **Pilotti:** seuralisenssi **50 €/kk (alv 0 %)**, pelaajat **0 €**.
-- **Pilotin jälkeen:** kaikki seuran joukkueet käyttöön; **50 €/kk lisenssi + 2,5 €/kk / aktiivinen pelaaja**.
-- Lasku: TalentMasterID Oy → Sibbo-Vargarna, ALV-ehto §1, maininta verottomuudesta.
-- Pilottisopimukseen kirjattava: hinnat (alv 0 %), ALV-ehto, kesto, jatko (per-pelaaja), "aktiivinen pelaaja" -määritelmä.
+## 6. Sibbo
+- **Allekirjoitettu 2.11.2026, ehdot: `SOPIMUS_SIBBO_2026.md` §5.**
 
 ---
 
