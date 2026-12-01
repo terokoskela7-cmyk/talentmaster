@@ -14,6 +14,16 @@ const ALUE = { x: 25, y: 0, w: 50, h: 35 };
 const masterKorvaus = (p) => p.route(/TalentMaster_Master_v16\.html/, (r) => r.fulfill({ contentType: 'text/html', body: '<html><body>master-tynkä</body></html>' }));
 const masterissa = (p) => /TalentMaster_Master_v16\.html/.test(p.url());
 const KLIPPI_ID = '[data-mv-url]';
+/* CI-flake (30.11.2026: locator.click 30 s "waiting for element to be visible"): Polku piirtyy vielä uudelleen kun valikko on jo avattu → <details> korvautuu suljettuna ja "Lisää klippi" katoaa.
+   Avaa valikko uudelleen kunnes kohde on näkyvissä (klikkaa summarya vain kun kohde EI ole näkyvissä → ei sulje jo auki olevaa), sitten napsauta. */
+const avaaLisaaKlippi = async (p) => {
+  const kohde = p.locator('[data-kt-lisaa-klippi]');
+  for (let k = 0; k < 6; k++) {
+    if (!(await kohde.isVisible())) await p.locator('.kt-pk-valikko > summary').click();
+    try { await kohde.waitFor({ state: 'visible', timeout: 2500 }); break; } catch (e) { /* uudelleenpiirto sulki valikon → uusi yritys */ }
+  }
+  await kohde.click();
+};
 
 describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('K1 · klippi, työkalut, alue, kuorma', () => {
   let selain; const avaa = async () => { selain = await selainKaynnista(); };
@@ -23,7 +33,7 @@ describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('K1 · klippi,
       const { sk, p, virheet } = await kaynnista(selain, { rooli: 'valmentaja', hash: '#pelaaja/p2/polku', pelaajat: P('p2') }); await masterKorvaus(p);
       await p.waitForSelector('[data-kt-polku]', { timeout: 15000 }); await p.waitForSelector('[data-kt-klipit="tyhja"]', { timeout: 10000 });
       await p.evaluate(() => { window.__eiLatausta = 'x'; });
-      await p.locator('.kt-pk-valikko > summary').click(); await p.locator('[data-kt-lisaa-klippi]').click();
+      await avaaLisaaKlippi(p);
       await p.waitForSelector(KLIPPI_ID);
       expect(await p.locator('[role="dialog"]').count()).toBe(1); expect(await p.locator('#ktKlippi, [data-mv-runko]').count()).toBeGreaterThan(0);
       expect(masterissa(p)).toBe(false);
@@ -59,7 +69,7 @@ describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('K1 · klippi,
         const { sk, p } = await kaynnista(selain, { rooli: 'valmentaja', hash: '#pelaaja/p2/polku', pelaajat: P('p2') });
         await p.waitForSelector('[data-kt-klipit="tyhja"]', { timeout: 10000 });
         await p.evaluate((hh) => { const K = Date, t = new K(2026, 9, 19, hh, 30).getTime(); window.Date = class extends K { constructor(...a) { if (a.length) super(...a); else super(t); } static now() { return t; } }; }, h);   // paikallinen kellonaika → sama TZ:ssa kuin lib
-        await p.locator('.kt-pk-valikko > summary').click(); await p.locator('[data-kt-lisaa-klippi]').click(); await p.waitForSelector(KLIPPI_ID);
+        await avaaLisaaKlippi(p); await p.waitForSelector(KLIPPI_ID);
         await p.locator(KLIPPI_ID).fill('https://youtu.be/abc'); await p.locator('[data-mv-pohja="0"]').click(); await p.locator('[data-mv-laheta]').click();
         await p.waitForFunction(() => (window.__batch || []).length === 1, null, { timeout: 8000 });
         const toast = await p.locator('#toast-wrap').innerText(), rivi = await p.locator('[data-kt-klippi]').first().innerText();

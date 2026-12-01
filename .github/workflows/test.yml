@@ -42,6 +42,7 @@ jobs:
         working-directory: functions
         run: npm test
 
+  # Selaintestien ulkoverkko: CDN-skriptit + fontit palvellaan levyvälimuistista (tests/helpers/chrome_ei_verkkoa.mjs, vitest setupFile), muu ulkoverkko vastataan heti tyhjänä. Syy: 29.11.2026 satunnaiset page.goto-aikakatkaisut (testit hakivat Firebase/Sentry/fontit oikeasta verkosta).
   # Oikean Chrome-selaimen testit (headless). PAKOLLINEN tarkistus (main-suojaus 2.11.2026): chrome-tests.
   # QG-1b: KAIKKI selaintestit (.github/chrome_testit.txt, vartija tests/chrome_testit_ci_vartija.test.js) neljänä rinnakkaisena osana → seinäkello alle 5 min.
   # Ennen QG-1b:tä ajettiin vain 15–17 käsin listattua tiedostoa; loput eivät ajautuneet missään.
@@ -59,9 +60,19 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
+      - name: CDN-välimuisti (tiiviste = .github/cdn_valimuisti.txt)
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/cdn-valimuisti
+          key: cdn-valimuisti-${{ hashFiles('.github/cdn_valimuisti.txt') }}
+      - name: CDN-välimuistin esitäyttö (puuttuvat haetaan 3 yrityksellä; epäonnistuminen kaataa jobin selkeällä virheellä)
+        env:
+          TM_CDN_VALIMUISTI: ${{ runner.temp }}/cdn-valimuisti
+        run: node tests/helpers/cdn_valimuisti.mjs
       - name: Chrome-testit (osa ${{ matrix.osa }}/4)
         env:
           TM_CHROME_TESTS: '1'
+          TM_CDN_VALIMUISTI: ${{ runner.temp }}/cdn-valimuisti
         run: TM_CHROME_PATH="$(which google-chrome)" npx vitest run $(cat .github/chrome_testit.txt) --shard=${{ matrix.osa }}/4
 
   # Laiskat kirjastot DEPLOY-MUODOSSA (versiotiiviste: pääskripti tm_master_main.js + defer = staging/tuotanto). Repon inline-muoto ei paljasta deferin järjestysvikoja
@@ -76,10 +87,20 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
+      - name: CDN-välimuisti (tiiviste = .github/cdn_valimuisti.txt)
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/cdn-valimuisti
+          key: cdn-valimuisti-${{ hashFiles('.github/cdn_valimuisti.txt') }}
+      - name: CDN-välimuistin esitäyttö (puuttuvat haetaan 3 yrityksellä; epäonnistuminen kaataa jobin selkeällä virheellä)
+        env:
+          TM_CDN_VALIMUISTI: ${{ runner.temp }}/cdn-valimuisti
+        run: node tests/helpers/cdn_valimuisti.mjs
       - name: Laiska-selaintestit deploy-muodossa
         env:
           TM_CHROME_TESTS: '1'
           TM_DEPLOY_MUOTO: '1'
+          TM_CDN_VALIMUISTI: ${{ runner.temp }}/cdn-valimuisti
         run: TM_CHROME_PATH="$(which google-chrome)" npx vitest run $(cat .github/chrome_laiska_deploy.txt)
 
   # Yksi tarkistus nimellä chrome-tests (pakollisen tarkistuksen nimi ei muutu) — vihreä vain kun kaikki neljä osaa ovat vihreitä.
