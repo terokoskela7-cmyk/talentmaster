@@ -141,7 +141,7 @@ const COMMON = {
 function moduuliHtml() {
   return fs.readdirSync(__dirname)
     .filter((f) => f.endsWith('.html'))
-    .filter((f) => /<script[^>]*type=["']module["']/.test(fs.readFileSync(path.join(__dirname, f), 'utf8')));
+    .filter((f) => /<script(?![^>]*\bsrc=)[^>]*type=["']module["']/.test(fs.readFileSync(path.join(__dirname, f), 'utf8')));
 }
 
 module.exports = [
@@ -160,6 +160,12 @@ module.exports = [
       sourceType: 'commonjs',
       globals: { ...globals.node, ...COMMON },
     },
+    rules: { 'no-undef': 'error' },
+  },
+  // M2: Pelaajan SDK-moduuli (ESM, <script type="module" src>) — oma tiedosto, jottei sivun klassisia skriptejä lintata moduulina.
+  {
+    files: ['lib/tm_pelaaja_sdk.js'],
+    languageOptions: { ecmaVersion: 2022, sourceType: 'module', globals: { ...globals.browser } },
     rules: { 'no-undef': 'error' },
   },
   // Kuorista siirretty selainkoodi (seura/*.js, rivikattojen purku): tavallisia <script src> -skriptejä samassa

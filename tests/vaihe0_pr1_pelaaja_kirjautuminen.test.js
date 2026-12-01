@@ -24,8 +24,8 @@ function pura(tunniste) {
 }
 
 describe('PR 1 · Pelaaja_v7 palvelinkirjautuminen', () => {
-  it('functions-SDK ladataan samalla versiolla kuin muut (9.22.1)', () => {
-    expect(SIVU).toContain('firebasejs/9.22.1/firebase-functions-compat.js');
+  it('functions-SDK ladataan samalla (modulaarisella 10.12.0) versiolla kuin muut (M2)', () => {
+    expect(readFileSync(new URL('../lib/tm_pelaaja_sdk.js', import.meta.url), 'utf8')).toContain('firebasejs/10.12.0/firebase-functions.js');
   });
   it('PIN-näppäimistö kutsuu uutta polkua; PalloID-kenttä PIN-näkymässä', () => {
     expect(KOODI).toContain('setTimeout(()=>_kirjaudu(_pin),280)');

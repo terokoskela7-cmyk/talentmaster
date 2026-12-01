@@ -24,7 +24,7 @@ import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 
 const juuri = join(dirname(fileURLToPath(import.meta.url)), '..');
-const lue = (p) => readFileSync(join(juuri, p), 'utf8');
+const lue = (p) => { const s = readFileSync(join(juuri, p), 'utf8'); return p.endsWith('.html') ? s + [...s.matchAll(/<script[^>]*type=["']module["'][^>]*\bsrc=["']([^"'?]+)/g)].map((m) => '\n/* moduuli ' + m[1] + ' */\n' + readFileSync(join(juuri, m[1]), 'utf8')).join('') : s; };   // M2: ulkoisen <script type=module src> -tiedoston sisältö kuuluu sivuun (Pelaaja: lib/tm_pelaaja_sdk.js)
 /* Yksi johtamispiste (git ls-files − hosting.ignore): versionhallitsemattomat scratch-tiedostot
    eivät vuoda kohdejoukkoon, kuten readdirSync-pohjaisessa johtamisessa tapahtui. */
 const { tarjoiltavatAppit } = createRequire(import.meta.url)('../scripts/tarjoiltavat_appit.js');
@@ -68,7 +68,7 @@ describe('Firebase-SDK:n kytkentä tarjoiltavissa appeissa', () => {
 
   it('jokainen firebase-globaalia käyttävä appi tarjoaa app-SDK:n (ulkoisena TAI bundlattuna)', () => {
     for (const { tiedosto, s } of APIT) {
-      const ulkoinen = /<script[^>]*src=["'][^"']*firebase-app(?:-compat)?\.js/i.test(s);
+      const ulkoinen = /<script[^>]*src=["'][^"']*firebase-app(?:-compat)?\.js/i.test(s) || /<script[^>]*type=["']module["'][^>]*>[\s\S]*?from\s+['"]https:\/\/www\.gstatic\.com\/firebasejs\/[0-9.]+\/firebase-app\.js['"]/i.test(s);   // M2: Pelaaja = ESM-import
       const bundlattu = bundlattuJs(s) > 0;
       expect(ulkoinen || bundlattu, `${tiedosto}: ei firebase-app-SDK:ta eikä bundlattua JS:ää`).toBe(true);
     }
