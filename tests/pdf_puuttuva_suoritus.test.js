@@ -5,6 +5,8 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import vm from 'vm';
+import { createRequire } from 'module';
+const TM_PDF_RIVI = createRequire(import.meta.url)('../lib/tm_pdf_rivi.js');
 const HTML = readFileSync(new URL('../TalentMaster_Excel_Tuonti.html', import.meta.url), 'utf8');
 
 function lohko(nimi) {
@@ -13,14 +15,14 @@ function lohko(nimi) {
   return m[0];
 }
 const tk = HTML.match(/const TK_KOKONAISRAJAT = [\s\S]*?\n\};?\n/);
-const ctx = { seuraNimi: '', pdfData: { rivit: [], ikaluokka: '', ika: null, sukupuoli: '' }, console };
+const ctx = { seuraNimi: '', pdfData: { rivit: [], ikaluokka: '', ika: null, sukupuoli: '' }, TM_PDF_RIVI, console };
 vm.createContext(ctx);
 vm.runInContext(
   (tk ? tk[0] : '') +
   lohko('tkLaskeMerkki') + lohko('tkLaskeTKI') +
   HTML.match(/const PDF_SEURANIMET = \[[\s\S]*?\];/)[0] +
   lohko('_pdfPoistaSeura') + lohko('_pdfParsiPelaajarivi') + lohko('_pdfRakennaPelaaja') +
-  lohko('_pdfValittu') + lohko('_pdfTuplarivit') + lohko('_pdfTallennetaanko') +
+  HTML.match(/const _pdfValittu = .*\n/)[0] + HTML.match(/const _pdfTuplarivit = .*\n/)[0] + lohko('_pdfTallennetaanko') +
   '\nthis.parsi=_pdfParsiPelaajarivi; this.valittu=_pdfValittu; this.tuplat=_pdfTuplarivit; this.tallennetaanko=_pdfTallennetaanko;', ctx);
 
 const rivi = (teksti) => ({ cells: teksti.split(' ').map((s, i) => ({ str: s, x: i * 10 })) });
@@ -103,7 +105,7 @@ describe('PDF-esikatselu: rivin valinta + tuplanimi', () => {
   });
   it('tallennus estetään tuplilla ja UI-tekstit löytyvät', () => {
     expect(HTML).toMatch(/if \(_pdfTuplarivit\(\)\.length\) \{ toast\(/);
-    expect(HTML).toMatch(/nappi\.disabled = \(n === 0 \|\| !_pdfValittuPvm\(\) \|\| tuplia > 0\)/);
+    expect(HTML).toMatch(/if \(tuplia\) nappi\.disabled = true;/);
     for (const t of ['Sama pelaaja kahdesti – valitse kumpi tallennetaan', 'Puutteellinen – ei kokonaistulosta', 'Jätä pois', 'Tallennetaan']) expect(HTML).toContain(t);
   });
   it('puutteellisesta ei kirjoiteta TKI-pikakenttiä (vaatii r.tki != null)', () => {

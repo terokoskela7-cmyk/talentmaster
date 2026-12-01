@@ -28,6 +28,7 @@ const APP_GLOBALS = {
   TM_SEURA_TUONTI: 'readonly',   // lib/tm_seura_tuonti.js (Seura: tuonti ja kutsuikkuna)
   TM_SANASTO_INFO: 'readonly',   // lib/tm_sanasto_info.js (K1d: ⓘ-selitteet)
   TM_TESTIPAIVA: 'readonly',   // lib/tm_testipaiva.js (testipäivän lähde: oikea / arvio / tuntematon)
+  TM_PDF_RIVI: 'readonly',   // lib/tm_pdf_rivi.js (tekniikkakilpailu-PDF:n sarakekartoitus + rivivalinta)
   TM_ERA_JAKO: 'readonly',   // lib/tm_era_jako.js (tuonnin erien jako Rules get()-rajan mukaan)
   TM_ISTUNTO: 'readonly',   // lib/tm_istunto.js (istuntoturva)   // lib/tm_virhekoodi.js (tallennusvirheen koodi toastiin)
   // lib/tm_eerikkila_normit.js

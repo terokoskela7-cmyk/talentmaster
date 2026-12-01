@@ -16,7 +16,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-functions-compat.js"></script>   <!-- S1: Seuran pulssi -napit (callable paivitaSeuranKooste) -->
 <script src="lib/tm_appcheck.js"></script>
-<script src="lib/tm_era_jako.js"></script>   <!-- erien jako Rulesin get()-rajan mukaan (v3.80 eiUuttaPerutulle: max 20 hakua/erä) -->
+<script src="lib/tm_era_jako.js"></script>   <!-- erien jako Rulesin get()-rajan mukaan (v3.80 eiUuttaPerutulle: max 20 hakua/erä) --><script src="lib/tm_pdf_rivi.js"></script>
 <script src="lib/tm_istunto.js"></script>   <!-- istuntoturva: tuonti pysähtyy istuntovirheeseen -->
 <script src="lib/tm_kal_muistiinpano.js"></script>   <!-- tietosuoja: muistiinpanojen siirto -->
 <script src="lib/tm_sukupuoli.js"></script>   <!-- sukupuoli M/N (§7.12) -->
@@ -3698,52 +3698,13 @@ function _pdfParsiPelaajarivi(rivi, ctx) {
   let syntymaVuosi = null;
   if (i < toks.length && onVuosi(toks[i])) { syntymaVuosi = parseInt(toks[i], 10); i++; }
 
-  // Numeroketju → kohteet. "+" ja "ES" (yksinäinen) = EI SUORITUSTA = null-paikkamerkki; ketju JATKUU (ei break).
-  // "O+V" ("18+26", P12 pituuspotku) = yksi kohde kahdella arvolla. Tekstiarvo (kulta/hopea/pronssi) lopettaa.
-  const kohteet = [];
-  while (i < toks.length) {
-    const t = toks[i];
-    if (onES(t) || t === '+') { kohteet.push({ tyyppi: 'ei' }); i++; continue; }
-    if (onVuosi(t)) { i++; continue; }                       // ylimääräinen vuosi → ohita
-    if (onLuku(t))  { kohteet.push({ tyyppi: 'luku', v: parseFloat(t.replace(',', '.')) }); i++; continue; }
-    const plus = t.match(/^(\d+(?:[.,]\d+)?)\+(\d+(?:[.,]\d+)?)$/);
-    if (plus) { kohteet.push({ tyyppi: 'ov', o: parseFloat(plus[1].replace(',', '.')), v: parseFloat(plus[2].replace(',', '.')) }); i++; continue; }
-    break;                                                   // merkki (kulta/hopea/pronssi) → lopeta
-  }
+  // Numeroketju: yksinäinen "+"/ES = null-paikkamerkki (ketju jatkuu), sarakeskeema ikäluokan mukaan — ks. lib/tm_pdf_rivi.js
+  const kohteet = TM_PDF_RIVI.tmPdfKohteet(toks, i);
   if (!nimiOsat.length || !kohteet.length) return null;
-  const sukunimi = nimiOsat[0];
-  const etunimi  = nimiOsat.slice(1).join(' ');
-  // Nimi + pelkkä "+" (ei yhtään tulosta) → ei suoritusta; yhteenvetoon, ei riviä.
-  if (kohteet.every(k => k.tyyppi === 'ei')) return { _eiSuoritusta: true };
-  // Pelaajariviksi vaaditaan vähintään KL (3) + syöttö + pujottelu = 5 kohdetta (otsikko-/rajarivit karsiutuvat)
-  if (kohteet.length < 5) return null;
-
-  // SARAKESKEEMA ikäluokan mukaan (EI loppuankkurointia — puuttuva "+" ei saa siirtää sarakkeita):
-  //   KL aika · KL väh · KL tulos · syöttö · pujottelu · [ika ≥ 12: pituus (O+V + väh. tai yksi "+")] · ponnauttelu · lopputulos
-  let k = 0;
-  const luku = (x) => (x && x.tyyppi === 'luku') ? x.v : null;
-  const otaLuku = () => luku(kohteet[k++]);
-  const arvot = { sukunimi: sukunimi, etunimi: etunimi, syntymaVuosi: syntymaVuosi, ikaluokka: ctx.ikaluokka };
-  arvot.kl_aika = otaLuku(); arvot.kl_vahennys = otaLuku(); arvot.kuljetus_laukaus_s = otaLuku();
-  arvot.syotto_s = otaLuku(); arvot.pujottelu_s = otaLuku();
-  if (kohteet.slice(0, 5).some(x => x && x.tyyppi === 'ov')) return null;   // O+V ennen pujottelun loppua = ei tämä skeema
-  if (ctx.ika >= 12) {
-    const jaljella = kohteet.length - k;
-    const x = kohteet[k];
-    if (x && x.tyyppi === 'ei') { k++; }                                    // yksi "+" korvaa koko pituuspotkuryhmän (O, V, väh.)
-    else if (x && x.tyyppi === 'ov') {                                      // "O+V" + väh.
-      k++; arvot.pituuspotku_o = x.o; arvot.pituuspotku_v = x.v;
-      arvot.pituuspotku_bonus_s = otaLuku();
-    } else if (x) {                                                         // erilliset O, V, väh. (ryhmän pituus = jäljellä − 2, max 3)
-      const pit = Math.max(0, Math.min(3, jaljella - 2));
-      if (pit === 3) { arvot.pituuspotku_o = otaLuku(); arvot.pituuspotku_v = otaLuku(); arvot.pituuspotku_bonus_s = otaLuku(); }
-      else if (pit === 2) { arvot.pituuspotku_o = otaLuku(); arvot.pituuspotku_bonus_s = otaLuku(); }
-      else if (pit === 1) { arvot.pituuspotku_bonus_s = otaLuku(); }
-    }
-  }
-  arvot.ponnauttelu_s = otaLuku();
-  arvot.lopputulos = otaLuku();   // puuttuu → null → rivi puutteellinen (kokonaistulosta EI arvata osista)
-  return _pdfRakennaPelaaja(arvot, ctx);
+  if (kohteet.every(k => k.tyyppi === 'ei')) return { _eiSuoritusta: true };   // nimi + pelkkä "+" → yhteenvetoon, ei riviä
+  const kartta = TM_PDF_RIVI.tmPdfKartoita(kohteet, ctx.ika);
+  if (!kartta) return null;
+  return _pdfRakennaPelaaja(Object.assign({ sukunimi: nimiOsat[0], etunimi: nimiOsat.slice(1).join(' '), syntymaVuosi: syntymaVuosi, ikaluokka: ctx.ikaluokka }, kartta), ctx);
 }
 
 function _pdfRakennaPelaaja(arvot, ctx) {
@@ -3876,20 +3837,9 @@ function pdfDupToggle(idx) {
   }
 }
 // Tallennetaanko rivi? (löydetty JA ei (duplikaatti+ohita))
-// Rivin valinta "Tallennetaan / Jätä pois": oletus päällä, puutteellisille (ei kokonaistulosta) pois.
-function _pdfValittu(r) { return r._valittu === undefined ? !r.puutteellinen : !!r._valittu; }
-// Sama pelaaja kahdesti samassa ikäluokassa (= sama tallennusdokumentti): kaikki valitut rivit joilla on sama pelaajaId+ikäluokka.
-function _pdfTuplarivit() {
-  const ryhmat = {};
-  pdfData.rivit.forEach(r => {
-    if (!r.pelaajaId || !_pdfValittu(r)) return;
-    const k = r.pelaajaId + '|' + (r.ikaluokka || '');
-    (ryhmat[k] = ryhmat[k] || []).push(r);
-  });
-  const ulos = [];
-  Object.keys(ryhmat).forEach(k => { if (ryhmat[k].length > 1) ryhmat[k].forEach(r => ulos.push(r)); });
-  return ulos;
-}
+// Rivin valinta (oletus päällä, puutteellisille pois) + tuplat: lib/tm_pdf_rivi.js
+const _pdfValittu = (r) => TM_PDF_RIVI.tmPdfValittu(r);
+const _pdfTuplarivit = () => TM_PDF_RIVI.tmPdfTuplarivit(pdfData.rivit);
 function pdfValitseRivi(idx) {
   const r = pdfData.rivit[idx];
   if (!r) return;
@@ -3986,8 +3936,7 @@ function naytaPdfEsikatselu() {
       dupSolu = tila + nappi;
     } else { dupSolu = '<span class="cell-ok">🟢 Uusi</span>'; }
 
-    const onTupla = tuplaSet.has(r);
-    const valittu = _pdfValittu(r);
+    const onTupla = tuplaSet.has(r), valittu = _pdfValittu(r);
     let valintaSolu;
     if (!r.pelaajaId) valintaSolu = r.puutteellinen ? '<span class="cell-warn">🟡 Puutteellinen – ei kokonaistulosta</span>' : '<span style="color:var(--text3);">—</span>';
     else {
@@ -4043,7 +3992,8 @@ function pdfPaivitaTallennusNappi() {
   const ohitettu = pdfData.rivit.filter(r => r.pelaajaId && _pdfValittu(r) && !_pdfTallennetaanko(r)).length;
   const poisN = pdfData.rivit.filter(r => r.pelaajaId && !_pdfValittu(r)).length;
   const tuplia = _pdfTuplarivit().length;
-  nappi.disabled = (n === 0 || !_pdfValittuPvm() || tuplia > 0);   // ilman kilpailupäivää ei tallenneta (ei "tänään"-varapäivää)
+  nappi.disabled = (n === 0 || !_pdfValittuPvm());
+  if (tuplia) nappi.disabled = true;   // ilman kilpailupäivää ei tallenneta (ei "tänään"-varapäivää)
   // Nappiteksti: duplikaatit EIVÄT lasketa mukaan ohitettaessa
   nappi.innerHTML = n > 0 ? ('💾 Tallenna ' + n + ' Firestoreen') : '💾 Ei tallennettavia';
   const osat = [uusiN + ' uutta'];
