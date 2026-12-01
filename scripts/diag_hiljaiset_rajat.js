@@ -74,6 +74,7 @@ const REKISTERI = [
     { haku: 'notifikaatiot orderBy luotu desc', raja: 20, luokka: 'UUSIMMAT', huom: '' },
     { haku: 'kirjaukset where luotu >= viikko sitten', raja: 14, luokka: 'RAJATTU', huom: '7 pv ikkuna' },
     { haku: 'havainnot where nakyvyys == pelaaja (EI järjestystä)', raja: 50, luokka: 'LEIKKAA', mittaa: 'havainnot_pelaajalle', huom: 'yli 50 → mielivaltaiset 50' } ] },
+  { tiedosto: 'lib/tm_firestore_kaare.js', n: 1, kohdat: [{ haku: 'compat-kääre: query.limit(n) välittää kutsujan rajan modulaariselle SDK:lle (läpivienti, M1)', raja: 'kutsujan oma', luokka: 'RAJATTU', huom: 'ei oma raja: kutsupaikkojen rajat on rekisteröity niiden omissa tiedostoissa' }] },
 ];
 
 /* tila / ryhmaYhteenveto / ikkunanAlku / mittaritaulukko: yksi totuus lib/tm_valvonta.js (projekti 07 / PR 1). REKISTERI jää tähän: se kuvaa lähdekoodin .limit-kohdat, ei dataa. */
