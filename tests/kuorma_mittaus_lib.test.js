@@ -269,4 +269,10 @@ describe('mittaus_raportti: P11-arviointi ja ensimmäiseksi pettävä', () => {
     expect(M.odottavatUrlit(m, 5)).toEqual(['Script https://x/a.js', 'Document https://x/f.html']); expect(M.odottavatUrlit(m, 1)).toHaveLength(1);
     expect(M.silmukkaTeksti({ polleja: 10, nollapolleja: 0, max_odottavat: 3, kirjautunut_t: 350, merkki_t: 9700, alaraja_t: null, odottavat_urlit: ['Script https://x/a.js'] })).toMatch(/10 pollausta.*350 ms.*9700 ms.*alaraja asetettu null ms.*ilman kesken olevia latauksia 0.*max 3.*a\.js/);
   });
+  it('1.12.2026 (557 s vs 57 s): mittaa_sivut kuuntelee Network.loadingFailed ja merkitsee pyynnön valmiiksi (estetty/abortattu Script ei jää odottavaksi)', () => {
+    const src = readFileSync(new URL('../scripts/kuorma/mittaa_sivut.js', import.meta.url), 'utf8');
+    expect(src).toMatch(/\['Network\.loadingFailed', \(e\) => \{ const p = pyynnot\.get\(e\.requestId\); if \(p\) \{ p\.valmis = true;/);
+    // vaikutus: odottavatLataukset ei laske valmiiksi merkittyä (estettyä) Scriptiä
+    expect(M.odottavatLataukset(new Map([[1, { valmis: true, epaonnistui: true, tyyppi: 'Script', url: 'https://apis.google.com/js/api.js' }]]))).toBe(0);
+  });
 });
