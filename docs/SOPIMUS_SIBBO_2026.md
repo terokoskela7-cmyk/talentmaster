@@ -1,26 +1,16 @@
 # Palvelusopimus — TalentMaster™ (Sibbo-Vargarna, Taso 1)
 
-> Viimeistelty maksullinen palvelusopimus. Pohja: `docs/SIBBO_PILOTTISOPIMUS.md`. Hinnoittelu: `docs/HINNOITTELU_LASKUTUS.md`.
-> Käyttöönotto nyt–30.9.2026 (maksuton), **maksullinen käyttö alkaa 1.10.2026**.
-> **EI juridinen neuvonta** — sopimusmalli tarkistutettava juristilla ennen allekirjoitusta (erit. tietosuoja-/vastuuosiot).
-> **[TÄYDENNÄ]**-kohdat viimeisteltävä ennen lähetystä.
+> **Allekirjoitettu sopimus, voimassa 2.11.2026 alkaen.** Pohja: `docs/SIBBO_PILOTTISOPIMUS.md`. Hinnoittelu: `docs/HINNOITTELU_LASKUTUS.md`.
+> Käyttöönottojakso päättyi 1.11.2026 (maksuton); **maksullinen käyttö ja ensimmäinen laskutuskausi 11/2026**.
+> Osapuolten tunnistetiedot (Y-tunnukset, yhteyshenkilöt, sähköpostit) ovat allekirjoitetussa sopimuksessa, eivät tässä julkisessa repossa.
 
 ---
 
 ## PALVELUSOPIMUS
 
-**Palveluntarjoaja**
-TalentMasterID Oy (jäljempänä "Palveluntarjoaja")
-Y-tunnus: 3616734-7
-Kotipaikka: Vaasa
-Yhteyshenkilö: Tero Koskela
-Sähköposti: **[TÄYDENNÄ: virallinen sähköposti]**
+**Palveluntarjoaja:** TalentMasterID Oy (jäljempänä "Palveluntarjoaja"), kotipaikka Vaasa.
 
-**Asiakas**
-Sibbo-Vargarna r.f. (jäljempänä "Seura")
-Y-tunnus: **[TÄYDENNÄ]**
-Yhteyshenkilö: **[TÄYDENNÄ]**
-Sähköposti: **[TÄYDENNÄ]**
+**Asiakas:** Sibbo-Vargarna r.f. (jäljempänä "Seura").
 
 ---
 
@@ -45,32 +35,45 @@ Seuralisenssiin sisältyvät ilman eri veloitusta:
 - Käyttöönoton aikainen ja jatkuva **tekninen tuki** normaalina käyttötukena.
 
 ### 4. Sopimuksen kesto ja käyttöönottojakso
-- **Käyttöönottojakso:** sopimuksen allekirjoituksesta **30.9.2026 asti**. Käyttöönottojakso on **maksuton**
+- **Sopimus on voimassa 2.11.2026 alkaen.**
+- **Käyttöönottojakso:** allekirjoituksesta **1.11.2026 asti**. Käyttöönottojakso on **maksuton**
   (ei seuralisenssiä eikä pelaajamaksua).
-- **Maksullinen käyttö alkaa 1.10.2026.** Ensimmäinen laskutuskausi on lokakuu 2026.
+- **Maksullinen käyttö alkaa 2.11.2026.** Ensimmäinen laskutuskausi on marraskuu 2026 (11/2026).
 - Seura liittyy Palveluun **perustajaseurana** (kohta 6). Sopimus on määräaikainen ja voimassa perustajaseuran
-  **sitoumusajan 24 kuukautta** 1.10.2026 alkaen. Sitoumusaikana lukittu perustajahinta (kohta 5) on voimassa.
+  **sitoumusajan 24 kuukautta** voimaantulosta 2.11.2026 alkaen. Sitoumusaikana lukittu perustajahinta (kohta 5) on voimassa.
 - Sitoumusajan jälkeen sopimus jatkuu toistaiseksi voimassa olevana, ja kumpikin osapuoli voi irtisanoa sen **yhden (1)
   kuukauden** kirjallisella ilmoituksella. Jatkohinnoittelu sovitaan tällöin Palvelun kulloinkin voimassa olevan
   tason vakiohinnoittelun mukaisesti.
 
 ### 5. Hinnoittelu (kaikki hinnat alv 0 %, ks. kohta 7)
-Maksullinen käyttö 1.10.2026 alkaen:
+Maksullinen käyttö 2.11.2026 alkaen:
 
 | Erä | Hinta |
 |---|---|
-| Seuralisenssi (**perustajahinta, lukittu**, ks. kohta 6) | **70 € / kk** |
-| Pelaajamaksu | **2,5 € / kk / aktiivinen pelaaja** |
+| Seuralisenssi (**perustajahinta, lukittu**, ks. kohta 6), joka kuukausi sopimuksen alusta | **80 € / kk** |
+| Pelaajamaksu | **1 € / maksullinen pelaaja / kk**, **katto 25 € / kk / joukkue** |
 
-**Aktiivisen pelaajan määritelmä:** pelaaja, jolla on voimassa oleva huoltajan suostumus ja joka kuuluu Seuran
-aktiiviseen joukkueeseen. Pelaajamäärä lasketaan kalenterikuukauden lopun tilanteen mukaan. Pelaajamaksu sisällytetään
-**koostettuna** Seuralle osoitettuun laskuun; Seura vastaa mahdollisesta perinnästä perheiltä (esim. jäsenmaksun osana).
+**Joukkue:** joukkue, jolla on oma vastuuvalmentaja. **Aktiivinen joukkue:** joukkue, joka on merkitty aktiiviseksi.
+Joukkueet merkitään aktiivisiksi tai passiivisiksi; vain aktiiviset joukkueet laskutetaan. Seura ei voi aktivoida
+passiivista joukkuetta ilman sopimista Palveluntarjoajan kanssa.
+
+**Maksullisen pelaajan määritelmä:** pelaaja, jolla on **voimassa oleva huoltajan suostumus** (annettu) ja joka kuuluu
+Seuran aktiiviseen joukkueeseen. Lisäksi:
+- **Alle 10-vuotiaat (8–9-vuotiaat) pelaajat ovat maksuttomia.** Palvelu on tarkoitettu 10–17-vuotiaille; laajemmasta
+  ikähaarukasta sovitaan erikseen.
+- **Pääjoukkuesääntö:** pelaaja lasketaan kerran, pääjoukkueessaan.
+- **Joukkuekatto:** joukkueen pelaajamaksu on enintään 25 € / kk.
+- Pelaajamäärä lasketaan **kalenterikuukauden lopun tilanteen** mukaan.
+
+Kuukauden lasku = seuralisenssi 80 € + Σ min(joukkueen maksulliset pelaajat × 1 €, 25 €) aktiivisista joukkueista.
+Pelaajamaksu sisällytetään **koostettuna** Seuralle osoitettuun laskuun; Seura vastaa mahdollisesta perinnästä perheiltä
+(esim. jäsenmaksun osana). **Video-media ja tekoälyavustajat hinnoitellaan erikseen** (ks. kohdan 6 rajaus).
 
 ### 6. Perustajaseura (Founding Partner) -etu
 Seura liittyy Palveluun **perustajaseurana**. Perustajastatuksen edut ja vastineet:
 
 **Edut Seuralle:**
-- **Lukittu perustajahinta:** seuralisenssi **70 € / kk** pysyy muuttumattomana koko sitoumusajan (kohta 4)
+- **Lukittu perustajahinta:** seuralisenssi **80 € / kk** pysyy muuttumattomana koko sitoumusajan (kohta 4)
   riippumatta Palvelun yleisten hintojen muutoksista.
 - **Täysi moduulipääsy:** Seuralla on käytössään **kaikki Palvelun moduulit**, mukaan lukien **kehitteillä olevat
   uudet moduulit heti niiden julkaisussa**, ilman erillistä tasokorotusta sitoumusaikana.
@@ -95,7 +98,7 @@ Palveluntarjoaja ei tämän sopimuksen allekirjoitushetkellä ole arvonlisävero
 hintoihin lain edellyttämän suuruisena, jos/kun Palveluntarjoaja tulee arvonlisäverovelvolliseksi.
 
 ### 8. Laskutus ja maksuehdot
-- Laskutuskausi: **kuukausittain**, ensimmäinen lasku lokakuulta 2026 (ks. kohta 4).
+- Laskutuskausi: **kuukausittain**, ensimmäinen lasku marraskuulta 2026 (ks. kohta 4).
 - Maksuehto: **14 päivää netto**. Viivästyskorko korkolain mukaan.
 - Laskutustapa: lasku / verkkolasku Palveluntarjoajalta Seuralle.
 
@@ -137,21 +140,16 @@ Palveluntarjoaja ei vastaa välillisistä vahingoista.
 
 ### 14. Sovellettava laki ja erimielisyydet
 Sopimukseen sovelletaan Suomen lakia. Erimielisyydet pyritään ratkaisemaan ensisijaisesti neuvotteluin; muutoin
-Itä-Uudenmaan käräjäoikeudessa (tai Pohjanmaan käräjäoikeudessa erikseen sovittaessa). **[TÄYDENNÄ: vahvista oikeuspaikka]**
+Itä-Uudenmaan käräjäoikeudessa (tai Pohjanmaan käräjäoikeudessa erikseen sovittaessa).
 
 ### 15. Allekirjoitukset
 
-Paikka ja aika: _______________________________
+Sopimus on allekirjoitettu ja astui voimaan **2.11.2026**. Allekirjoitetut kappaleet (nimineen) säilytetään
+Palveluntarjoajalla, eivät tässä repossa.
 
-**TalentMasterID Oy**
+**TalentMasterID Oy** — Palveluntarjoajan edustaja
 
-_______________________________
-Tero Koskela
-
-**Sibbo-Vargarna r.f.**
-
-_______________________________
-Nimi ja asema: _______________________________
+**Sibbo-Vargarna r.f.** — Seuran edustaja
 
 ---
 
