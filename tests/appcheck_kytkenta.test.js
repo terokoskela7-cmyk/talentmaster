@@ -108,7 +108,7 @@ describe('modulaarinen adapterilla (Pelaaja, M2)', () => {
   const n = 'TalentMaster_Pelaaja_v7.html';
   it('app-check ladataan ESM:nä 10.12.0:lla ja sama versio kuin app/auth/firestore/functions', () => {
     const s = lue(n);
-    for (const m of ['app', 'app-check', 'auth', 'firestore', 'functions']) expect(s, m).toMatch(new RegExp('firebasejs/10\\.12\\.0/firebase-' + m + '\\.js'));
+    for (const m of ['app', 'app-check', 'auth', 'firestore', 'functions']) expect(s, m).toMatch(new RegExp('(firebasejs|vendor/firebase)/10\\.12\\.0/firebase-' + m + '\\.js'));
     expect(s, 'compat-SDK pois').not.toMatch(/firebase-[\w-]+-compat\.js/);
   });
   it('lib/tm_appcheck.js ennen moduulia; tmAppCheckAktivoiMod initializeApp:n JÄLKEEN ja ENNEN auth/firestore/functions-luontia (§38)', () => {
