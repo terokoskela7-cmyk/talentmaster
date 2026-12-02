@@ -18,15 +18,19 @@ const sha = (b) => createHash('sha256').update(b).digest('hex');
 
 describe('vendor/firebase — modulaarinen SDK omalta originilta', () => {
   const manifesti = JSON.parse(readFileSync(join(HAKEMISTO, 'MANIFEST.json'), 'utf8'));
-  it('hakemisto = MODULAR_VERSIO; täsmälleen viisi pakettia + manifesti', () => {
+  it('hakemisto = MODULAR_VERSIO; täsmälleen viisi pakettia + manifesti + LICENSE', () => {
     expect(VERSIO).toMatch(/^\d+\.\d+\.\d+$/); expect(manifesti.versio).toBe(VERSIO);
-    expect(readdirSync(HAKEMISTO).sort()).toEqual(PAKETIT.map((p) => 'firebase-' + p + '.js').concat('MANIFEST.json').sort());
+    expect(readdirSync(HAKEMISTO).sort()).toEqual(PAKETIT.map((p) => 'firebase-' + p + '.js').concat('MANIFEST.json', 'LICENSE').sort());
   });
   it('tiedostot = manifestin tiivisteet (ei käsin muokattu; muutos = aja scripts/vendoroi_firebase_sdk.mjs)', () => {
     for (const p of PAKETIT) {
       const n = 'firebase-' + p + '.js', b = readFileSync(join(HAKEMISTO, n)), m = manifesti.tiedostot[n];
       expect(m, n).toBeTruthy(); expect(sha(b), n).toBe(m.sha256); expect(b.length, n).toBe(m.tavua); expect(m.upstream_sha256, n).toMatch(/^[0-9a-f]{64}$/);
     }
+  });
+  it('LICENSE (Apache-2.0, Firebase JS SDK) mukana ja = manifestin tiiviste; app-paketin @license-otsikot ennallaan', () => {
+    const l = readFileSync(join(HAKEMISTO, 'LICENSE')); expect(l.toString('utf8')).toMatch(/Apache License\s+Version 2\.0/); expect(manifesti.lisenssi.sha256).toBe(sha(l)); expect(manifesti.lisenssi.tavua).toBe(l.length);
+    expect(readFileSync(join(HAKEMISTO, 'firebase-app.js'), 'utf8')).toMatch(/@license[\s\S]{0,80}Google LLC/);
   });
   it('ei ulkoisia tuonteja: kaikki paketit tuovat app-paketin suhteellisesti (./firebase-app.js) → yksi app-instanssi, ei gstatic-latausta; ei sourceMappingURL-viitteitä', () => {
     for (const p of PAKETIT) {
