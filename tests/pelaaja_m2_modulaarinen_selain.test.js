@@ -71,8 +71,9 @@ describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('Pelaaja M2 ·
       expect(tila.sc, 'ei kirjautunut → PIN-näkymä (onAuthStateChanged laukesi)').not.toBe('lataa');
       expect(pyynnot.filter((u) => /apis\.google\.com/.test(u))).toEqual([]);
       expect(pyynnot.filter((u) => /\/__\/auth\/iframe/.test(u))).toEqual([]);
-      expect(pyynnot.filter((u) => /gstatic\.com\/firebasejs\//.test(u)).every((u) => /\/10\.12\.0\/firebase-[\w-]+\.js$/.test(u)), 'vain ESM 10.12.0').toBe(true);
-      expect(pyynnot.filter((u) => /gstatic\.com\/firebasejs\/.*compat/.test(u))).toEqual([]);
+      /* SDK omalta originilta (vendor/firebase/10.12.0/): EI yhtään gstatic-firebasejs-pyyntöä (ei compat, ei ESM); kaikki 5 pakettia haettu omasta originista */
+      expect(pyynnot.filter((u) => /gstatic\.com\/firebasejs\//.test(u))).toEqual([]);
+      expect(pyynnot.filter((u) => u.startsWith(ORIGIN + '/vendor/firebase/10.12.0/')).map((u) => /firebase-([\w-]+)\.js/.exec(u)[1]).sort()).toEqual(['app', 'app-check', 'auth', 'firestore', 'functions']);
       expect(virheet.filter((v) => /firebase|auth|firestore|SDK/i.test(v))).toEqual([]);
       await sk.close();
     } finally { await selain.close(); }
@@ -126,13 +127,13 @@ describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('Pelaaja M2 ·
 });
 
 describe('Pelaaja M2 · SW-allowlist ja Hosting-CSP (staattinen)', () => {
-  it('sw_pelaaja.js cachettaa ESM-SDK:n versioidut gstatic-URL:t (offline-avaus); reCAPTCHA ei allowlistissa', () => {
+  it('sw_pelaaja.js cachettaa vendoroidun ESM-SDK:n (vendor/firebase/<versio>/, offline-avaus); reCAPTCHA ei allowlistissa', () => {
     const sw = readFileSync(join(JUURI, 'sw_pelaaja.js'), 'utf8');
     const f = new Function(sw.slice(sw.indexOf('function onAllowlist'), sw.indexOf("self.addEventListener('fetch'")) + '; return onAllowlist;')();
-    for (const m of ['app', 'app-check', 'auth', 'firestore', 'functions']) expect(f('https://www.gstatic.com/firebasejs/10.12.0/firebase-' + m + '.js'), m).toBe(true);
+    for (const m of ['app', 'app-check', 'auth', 'firestore', 'functions']) expect(f('https://x.github.io/talentmaster/vendor/firebase/10.12.0/firebase-' + m + '.js'), m).toBe(true);   // omalta originilta (vendor/); gstatic-SDK-allowlist säilyy compat-sivuille
     expect(f('https://www.google.com/recaptcha/enterprise.js?render=x')).toBe(false);
   });
-  it('Hosting-CSP: script-src sallii gstatic-ESM-importit; connect-src sallii Auth/Firestore/Functions; ei tarvitse apis.google.com-riippuvuutta Pelaajalta', () => {
+  it('Hosting-CSP: script-src sallii gstaticin (reCAPTCHA + muut sivut; Pelaajan SDK tulee omalta originilta); connect-src sallii Auth/Firestore/Functions; ei tarvitse apis.google.com-riippuvuutta Pelaajalta', () => {
     const fb = JSON.parse(readFileSync(join(JUURI, 'firebase.json'), 'utf8')), h = Array.isArray(fb.hosting) ? fb.hosting[0] : fb.hosting;
     const csp = h.headers.flatMap((x) => x.headers).find((x) => x.key === 'Content-Security-Policy').value;
     const dir = (n) => new RegExp(n + ' ([^;]+)').exec(csp)[1];

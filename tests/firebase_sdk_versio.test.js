@@ -31,7 +31,7 @@ const MIGRAATIOLISTA = {
 
 const lue = (n) => { const s = readFileSync(join(juuri, n), 'utf8'); return n.endsWith('.html') ? s + [...s.matchAll(/<script[^>]*type=["']module["'][^>]*\bsrc=["']([^"'?]+)/g)].map((m) => '\n/* moduuli ' + m[1] + ' */\n' + readFileSync(join(juuri, m[1]), 'utf8')).join('') : s; };   // M2: ulkoisen <script type=module src> -tiedoston sisältö kuuluu sivuun (Pelaaja: lib/tm_pelaaja_sdk.js)
 const juurenHtml = () => readdirSync(juuri).filter((n) => n.endsWith('.html') && statSync(join(juuri, n)).isFile()).sort();
-const SDK_RE = /gstatic\.com\/firebasejs\/([0-9][0-9.]*)\/(firebase-[\w-]+?)(?:\.min)?\.js/g;
+const SDK_RE = /(?:gstatic\.com\/firebasejs|vendor\/firebase)\/([0-9][0-9.]*)\/(firebase-[\w-]+?)(?:\.min)?\.js/g;   // M2 (2.12.2026): Pelaajan modulaarinen SDK tulee omalta originilta (vendor/firebase/<versio>/, scripts/vendoroi_firebase_sdk.mjs) — sama versioportti
 
 function sdk(n) {
   const s = lue(n);

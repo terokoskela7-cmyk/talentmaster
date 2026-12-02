@@ -68,7 +68,7 @@ describe('Firebase-SDK:n kytkentä tarjoiltavissa appeissa', () => {
 
   it('jokainen firebase-globaalia käyttävä appi tarjoaa app-SDK:n (ulkoisena TAI bundlattuna)', () => {
     for (const { tiedosto, s } of APIT) {
-      const ulkoinen = /<script[^>]*src=["'][^"']*firebase-app(?:-compat)?\.js/i.test(s) || /<script[^>]*type=["']module["'][^>]*>[\s\S]*?from\s+['"]https:\/\/www\.gstatic\.com\/firebasejs\/[0-9.]+\/firebase-app\.js['"]/i.test(s);   // M2: Pelaaja = ESM-import
+      const ulkoinen = /<script[^>]*src=["'][^"']*firebase-app(?:-compat)?\.js/i.test(s) || /<script[^>]*type=["']module["'][^>]*>[\s\S]*?from\s+['"]https:\/\/www\.gstatic\.com\/firebasejs\/[0-9.]+\/firebase-app\.js['"]/i.test(s) || /<script[^>]*type=["']module["'][^>]*src=["'][^"']*tm_pelaaja_sdk\.js/i.test(s);   // M2: Pelaaja = ESM-import (vendor/firebase/<versio>/, tests/vendor_firebase_sdk.test.js)
       const bundlattu = bundlattuJs(s) > 0;
       expect(ulkoinen || bundlattu, `${tiedosto}: ei firebase-app-SDK:ta eikä bundlattua JS:ää`).toBe(true);
     }
