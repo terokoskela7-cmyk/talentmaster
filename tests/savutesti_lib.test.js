@@ -263,6 +263,66 @@ describe('QG-3 · sivun kirjoitusvartija kirjaa kentät, arvot ja uid:n', () => 
   });
 });
 
+/* #1363: M2-Pelaajassa (modulaarinen SDK + lib/tm_firestore_kaare.js) compat-luokkia ei ole → vartija kiinnittyy kääreen havainnointikoukkuun.
+   Sama kääre-lähde ajetaan vm-ympäristössä vartijan kanssa; tynkä-SDK:n kirjoitusmetodit eivät saa koskaan tulla kutsutuiksi. */
+describe('#1363 · kirjoitusvartija M2-sivulla (kääreen havainnointikoukku)', () => {
+  const KAARE = readFileSync(join(JUURI, 'lib/tm_firestore_kaare.js'), 'utf8');
+  function m2(uid, { vartijaEnnenKaarta = true } = {}) {
+    const meni = [], ref = (path) => ({ path, id: path.split('/').pop() });
+    const nimeton = () => { throw new Error('ei tarvita'); };
+    const sdk = { collection: (p, ...r) => ref((p.fs ? '' : p.path + '/') + r.join('/')), doc: (p, ...r) => ref((p.fs ? '' : p.path + '/') + (r.length ? r.join('/') : 'AUTOID')),
+      setDoc: async () => { meni.push('setDoc'); }, updateDoc: async () => { meni.push('updateDoc'); }, deleteDoc: async () => { meni.push('deleteDoc'); }, addDoc: async () => { meni.push('addDoc'); },
+      writeBatch: () => ({ set() {}, update() {}, delete() {}, commit: async () => { meni.push('commit'); } }),
+      getDoc: async (r) => ({ id: r.path, ref: r, metadata: {}, exists: () => true, data: () => ({}), get: nimeton }), serverTimestamp: () => ({}), Timestamp: {}, FieldPath: class { constructor(n) { this._internalPath = { canonicalString: () => n }; } }, documentId: () => ({}) };
+    const w = { setInterval, clearInterval, setTimeout, performance }; w.window = w; vm.createContext(w);
+    w.firebase = { firestore: { FieldValue: {}, Timestamp: {}, FieldPath: function () {} }, functions: true };   // M2-sivun window.firebase: vain vakiot, ei DocumentReference-luokkaa
+    w._auth = { currentUser: uid ? { uid } : null };
+    if (vartijaEnnenKaarta) vm.runInContext(vartijaLahde(ESTO_VIESTI), w);
+    vm.runInContext(KAARE, w);
+    const k = w.TM_FIRESTORE_KAARE.tmFirestoreKaare(sdk, { fs: 1 });
+    if (!vartijaEnnenKaarta) vm.runInContext(vartijaLahde(ESTO_VIESTI), w);   // vartija myöhässä: kääre jo rakennettu → asenna() huomaa __tmFsKaareAlustettu
+    return { w, db: k.db, FieldPath: sdk.FieldPath, meni, k };
+  }
+  it('vartija asentuu vasta kun kääre on rakennettu (fail-closed: ilman kääreen alustusta __savuVartija ei ole true)', async () => {
+    const w = { setInterval: () => 0, clearInterval() {}, setTimeout: () => 0 }; w.window = w; vm.createContext(w); w.firebase = { firestore: {} };
+    vm.runInContext(vartijaLahde(ESTO_VIESTI), w); expect(w.__savuVartija).toBeUndefined();
+    const { w: w2 } = m2('p1'); expect(w2.__savuVartija).toBe(true);
+  });
+  it('myös jos vartija rekisteröidään kääreen rakentamisen jälkeen (init-skripti myöhässä): asentuu ja estää', async () => {
+    const { w, db, meni } = m2('pelaajaUid1', { vartijaEnnenKaarta: false });
+    expect(w.__savuVartija).toBe(true);
+    await expect(db.doc('seurat/s/pelaajat/pelaajaUid1').update({ x: 1 })).rejects.toMatchObject({ code: 'permission-denied' });
+    expect(meni).toEqual([]);
+  });
+  it('set/update/delete/add: kirjaus { op, polku, kentat, arvot, uid } kuten compatissa; kirjoitus hylätään eikä SDK:ta kutsuta', async () => {
+    const { w, db, meni } = m2('pelaajaUid1'); const ts = { _methodName: 'serverTimestamp' };
+    await expect(db.doc('seurat/s/pelaajat/pelaajaUid1/kirjaukset/2026-12-02').set({ tyyppi: 'jalkapallo', kesto_min: 30, tehty: true, luotu: ts, teksti: 'x'.repeat(200) }, { merge: true })).rejects.toThrow(ESTO_VIESTI);
+    await expect(db.doc('seurat/s/pelaajat/pelaajaUid1').update({ viimeisin: ts })).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(db.doc('a/b').delete()).rejects.toThrow(ESTO_VIESTI);
+    await expect(db.collection('seurat/s/viestit').add({ tila: 'x' })).rejects.toThrow(ESTO_VIESTI);
+    expect(meni).toEqual([]);
+    const [a, b, c, d] = w.__savuKirj;
+    expect(a).toEqual({ op: 'set', polku: 'seurat/s/pelaajat/pelaajaUid1/kirjaukset/2026-12-02', kentat: ['kesto_min', 'luotu', 'tehty', 'teksti', 'tyyppi'], arvot: { tyyppi: 'jalkapallo', kesto_min: 30, tehty: true, teksti: 'x'.repeat(80) }, uid: 'pelaajaUid1' });
+    expect(b).toEqual({ op: 'update', polku: 'seurat/s/pelaajat/pelaajaUid1', kentat: ['viimeisin'], arvot: {}, uid: 'pelaajaUid1' });
+    expect(c).toMatchObject({ op: 'delete', polku: 'a/b', kentat: [] }); expect(d).toMatchObject({ op: 'add', polku: 'seurat/s/viestit/*', kentat: ['tila'] });
+    for (const k of w.__savuKirj) expect(luokitteleKirjoitus(k, 'TalentMaster_Pelaaja_v7.html', SALLITUT.tunnetut_kirjoitukset).tunnettu).toBe(false);   // ei sallittulistalla → kaataa
+  });
+  it('update(kenttä, arvo, …) ja FieldPath → kentät argumenteista; ei kirjautunutta → uid null', async () => {
+    const { w, db, FieldPath } = m2(null);
+    await db.doc('x/y').update('a', 1, 'b', 2).catch(() => {}); await db.doc('x/y').update(new FieldPath('a.b'), 1).catch(() => {});
+    expect(w.__savuKirj[0]).toMatchObject({ kentat: ['a', 'b'], uid: null }); expect(w.__savuKirj[1].kentat).toEqual(['a.b']);
+  });
+  it('batch: jonon kirjoitukset kirjataan batch.*-nimillä, commit hylätään (ei omaa kirjausta); tuntematon tapa ei jää kirjaamatta', async () => {
+    const { w, db, meni } = m2('p1'); const b = db.batch();
+    b.set(db.doc('a/1'), { k: 1 }); b.update(db.doc('a/2'), { k: 2 }); b.delete(db.doc('a/3'));
+    await expect(b.commit()).rejects.toThrow(ESTO_VIESTI);
+    expect(meni).toEqual([]); expect(w.__savuKirj.map((k) => k.op + ' ' + k.polku)).toEqual(['batch.set a/1', 'batch.update a/2', 'batch.delete a/3']);
+  });
+  it('luvut eivät kaadu vartijaan (getDoc läpi) ja koukku ei kirjaa niitä', async () => {
+    const { w, db } = m2('p1'); expect((await db.doc('a/b').get()).exists).toBe(true); expect(w.__savuKirj).toEqual([]);
+  });
+});
+
 describe('QG-3 · sv-löydökset ja konsoli', () => {
   it('suomi sv-ajossa: uusi → virhe, sv-baselinessa → tunnettu, sallittu ja ruotsi → ei löydöstä', () => {
     const r = svLoydot(['Tallenna muutokset', 'Spara ändringar', 'Hidden Gem', 'harjoitus 1', 'Tallenna muutokset'], { sallitut: { tekstit: ['hidden gem'], alkavat: [] }, baseline: { tekstit: ['harjoitus 1'] } });

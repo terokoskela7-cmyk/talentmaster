@@ -102,4 +102,8 @@ describe('kylma_aikajana.js — init_ms + vesiputous (L4/L6-mittaus)', () => {
     for (const k of ['init_ms', 'dcl_ms', 'vesiputous', 'haku_alkaa_ms', 'haku_valmis_ms', 'ajo_alkaa_ms', 'ajo_kesto_ms', 'skriptit_defer', '--deploy', "require('../versiotiiviste.js').laske"]) expect(kuva, k).toContain(k);
     expect(() => new (require('vm').Script)(kuva.replace(/^#!.*/, ''))).not.toThrow();
   });
+  it('init_ms myös M2-Pelaajalle (#1363-työ): initializeApp kiinnitetään sekä window.firebase:en (compat) että window.__tmFbSdk:hon (modulaarinen, lib/tm_pelaaja_sdk.js)', () => {
+    expect(kuva).toContain("['firebase','__tmFbSdk']");
+    expect(readFileSync(join(JUURI, 'lib/tm_pelaaja_sdk.js'), 'utf8')).toMatch(/window\.__tmFbSdk = \{\s*initializeApp,/);   // koukku edellyttää tätä muotoa: tavallinen olio, jonka initializeApp-kenttä korvattavissa
+  });
 });

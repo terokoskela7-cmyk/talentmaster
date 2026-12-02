@@ -5,9 +5,11 @@
  *      Laskutuksen mukainen approksimaatio: kysely = palautetut dokumentit (väh. 1), doc.get = 1, onSnapshot = palvelimelta tulleet muutokset (ei välimuistista). Totuus = Cloud Monitoring document/read_count (mittaa_monitoring.js).
  *   2. "Kiireiset" jaksot (pitkät tehtävät > 50 ms + avoimet Firestore-luvut) → laskeInteraktiivinen() (mittaus_lib.js) laskee ajan interaktiiviseksi.
  *   3. App Check -debug-token (vain jos annettu; ei tulosteeseen): self.FIREBASE_APPCHECK_DEBUG_TOKEN + localStorage (lib/tm_appcheck.js sallii vain preview/staging-kanavan hostit).
- * Koukku: window.firebase-asetin → firebase.firestore-asetin (compat-SDK rekisteröi nimiavaruuden sijoituksella) → kietominen heti kun Query/DocumentReference ovat olemassa. __tmM.kiinnitetty = true kun kietominen onnistui. */
+ * M2-Pelaaja (lib/tm_firestore_kaare.js, modulaarinen SDK kääreen takana): compat-luokkia ei ole → mittari rekisteröi kuuntelijan kääreen havainnointikoukkuun (window.__tmFsKoukut) ja laskee samat luvut/odottavat operaatiot samoin säännöin kuin compatissa.
+ * __tmM.ensLukuLoppu = ensimmäisen Firestore-lukuoperaation (get / onSnapshotin 1. vastaus) valmistumishetki → mittaa_sivut: TTI ei voi olla sitä aiempi (A/B 2.12.: TTI päättyi kirjautumiseen ennen 1. lukua).
+ * Koukku (compat): window.firebase-asetin → firebase.firestore-asetin (compat-SDK rekisteröi nimiavaruuden sijoituksella) → kietominen heti kun Query/DocumentReference ovat olemassa. __tmM.kiinnitetty = true kun kietominen onnistui. */
 function instrumentointi(a) {
-  var M = window.__tmM = { luvut: {}, erittely: {}, konsoli: [], dokTavut: {}, dokEiMitattu: 0, yht: 0, varit: [], avoimet: 0, auki: {}, seq: 0, kiinnitetty: false, snapshotit: 0, virheet: [], kuuntelijavirheet: [], peruttu: [] };
+  var M = window.__tmM = { luvut: {}, erittely: {}, konsoli: [], dokTavut: {}, dokEiMitattu: 0, yht: 0, varit: [], avoimet: 0, auki: {}, seq: 0, kiinnitetty: false, snapshotit: 0, virheet: [], kuuntelijavirheet: [], peruttu: [], ensLukuLoppu: null, kanava: null };
   /* appcheck_vaihto oli ennen AINA null: "kylmä" konteksti saa kirjautumisen storageStatesta (indexedDB: true) myös App Check -tokenin → SDK lukee voimassa olevan tokenin eikä vaihda mitään (todennettu paikallisesti: login 1 vaihtopyyntöä, storageStatella 0).
      Mittari kirjaa nyt (1) ettei Resource Timing -puskuri (oletus 250) täyty ja (2) onko voimassa oleva token IndexedDB:ssä alussa (→ ajat.appcheck_token_valimuistissa). null + true = ei vaihtoa, ei mittarivika. */
   try { performance.setResourceTimingBufferSize(2000); } catch (e) {}
@@ -45,15 +47,16 @@ function instrumentointi(a) {
       return 'where[' + f.join(' & ') + '] orderBy[' + ob.join(',') + ']' + (q.limit != null ? ' limit ' + q.limit : '');
     } catch (e) { return '?'; }
   }
-  function erKey(o, onDoc) {
+  function erKey(o, onDoc, annettuPolku) {
     if (!(a && a.erittely)) return null;
     try {
       var polku = null;
-      if (onDoc) polku = o.path ? String(o.path) : null;
+      if (annettuPolku != null) polku = annettuPolku;
+      else if (onDoc) polku = o.path ? String(o.path) : null;
       else { var d = o._delegate || o, q = d._query || d, cg = q.collectionGroup; if (cg) polku = 'cg:' + cg; else { var pp = q.path || d._path; if (pp) polku = typeof pp === 'string' ? pp : (pp.segments || (pp.canonicalString ? pp.canonicalString().split('/') : [])).join('/'); else if (o.path) polku = String(o.path); } }
       polku = polku ? polku.split('/').map(function (x, i) { return (i % 2 === 1 && polku.indexOf('cg:') !== 0) ? '*' : x; }).join('/') : 'tuntematon';
       var rivit = String(new Error().stack || '').split('\n'), kutsuja = '?';
-      for (var i = 1; i < rivit.length; i++) { if (/\.html|\/lib\//.test(rivit[i]) && rivit[i].indexOf('gstatic') < 0) { var m = /at (?:async )?([^\s(]+)?\s*\(?.*?([\w.\-]+\.(?:html|js)):(\d+)/.exec(rivit[i]); kutsuja = m ? ((m[1] || 'anon') + ' ' + m[2] + ':' + m[3]) : rivit[i].trim().slice(0, 90); break; } }
+      for (var i = 1; i < rivit.length; i++) { if (/\.html|\/lib\//.test(rivit[i]) && rivit[i].indexOf('gstatic') < 0 && rivit[i].indexOf('tm_firestore_kaare') < 0) { var m = /at (?:async )?([^\s(]+)?\s*\(?.*?([\w.\-]+\.(?:html|js)):(\d+)/.exec(rivit[i]); kutsuja = m ? ((m[1] || 'anon') + ' ' + m[2] + ':' + m[3]) : rivit[i].trim().slice(0, 90); break; } }
       return polku + ' \u2190 ' + kutsuja;
     } catch (e) { return null; }
   }
@@ -61,6 +64,7 @@ function instrumentointi(a) {
   function tavuta(nimi, docs) {
     try { var n = 0; for (var i = 0; i < docs.length; i++) { try { n += JSON.stringify(docs[i].data()).length; } catch (e) { M.dokEiMitattu++; } } M.dokTavut[nimi] = (M.dokTavut[nimi] || 0) + n; } catch (e) { M.virheet.push(String(e && e.message || e)); }
   }
+  function ensLuku() { if (M.ensLukuLoppu == null) M.ensLukuLoppu = Math.round(performance.now()); }   // ensimmäisen lukuoperaation (get tai kuuntelijan 1. vastaus/virhe/peruutus) loppu
   function kokoelma(o, onDoc) {
     try {
       if (onDoc) return (o.parent && o.parent.id) || (o.path && String(o.path).split('/').slice(-2, -1)[0]) || 'tuntematon';
@@ -74,7 +78,7 @@ function instrumentointi(a) {
     var alku = proto.get; if (typeof alku !== 'function' || alku.__tm) return;
     proto.get = function () {
       var t0 = performance.now(), nimi = kokoelma(this, onDoc), er = erKey(this, onDoc), oid = ++M.seq; M.avoimet++; M.auki[oid] = { tyyppi: 'get', n: nimi, e: er, t: Math.round(t0) };
-      var p = alku.apply(this, arguments), valmis = function () { M.avoimet--; delete M.auki[oid]; M.varit.push([t0, performance.now()]); };
+      var p = alku.apply(this, arguments), valmis = function () { M.avoimet--; delete M.auki[oid]; M.varit.push([t0, performance.now()]); ensLuku(); };
       return p.then(function (s) { valmis(); lisaa(nimi, onDoc ? 1 : Math.max(1, s.size != null ? s.size : (s.docs ? s.docs.length : 1)), er); tavuta(nimi, onDoc ? (s && s.exists ? [s] : []) : (s && s.docs ? s.docs : [])); return s; }, function (e) { valmis(); throw e; });
     };
     proto.get.__tm = true;
@@ -85,7 +89,7 @@ function instrumentointi(a) {
       var thisK = this, args = Array.prototype.slice.call(arguments), nimi = kokoelma(this, onDoc), er = erKey(this, onDoc), t0 = performance.now(), ensin = true, oid = ++M.seq; M.avoimet++; M.auki[oid] = { tyyppi: 'snapshot', n: nimi, e: er, q: kyselyMerkki(this, onDoc), t: Math.round(t0), virhekutsu: false };
       function laske(s) {
         try {
-          if (ensin) { ensin = false; M.avoimet--; delete M.auki[oid]; M.varit.push([t0, performance.now()]); }
+          if (ensin) { ensin = false; M.avoimet--; delete M.auki[oid]; M.varit.push([t0, performance.now()]); ensLuku(); }
           M.snapshotit++; var cache = s && s.metadata && s.metadata.fromCache;
           if (!cache) { lisaa(nimi, onDoc ? 1 : Math.max(1, (typeof s.docChanges === 'function' ? s.docChanges().length : (s.size || 0))), er); tavuta(nimi, onDoc ? (s && s.exists ? [s] : []) : (typeof s.docChanges === 'function' ? s.docChanges().map(function (c) { return c.doc; }) : (s.docs || []))); }
         } catch (e) { M.virheet.push(String(e && e.message || e)); }
@@ -93,21 +97,57 @@ function instrumentointi(a) {
       var i = args.findIndex(function (x) { return typeof x === 'function' || (x && typeof x.next === 'function'); });
       if (i >= 0) { var f = args[i]; if (typeof f === 'function') args[i] = function (s) { laske(s); return f.apply(this, arguments); }; else { var n = f.next; args[i] = Object.assign({}, f, { next: function (s) { laske(s); return n.apply(f, arguments); } }); } }
       /* DIAGNOSTIIKKA (Tehtävä 2/1): virhe ennen ensimmäistä snapshotia EI vähennä avoimet-laskuria → silmukka ei pääty. Kirjataan virhekoodi auki-merkintään (ei muuta käytöstä). */
-      function virheMerkki(e) { try { var k = (e && (e.code || e.message)) || 'tuntematon'; if (M.auki[oid]) { M.auki[oid].virhekutsu = true; M.auki[oid].koodi = k; } if (ensin) { ensin = false; M.avoimet--; M.kuuntelijavirheet.push({ n: nimi, e: er, q: kyselyMerkki(thisK, onDoc), koodi: k, t: Math.round(performance.now()) }); delete M.auki[oid]; M.varit.push([t0, performance.now()]); } } catch (x) {} }   /* virhe sulkee operaation (Tehtävä 1/4c): silmukka ei jää odottamaan; virhe kirjataan kuuntelijavirheet-listaan */
+      function virheMerkki(e) { try { var k = (e && (e.code || e.message)) || 'tuntematon'; if (M.auki[oid]) { M.auki[oid].virhekutsu = true; M.auki[oid].koodi = k; } if (ensin) { ensin = false; M.avoimet--; M.kuuntelijavirheet.push({ n: nimi, e: er, q: kyselyMerkki(thisK, onDoc), koodi: k, t: Math.round(performance.now()) }); delete M.auki[oid]; M.varit.push([t0, performance.now()]); ensLuku(); } } catch (x) {} }   /* virhe sulkee operaation (Tehtävä 1/4c): silmukka ei jää odottamaan; virhe kirjataan kuuntelijavirheet-listaan */
       if (i >= 0) { var g = args[i]; if (typeof g === 'function') { var ev = args[i + 1]; if (typeof ev === 'function') args[i + 1] = function (e) { virheMerkki(e); return ev.apply(this, arguments); }; else if (ev == null) M.auki[oid].ilman_virhekuuntelijaa = true; } else if (g && typeof g.error === 'function') { var ge = g.error; args[i] = Object.assign({}, g, { error: function (e) { virheMerkki(e); return ge.apply(g, arguments); } }); } else M.auki[oid].ilman_virhekuuntelijaa = true; }
       var uns = alku.apply(this, args);
       /* Peruttu ennen ensimmäistä snapshotia (unsubscribe) = ei roikkuva kuuntelija: sulje operaatio ja kirjaa (päällekkäinen tilaus on oma havaintonsa). */
       if (typeof uns !== 'function') return uns;
-      return function () { try { if (ensin) { ensin = false; M.avoimet--; delete M.auki[oid]; M.peruttu.push({ n: nimi, q: kyselyMerkki(thisK, onDoc), alku: Math.round(t0), peruttu: Math.round(performance.now()) }); M.varit.push([t0, performance.now()]); } } catch (x) {} return uns.apply(this, arguments); };
+      return function () { try { if (ensin) { ensin = false; M.avoimet--; delete M.auki[oid]; M.peruttu.push({ n: nimi, q: kyselyMerkki(thisK, onDoc), alku: Math.round(t0), peruttu: Math.round(performance.now()) }); M.varit.push([t0, performance.now()]); ensLuku(); } } catch (x) {} return uns.apply(this, arguments); };
     };
     proto.onSnapshot.__tm = true;
   }
+  /* M2: kääreen havainnointikoukku (lib/tm_firestore_kaare.js). Sama kirjanpito kuin compat-kietomisessa (kietoGet/kietoSnapshot), tapahtumista: alku → loppu/paivitys/virhe/peruttu. */
+  var koukkuAuki = {};
+  function koukkuKokoelma(polku, onDoc) { var s = String(polku || '').split('/'); if (polku && String(polku).indexOf('cg:') === 0) return polku; return onDoc ? (s.length >= 2 ? s[s.length - 2] : 'tuntematon') : (s[s.length - 1] || 'tuntematon'); }
+  function koukkuKuuntelija(ev) {
+    try {
+      if (ev.vaihe === 'alustus') { M.kiinnitetty = true; M.kanava = 'koukku'; return; }
+      if (ev.tyyppi !== 'get' && ev.tyyppi !== 'getDocs' && ev.tyyppi !== 'onSnapshot') return;
+      var onDoc = !!ev.dokumentti, snap = ev.tyyppi === 'onSnapshot', o = koukkuAuki[ev.id];
+      if (ev.vaihe === 'alku') {
+        var nimi = koukkuKokoelma(ev.polku, onDoc), er = erKey(ev.ref, onDoc, ev.polku), oid = ++M.seq, t0 = ev.t; M.avoimet++;
+        var kirjaus = { tyyppi: snap ? 'snapshot' : 'get', n: nimi, e: er, t: Math.round(t0) };
+        if (snap) {
+          kirjaus.q = kyselyMerkki(ev.ref, onDoc); kirjaus.virhekutsu = false;
+          var ar = ev.args || [], i = ar.findIndex(function (x) { return typeof x === 'function' || (x && typeof x.next === 'function'); });
+          if (i >= 0) { var g = ar[i]; if (typeof g === 'function') { if (ar[i + 1] == null) kirjaus.ilman_virhekuuntelijaa = true; } else if (!(g && typeof g.error === 'function')) kirjaus.ilman_virhekuuntelijaa = true; }
+        }
+        M.auki[oid] = kirjaus; koukkuAuki[ev.id] = { oid: oid, nimi: nimi, er: er, t0: t0, onDoc: onDoc, q: kirjaus.q };
+        return;
+      }
+      if (!o) return;
+      var sulje = function () { if (o && M.auki[o.oid]) { M.avoimet--; delete M.auki[o.oid]; M.varit.push([o.t0, ev.t]); ensLuku(); return true; } return false; };
+      if (ev.vaihe === 'loppu' || ev.vaihe === 'paivitys') {
+        if (!snap) { sulje(); lisaa(o.nimi, onDoc ? 1 : Math.max(1, ev.n != null ? ev.n : 1), o.er); tavuta(o.nimi, ev.docs || []); delete koukkuAuki[ev.id]; return; }
+        sulje(); M.snapshotit++;
+        if (!ev.valimuistista) { lisaa(o.nimi, onDoc ? 1 : Math.max(1, ev.n || 0), o.er); tavuta(o.nimi, ev.docs || []); }
+        return;
+      }
+      if (ev.vaihe === 'virhe') {
+        var k = (ev.virhe && (ev.virhe.code || ev.virhe.message)) || 'tuntematon';
+        if (snap && M.auki[o.oid]) { M.auki[o.oid].virhekutsu = true; M.auki[o.oid].koodi = k; M.kuuntelijavirheet.push({ n: o.nimi, e: o.er, q: o.q, koodi: k, t: Math.round(ev.t) }); }
+        sulje(); delete koukkuAuki[ev.id]; return;
+      }
+      if (ev.vaihe === 'peruttu') { if (M.auki[o.oid]) { M.peruttu.push({ n: o.nimi, q: o.q, alku: Math.round(o.t0), peruttu: Math.round(ev.t) }); sulje(); } delete koukkuAuki[ev.id]; return; }
+    } catch (e) { M.virheet.push('koukku: ' + String(e && e.message || e)); }
+  }
+  try { (window.__tmFsKoukut = window.__tmFsKoukut || []).push(koukkuKuuntelija); if (window.__tmFsKaareAlustettu) { M.kiinnitetty = true; M.kanava = 'koukku'; } } catch (e) { M.virheet.push('koukku-rekisterointi: ' + e.message); }
   function kieto(fs) {
     try {
       if (!fs || fs.__tmM || !fs.Query || !fs.DocumentReference) return; fs.__tmM = true;
       kietoGet(fs.Query.prototype, false); kietoGet(fs.DocumentReference.prototype, true);
       kietoSnapshot(fs.Query.prototype, false); kietoSnapshot(fs.DocumentReference.prototype, true);
-      M.kiinnitetty = true;
+      M.kiinnitetty = true; if (!M.kanava) M.kanava = 'compat';
     } catch (e) { M.virheet.push(String(e && e.message || e)); }
   }
   function firebaseKoukku(fb) {

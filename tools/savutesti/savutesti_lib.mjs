@@ -63,13 +63,14 @@ export function vartijaLahde(viesti) {
   return `(function () {
   window.__savuKirj = []; var VIESTI = ${JSON.stringify(viesti)};
   function virhe(op, polku) { var e = new Error(VIESTI + ' (' + op + ' ' + polku + ')'); e.code = 'permission-denied'; return e; }
-  function kuvaa(op, ref, args, polku) {
+  function kuvaa(op, ref, args, polku, m2) {
     var k = { op: op, polku: String(polku || (ref && ref.path) || ''), kentat: [], arvot: {}, uid: null }, d = args && args[0];
     try {
       var FP = window.firebase && window.firebase.firestore && window.firebase.firestore.FieldPath;
-      var onFP = function (x) { return !!(x && typeof x === 'object' && FP && x instanceof FP); };
-      var nimi = function (x) { if (!onFP(x)) return String(x); var s = x._delegate || x;
-        try { return s._internalPath && s._internalPath.canonicalString ? s._internalPath.canonicalString() : String(x); } catch (e) { return String(x); } };
+      /* compat: FieldPath-instanssi (_delegate._internalPath) · M2: modulaarinen FieldPath-olio (_internalPath) — kääre palauttaa SDK:n oman instanssin, ei kääreen FieldPath-funktion instanssia */
+      var sisaP = function (x) { var s = x && typeof x === 'object' ? (x._internalPath ? x : x._delegate) : null; return s && s._internalPath && s._internalPath.canonicalString ? s._internalPath : null; };
+      var onFP = function (x) { return !!(x && typeof x === 'object' && ((FP && typeof FP === 'function' && x instanceof FP) || sisaP(x))); };
+      var nimi = function (x) { if (!onFP(x)) return String(x); try { var p = sisaP(x); return p ? p.canonicalString() : String(x); } catch (e) { return String(x); } };
       if (typeof d === 'string' || onFP(d)) {
         for (var i = 0; i < args.length; i += 2) k.kentat.push(nimi(args[i]));
       } else if (d && typeof d === 'object') {
@@ -77,15 +78,26 @@ export function vartijaLahde(viesti) {
           if (v === null || typeof v === 'number' || typeof v === 'boolean') k.arvot[x] = v; else if (typeof v === 'string') k.arvot[x] = v.slice(0, 80); });
       }
       k.kentat.sort();
-      var app = ref && ref.firestore && ref.firestore.app, F = window.firebase, a = app && F && F.auth ? F.auth(app) : null;
-      k.uid = a && a.currentUser ? String(a.currentUser.uid) : null;
+      if (m2) { var A = window._auth; k.uid = A && A.currentUser ? String(A.currentUser.uid) : null; }   // M2-Pelaaja: nimetty app 'tm-pelaaja' (window._auth = kääre, ei oletusappia)
+      else { var app = ref && ref.firestore && ref.firestore.app, F = window.firebase, a = app && F && F.auth ? F.auth(app) : null;
+        k.uid = a && a.currentUser ? String(a.currentUser.uid) : null; }
     } catch (e) { /* kuvaus jää vajaaksi → luokittelija ei tunnista → kaataa (turvallinen suunta) */ }
     return k;
   }
   function kirjaa(k) { window.__savuKirj.push(k); }
+  /* M2 (lib/tm_firestore_kaare.js): kirjoitukset kulkevat kääreen havainnointikoukun läpi (window.__tmFsKoukut). Kuuntelija rekisteröidään heti (kääre lukee taulukon kutsuhetkellä),
+     ja heitto kirjoituksen alku-vaiheessa estää kirjoituksen — sama kirjaus (op, polku, kentät, arvot, uid) ja sama hylkäys kuin compat-polussa. */
+  var KOUKKU_OP = { set: 1, update: 1, delete: 1, add: 1, 'batch.set': 1, 'batch.update': 1, 'batch.delete': 1, 'batch.commit': 1 };
+  (window.__tmFsKoukut = window.__tmFsKoukut || []).push(function (ev) {
+    if (ev.vaihe === 'alustus') { window.__savuVartija = true; return; }   // kääre rakennettu → kuuntelija on koukussa ennen ensimmäistäkään kirjoitusta
+    if (ev.vaihe !== 'alku' || !KOUKKU_OP[ev.tyyppi]) return;
+    if (ev.tyyppi !== 'batch.commit') kirjaa(kuvaa(ev.tyyppi, ev.ref, ev.args, ev.polku, true));   // commit ei ole oma kirjaus (kuten compat: kirjataan jonon kirjoitukset), vain esto
+    throw virhe(ev.tyyppi, ev.polku);
+  });
   function asenna() {
-    var F = window.firebase && window.firebase.firestore; if (!F || !F.DocumentReference || !F.CollectionReference) return false;
     if (window.__savuVartija) return true;
+    if (window.__tmFsKaareAlustettu) { window.__savuVartija = true; return true; }   // M2: kääre rakennettu → koukku on käytössä ja kuuntelija paikallaan
+    var F = window.firebase && window.firebase.firestore; if (!F || !F.DocumentReference || !F.CollectionReference) return false;
     var DR = F.DocumentReference.prototype;
     ['set', 'update', 'delete'].forEach(function (m) { DR[m] = function () { kirjaa(kuvaa(m, this, [].slice.call(arguments))); return Promise.reject(virhe(m, this.path)); }; });
     F.CollectionReference.prototype.add = function () { kirjaa(kuvaa('add', this, [].slice.call(arguments), this.path + '/*')); return Promise.reject(virhe('add', this.path)); };

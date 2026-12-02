@@ -47,6 +47,12 @@ function laskeInteraktiivinen(o) {
   return loppu - t >= ikkuna ? t : null;
 }
 
+/** TTI:n alaraja: kirjautumishetki tai ensimmäisen Firestore-luvun loppu, kumpi on myöhempi (A/B 2.12.: TTI päättyi ennen 1. lukua → "interaktiivinen −2,0 s" oli mittausharha). null = ei alarajaa. */
+function lukuAlaraja(alaraja, ensLuku) {
+  const a = typeof alaraja === 'number' ? alaraja : null, l = typeof ensLuku === 'number' ? ensLuku : null;
+  return a == null ? l : (l == null ? a : Math.max(a, l));
+}
+
 /* ---- Firestore-tallennuskoko (https://firebase.google.com/docs/firestore/storage-size): nimi = Σ(polkusegmentti utf8 + 1) + 16; dokumentti = nimi + Σ kentät + 32; kenttä = nimi utf8 + 1 + arvo.
  *      merkkijono utf8+1 · luku 8 · totuusarvo 1 · null 1 · aikaleima 8 · geopiste 16 · viittaus = dokumentin nimi · taulukko Σ arvot · map Σ (avain utf8 + 1 + arvo) · bytes pituus. */
 const _u8 = (s) => Buffer.byteLength(String(s), 'utf8');
@@ -162,4 +168,4 @@ function dokumenttiKokoVaroitus(koot) {
   return 'Dokumentin koko eroaa ' + (r > 1 ? r.toFixed(1) + '× (A suurempi)' : (1 / r).toFixed(1) + '× (B suurempi)') + ' (A ' + Math.round(a / 1024) + ' kt, B ' + Math.round(b / 1024) + ' kt purettuna) — kanavat eivät ole samaa deploy-muotoa; A/B-vertailu on sekoittunut. Deployaa molemmat saman deploy-muunnoksen (versiotiiviste) läpi.';
 }
 
-module.exports = { kirjautumisTunnus, odottavatUrlit, silmukkaTeksti, odottavatLataukset, MITTAUS_EI_VALMIS, MITTAUS_TTI_ENNEN_AUTHIA, kirjautumisAlaraja, tarkistaTtiAuthiin, dokumenttiKokoVaroitus, RAJAT, rajaAika, rajaLuvut, tilasto, mediaani, prosenttipiste, laskeInteraktiivinen, firestoreDokKoko, nimiKoko, arvoKoko, kustannus, lueTunnukset, haeTunnus, haePalloId, piilota, kanavaUrlSallittu, parsiFunktioLoki };
+module.exports = { kirjautumisTunnus, odottavatUrlit, silmukkaTeksti, odottavatLataukset, MITTAUS_EI_VALMIS, MITTAUS_TTI_ENNEN_AUTHIA, kirjautumisAlaraja, tarkistaTtiAuthiin, dokumenttiKokoVaroitus, RAJAT, rajaAika, rajaLuvut, tilasto, mediaani, prosenttipiste, laskeInteraktiivinen, lukuAlaraja, firestoreDokKoko, nimiKoko, arvoKoko, kustannus, lueTunnukset, haeTunnus, haePalloId, piilota, kanavaUrlSallittu, parsiFunktioLoki };
