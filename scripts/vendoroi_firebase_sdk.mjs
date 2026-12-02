@@ -14,6 +14,7 @@ const JUURI = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const PAKETIT = ['app', 'app-check', 'auth', 'firestore', 'functions'];
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 const args = process.argv.slice(2), tarkista = args.includes('--tarkista'), versio = args.find((a) => /^\d+\.\d+\.\d+$/.test(a)) || '10.12.0';
+const LISENSSI_URL = 'https://raw.githubusercontent.com/firebase/firebase-js-sdk/firebase%40' + versio + '/LICENSE';
 const kohde = join(JUURI, 'vendor', 'firebase', versio);
 
 /** upstream-teksti → vendoroitu teksti (puhdas funktio; testi käyttää samaa) */
@@ -41,6 +42,10 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     if (tarkista) { const v = vanha && vanha.tiedostot[nimi]; if (!v || v.upstream_sha256 !== manifesti.tiedostot[nimi].upstream_sha256) { ero++; console.error('ERO ' + nimi + ': gstaticin tiedosto ≠ vendoroitu lähde'); } }
     else { mkdirSync(kohde, { recursive: true }); writeFileSync(join(kohde, nimi), teksti); }
   }
+  const lic = Buffer.from(await (await fetch(LISENSSI_URL, { signal: AbortSignal.timeout(30000) })).arrayBuffer());   // Apache-2.0 (+ protobuf BSD-3) — vendoroitu koodi vaatii lisenssitekstin mukaan
+  manifesti.lisenssi = { tiedosto: 'LICENSE', lahde: LISENSSI_URL, sha256: sha(lic), tavua: lic.length, huomio: 'Apache-2.0; protobuf-kirjasto BSD-3-Clause (kuvattu tiedostossa)' };
+  if (tarkista) { if (!vanha || !vanha.lisenssi || vanha.lisenssi.sha256 !== manifesti.lisenssi.sha256) { ero++; console.error('ERO LICENSE'); } }
+  else writeFileSync(join(kohde, 'LICENSE'), lic);
   if (tarkista) { console.log(ero ? ero + ' eroa' : 'upstream = vendoroitu lähde (' + PAKETIT.length + ' tiedostoa)'); process.exit(ero ? 1 : 0); }
   writeFileSync(manifestiP, JSON.stringify(manifesti, null, 2) + '\n');
   console.log('vendor/firebase/' + versio + ': ' + PAKETIT.length + ' tiedostoa, ' + Object.values(manifesti.tiedostot).reduce((s, f) => s + f.tavua, 0) + ' tavua');
