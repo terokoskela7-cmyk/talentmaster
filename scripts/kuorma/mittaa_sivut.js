@@ -170,14 +170,19 @@ async function kuristus(cdp, profiili) {
   if (profiili.cpu > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: profiili.cpu });
 }
 
+/** Sivun Firebase valmis kirjautumiseen — ehdot ajetaan SELAIMESSA (page.waitForFunction, toString) → itsenäisiä, ei suljettuja muuttujia; ottavat window:n parametrina (yksikkötestattavissa).
+ *  Pelaaja (M2 #1361 →): window.firebase on vain vakiokääre (ei apps/auth) → ei compat-globaaleja; valmis kun nimetty appi (window._fbApp) ja auth-kääre (window._auth) on asetettu. Compat-Pelaaja asettaa samat. */
+function pelaajaFirebaseValmis(w) { return !!(w._fbApp && w._auth); }
+/** Henkilökunta (Seura-sivu, compat): oletusappi alustettu. */
+function henkilokuntaFirebaseValmis(w) { return !!(w.firebase && w.firebase.auth && w.firebase.apps && w.firebase.apps.length > 0); }
+
 /** Kirjautuminen: avaa Seura-sivu, kirjaudu SDK:lla (default app), palauta storageState MUISTISSA (sisältää tunnisteet — ei levylle). */
 async function kirjaudu(selain, base, tunnus, token, M2, sivu, kohde) {   // kohde (valinnainen objekti): täytetään { seuraId, pelaajaId } kirjautuneessa sivussa ennen sulkemista
   const ctx = await selain.newContext({ viewport: { width: 1366, height: 768 } }); await ctx.addInitScript(instrumentointi, { token });
   const page = await ctx.newPage();
   try {
     await page.goto(base + '/' + (tunnus.palloId ? sivu : SEURAAN_KIRJAUTUMINEN), { waitUntil: 'load', timeout: TIMEOUT_MS });
-    await page.waitForFunction(() => window.firebase && firebase.auth && firebase.apps && firebase.apps.length > 0, null, { timeout: 30000 });
-    if (tunnus.palloId) await page.waitForFunction(() => window._fbApp && window._auth, null, { timeout: 30000 });
+    await page.waitForFunction('(' + (tunnus.palloId ? pelaajaFirebaseValmis : henkilokuntaFirebaseValmis).toString() + ')(window)', null, { timeout: 30000 });
     /* Pelaaja (tunnus.palloId): sama polku kuin Pelaaja_v7 _kirjaudu() — pelaajaKirjaudu({ liittoTunnus, pin }) europe-west1 (App Check: debug-token) → signInWithCustomToken. Henkilökunta: sähköposti + salasana. */
     const r = await page.evaluate(async (t) => {
       try {
@@ -267,4 +272,4 @@ async function main(argv, deps) {
   return 0;
 }
 if (require.main === module) main(process.argv.slice(2)).then((c) => process.exit(c)).catch((e) => { console.error('Virhe: ' + String(e && e.message || e).split('\n')[0]); process.exit(2); });
-module.exports = { kirjaudu, kuristus, tarkistaLopullinenUrl, naytaUrl, haePelaajaKohde, main, erittelyTeksti, yhdistaTulokset, resurssiLista, resurssiYhteenveto, lueArgv, tarkista, estoPredikaatti, asennaReititys, mittaaAvaus, SIVUT, PROFIILIT, IKKUNA_MS };
+module.exports = { pelaajaFirebaseValmis, henkilokuntaFirebaseValmis, kirjaudu, kuristus, tarkistaLopullinenUrl, naytaUrl, haePelaajaKohde, main, erittelyTeksti, yhdistaTulokset, resurssiLista, resurssiYhteenveto, lueArgv, tarkista, estoPredikaatti, asennaReititys, mittaaAvaus, SIVUT, PROFIILIT, IKKUNA_MS };
