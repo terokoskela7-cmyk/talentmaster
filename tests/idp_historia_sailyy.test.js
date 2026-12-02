@@ -321,7 +321,7 @@ describe('(10) K3 · lataajat käyttävät jaettua helperiä — KÄYTTÄYTYMIST
     const p = { id: 'p1', idp_tila: 'aktiivinen' };
     const ymp = {
       db: stubDb(dokit, laskuri), _seuraId: 's1', _isDemoMode: false,
-      idpKausivuosi: () => '2027',
+      idpKausivuosi: () => '2027', _p7IdpVarmista: () => Promise.resolve(true),
       idpVoimassaTavoite, idpValitseKausidokista, idpJaaVoimassaJaEhdotus, idpValitseKahdestaVuodesta, idpJaaVoimassaJaEhdotus, idpValitseKahdestaVuodesta,
       window: { _vpArvPelaaja: null },
       _vpKausitavoiteReRender: () => {}, _vpAloitusReRender: () => {},
@@ -338,7 +338,7 @@ describe('(10) K3 · lataajat käyttävät jaettua helperiä — KÄYTTÄYTYMIST
     const p = { id: 'p1', idp_tila: 'aktiivinen' };
     const ymp = {
       _db: stubDb(dokit, laskuri), _seuraId: 's1', _demo: false,
-      idpKausivuosi: () => '2027',
+      idpKausivuosi: () => '2027', _p7IdpVarmista: () => Promise.resolve(true),
       idpVoimassaTavoite, idpValitseKausidokista, idpJaaVoimassaJaEhdotus, idpValitseKahdestaVuodesta,
       window: { _mIdpPelaaja: null },
       _mIdpReRender: () => {},
@@ -413,7 +413,7 @@ describe('(10) K3 · lataajat käyttävät jaettua helperiä — KÄYTTÄYTYMIST
       _ladattu: { idp: false },
       _pelaaja: { id: 'p1', seuraId: 's1' },
       window: win,
-      idpKausivuosi: () => '2027',
+      idpKausivuosi: () => '2027', _p7IdpVarmista: () => Promise.resolve(true),
       idpVoimassaTavoite, idpValitseKausidokista, idpJaaVoimassaJaEhdotus, idpValitseKahdestaVuodesta, idpOnVoimassa: IDP.idpOnVoimassa,
       _p7Tavoite: null, _tab: 'muu', _sc: 'main', draw: () => {},
     };

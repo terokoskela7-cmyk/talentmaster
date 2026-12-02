@@ -179,7 +179,8 @@
   /* osaAlue = laskeD1Osaindeksit-avain (kiihdytys…). true = kypsyysvaihe ei salli tulkintaa. */
   function kypsyysEstetty(osaAlue, p) {
     var I = _IDP(), avain = I.IDP_OSA_AVAIN && I.IDP_OSA_AVAIN[osaAlue];
-    if (!avain || typeof I.idpKypsyysEstetty !== 'function') return false;
+    if (typeof I.idpKypsyysEstetty !== 'function' || !I.IDP_OSA_AVAIN) return true;   // K2/§28 FAIL-CLOSED: kypsyysvahdin lib (tm_idp.js) ei ole ladattu → ESTETTY (ennen: false = ei estetty → laiska lataus olisi voinut näyttää PRE/LAH-pelaajalle gated-sisältöä)
+    if (!avain) return false;   // osa-alue ei ole kypsyysrajattu
     var tila = _phvTila(p);
     if (I.idpKypsyysEstetty(avain, tila)) return true;                                  // mitattu PRE/LAH
     return tila === 'tuntematon' && !!(I.IDP_KYPSYYS_GATED && I.IDP_KYPSYYS_GATED[avain]);   // mittaamaton
