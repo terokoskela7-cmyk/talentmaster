@@ -16,7 +16,7 @@ const T = (o) => Object.assign({ status: 'aktiivinen', luotu: 'A', fokus: { nimi
 
 function ymp(db) {
   const win = { _db: db, TM_IDP_PELAAJA_DOK: D, _auth: null, _p7Tavoite: null, _p7Sitoumus: null };
-  const c = Object.assign({}, I, { console, Promise, JSON, Object, Array, String, Date, Number, Error, window: win, _ladattu: { idp: false }, _pelaaja: { id: 'p1', seuraId: 's1' }, idpKausivuosi: () => VUOSI,
+  const c = Object.assign({}, I, { console, Promise, JSON, Object, Array, String, Date, Number, Error, window: win, _ladattu: { idp: false }, _pelaaja: { id: 'p1', seuraId: 's1' }, idpKausivuosi: () => VUOSI, _p7IdpVarmista: () => Promise.resolve(true),
     _tab: 'x', _sc: 'main', draw() {}, localStorage: { setItem() {} }, alert() {}, T: (x) => x, document: { getElementById: () => null },
     _p7SitoumusRekisteri: () => ({ rekisteri: 'a' }), _p7FokusNimi: () => 'Kiihdytys', _p7JaksoAlkoi: () => '2027-01-01', _p7Vanhentunut: () => false, _p7Tavoite: null });
   vm.createContext(c);

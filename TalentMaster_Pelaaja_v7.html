@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>TalentMaster™ — Pelaaja v7</title>
 <script>/* Versio-tarkistus (cache): pakottaa reloadin kun uusi versio deployattu. APP_VERSION leimataan scripts/bump_version.js:llä. */
-(function(){var APP_VERSION='1796236487341';var RK='tm-reload-to';function check(){fetch('version.json?cb='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(d){if(!d||!d.v||d.v===APP_VERSION)return;if(sessionStorage.getItem(RK)===d.v)return;sessionStorage.setItem(RK,d.v);var u=new URL(location.href);u.searchParams.set('_v',d.v);location.replace(u.toString());}).catch(function(){});}check();document.addEventListener('visibilitychange',function(){if(!document.hidden)check();});setInterval(check,300000);})();</script>
+(function(){var APP_VERSION='1796247021827';var RK='tm-reload-to';function check(){fetch('version.json?cb='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(d){if(!d||!d.v||d.v===APP_VERSION)return;if(sessionStorage.getItem(RK)===d.v)return;sessionStorage.setItem(RK,d.v);var u=new URL(location.href);u.searchParams.set('_v',d.v);location.replace(u.toString());}).catch(function(){});}check();document.addEventListener('visibilitychange',function(){if(!document.hidden)check();});setInterval(check,300000);})();</script>
 <!-- B2 Sentry-virheseuranta (onboarding-kriittinen). PII-skrubi tm_sentry.js:ssä. Guard: offline → no-op.
      ⚠️ ENNEN PUSHIA: liitä EU-DSN tm_sentry.js:ään + verifioi integrity-hash bundle.min.js@10.58.0 (väärä SRI estää Sentryn hiljaa). -->
 <script>window.TM_SENTRY={app:'pelaaja'};</script>
@@ -1647,6 +1647,7 @@ function rTestit(){
   // Sama lähde ruokkii sekä ketjurivin että "heikoin ketju" -laatikon → ne eivät voi erota.
   const _KOODI = { sbl:'SBL', sfl:'SFL', ll:'LL', diag:'DIAG', dfl:'DFL' };   // vain sisäinen vertailu
   const _EMOJI = { sbl:'⚡', sfl:'🦵', ll:'↔️', diag:'🔄', dfl:'🏗️' };
+  if (typeof tmFasciaKuva !== 'function') _p7IdpVarmista(true, 'idp_moduuli_lataus_epaonnistui');   // K2: piirros laiska → piirretään uudelleen kun ladattu; epäonnistuminen → ohjetoast (näkymä toimii ilman kuvia)
   const _pel = (a) => (typeof tmFasciaPelaaja === 'function') ? tmFasciaPelaaja(a) : null;
   const chains = (typeof tmFasciaPelaajaAvaimet === 'function' ? tmFasciaPelaajaAvaimet() : ['sbl','sfl','ll','diag','dfl'])
     .map(a => {
@@ -2641,9 +2642,22 @@ var _minaD3 = {};
 // ── Vaihe 3c-a: Pelaajan tavoite-aikajana (§7.22-turvallinen luku 3a/3b-datasta) ──
 // Lataa aktiivisen tavoitteen idp_kausi:sta (pelaaja lukee omansa, Rules v3.10); demossa _p7Tavoite injektoidaan.
 var _p7Tavoite = window._p7Tavoite || null;
+/* K2: tm_idp.js (§28-kypsyysvahti, tavoite/aikajana) + tm_piirros.js (fascia/pelipaikka) ladataan vaiheen 2 JÄLKEEN portin `tmVaihe2Idp()` takaa (scripts/pelaaja_vaihe2.js LAISKAT).
+   Kuluttaja AINA varmistaa ennen käyttöä: ok → jatka; epäonnistui → ohjetoast eikä jatketa (fail-closed: ei gated-sisältöä, ei hiljaista varapolkua, ei "tallennettu"-valhetta). redraw=true → piirtää uudelleen kun lib tuli. Sivu ilman vaiheistusta (TM_PELAAJA_VAIHE2=0 / dev) → libit ovat tageissa. */
+var _p7IdpPiirretty = false, _p7IdpTaustaToastattu = false;
+function _p7IdpVarmista(redraw, virheAvain) {   // virheAvain = olemassa oleva T()-avain ohjetoastiin (ei uutta avainta: sv-teksti kuuluu PM:lle); ilman → vain console.error (taustalataus: tavoite/piirros)
+  if (typeof idpKausivuosi === 'function' && typeof tmFasciaKuva === 'function') return Promise.resolve(true);
+  if (typeof window.tmVaihe2Idp !== 'function') return Promise.resolve(typeof idpKausivuosi === 'function');
+  return window.tmVaihe2Idp().then(function (ok) {
+    if (!ok) { try { console.error('[K2] tm_idp/tm_piirros-lataus epäonnistui — seuraava avaus yrittää uudelleen'); if (virheAvain && !(virheAvain === 'idp_moduuli_lataus_epaonnistui' && _p7IdpTaustaToastattu)) { if (virheAvain === 'idp_moduuli_lataus_epaonnistui') _p7IdpTaustaToastattu = true; _tmToast(T(virheAvain), 'error'); } } catch (e) { /* ei estä jatkoa */ } return false; }
+    if (redraw && !_p7IdpPiirretty) { _p7IdpPiirretty = true; if (typeof draw === 'function') draw(); }
+    return true;
+  });
+}
 async function _p7LataaTavoite() {
   if (_ladattu.idp) return; _ladattu.idp = true;
-  if (!_pelaaja || !_pelaaja.id || !_pelaaja.seuraId || !window._db || typeof idpKausivuosi !== 'function') return;
+  if (!_pelaaja || !_pelaaja.id || !_pelaaja.seuraId || !window._db) return;
+  if (!(await _p7IdpVarmista(true, 'idp_moduuli_lataus_epaonnistui'))) { _ladattu.idp = false; return; }   // K2: lib puuttuu → ei hiljaista paluuta; seuraava avaus yrittää uudelleen
   try {
     var vuosi = idpKausivuosi(new Date());
     var kausiCol = window._db.collection('seurat').doc(_pelaaja.seuraId)
@@ -3142,6 +3156,7 @@ function rMinaSitoumus() {
   return h;
 }
 async function _tallennaSitoumus() {
+  if (_pelaaja && _pelaaja.id && _pelaaja.seuraId && window._db && typeof idpKausivuosi !== 'function') { if (!(await _p7IdpVarmista(false, 'sitoumusta_ei_juuri_nyt_saatu'))) return; }   // K2: lib laiska (ENNEN tilan muutosta); epäonnistui → ohjetoast, ei paikallista "tallennettu"-polkua
   var reg = _p7SitoumusRekisteri();
   var val = function (id) { var el = document.getElementById('p7sit_' + id); return el ? el.value.trim() : ''; };
   var prev = window._p7Sitoumus || {};
