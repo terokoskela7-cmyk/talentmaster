@@ -4,7 +4,7 @@
  *   node scripts/kuorma/kylma_aikajana.js [sivu.html] [cpu=4] [slow|fast] [odotus_ms=1500] [--deploy]
  * --deploy: palvelee DEPLOY-MUOTOISEN puun (scripts/versiotiiviste.js laske, muistissa: ?v, irrotettu pääskripti, defer) eikä repon lähdettä → mittaa mitä käyttäjä saa; ilman lippua repon lähde (inline).
  * Palvelee repon gzip-pakattuna (Hosting-vastine), Chrome puhelinprofiililla (390×844, Slow 4G 1,6 Mbit/s + 150 ms, CPU 4×), `fast` = ei verkkokuristusta (erottaa CPU:n verkosta).
- * Raportoi: init_ms (firebase.initializeApp-kutsun hetki = auth/App Check alkaa; null jos ei kutsuttu), dcl_ms, VESIPUTOUS (jokainen skripti: haku alkaa/valmis, koko, ajon alku + kesto, sisältää `defer`-tiedot), kirjautumisnäkymän/FCP:n aika, siirretyt tavut (paikalliset vs ulkoiset), per ulkoinen skripti tavut+kesto, pitkät taskit, JS:n compile+evaluate per tiedosto (Chrome-trace).
+ * Raportoi: init_ms (initializeApp-kutsun hetki = auth/App Check alkaa; compat: firebase.initializeApp, M2: __tmFbSdk.initializeApp; null jos ei kutsuttu), dcl_ms, VESIPUTOUS (jokainen skripti: haku alkaa/valmis, koko, ajon alku + kesto, sisältää `defer`-tiedot), kirjautumisnäkymän/FCP:n aika, siirretyt tavut (paikalliset vs ulkoiset), per ulkoinen skripti tavut+kesto, pitkät taskit, JS:n compile+evaluate per tiedosto (Chrome-trace).
  * Rajaus: mittaa KIRJAUTUMATTOMAN kuoren (ennen datalukuja); kirjautumisen jälkeinen renderöinti/luvut mitataan mittaa_sivut.js:llä. */
 const http=require('http'),fs=require('fs'),path=require('path'),zlib=require('zlib');
 const ROOT=path.resolve(__dirname,'../..'), {chromium}=require('playwright-core');
@@ -19,7 +19,9 @@ const srv=http.createServer((rq,rs)=>{let p=decodeURIComponent(rq.url.split('?')
  const br=await chromium.launch({executablePath:process.env.TM_CHROME_PATH||['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome','/usr/bin/google-chrome','/usr/bin/chromium'].find(p=>fs.existsSync(p)),args:['--no-sandbox']});
  const ctx=await br.newContext({viewport:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true});
  await ctx.addInitScript(()=>{window.__lt=[];try{new PerformanceObserver(l=>l.getEntries().forEach(e=>__lt.push([e.startTime,e.duration]))).observe({type:'longtask',buffered:true})}catch(e){}
-  window.__initMs=null;try{var _fb;Object.defineProperty(window,'firebase',{configurable:true,get:function(){return _fb},set:function(v){_fb=v;try{if(v&&typeof v.initializeApp==='function'&&!v.__tmKaare){var o=v.initializeApp;v.initializeApp=function(){if(window.__initMs===null)window.__initMs=performance.now();return o.apply(this,arguments)};v.__tmKaare=1}}catch(e){}}})}catch(e){}
+  /* init_ms = initializeApp-kutsun hetki (auth/App Check alkaa). compat: window.firebase.initializeApp · M2 (modulaarinen, lib/tm_pelaaja_sdk.js): window.__tmFbSdk.initializeApp (ensimmäinen kutsu; M2:ssa window.firebase on vain vakioiden kääre ilman initializeApp-funktiota). */
+  window.__initMs=null;(function(){function kiinnita(v){try{if(v&&typeof v.initializeApp==='function'&&!v.__tmKaare){var o=v.initializeApp;v.initializeApp=function(){if(window.__initMs===null)window.__initMs=performance.now();return o.apply(this,arguments)};v.__tmKaare=1}}catch(e){}}
+   ['firebase','__tmFbSdk'].forEach(function(n){try{var _v;Object.defineProperty(window,n,{configurable:true,get:function(){return _v},set:function(v){_v=v;kiinnita(v)}})}catch(e){}})})();
   window.__fcp=null;try{new PerformanceObserver(l=>l.getEntries().forEach(e=>{if(e.name==='first-contentful-paint')__fcp=e.startTime})).observe({type:'paint',buffered:true})}catch(e){}});
  const page=await ctx.newPage(),cdp=await ctx.newCDPSession(page);await cdp.send('Network.enable');
  if(VERKKO)await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:150,downloadThroughput:1.6e6/8,uploadThroughput:750e3/8});
