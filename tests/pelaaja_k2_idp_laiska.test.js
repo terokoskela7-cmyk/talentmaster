@@ -55,10 +55,11 @@ describe('K2 · tm_idp + tm_piirros laiskaksi', () => {
   });
   it('pääsivu: _p7IdpVarmista portin takana (tmVaihe2Idp), epäonnistuminen → ohjetoast; _p7LataaTavoite / _tallennaSitoumus / rTestit varmistavat; EI hiljaista paluuta `typeof idpKausivuosi !== \'function\') return`', () => {
     const main = R.tiedostot['tm_pelaaja_main.js'] || html;
-    expect(main).toMatch(/function _p7IdpVarmista\(redraw, virheAvain\)/); expect(main).toMatch(/window\.tmVaihe2Idp\(\)\.then\(function \(ok\) \{\s*if \(!ok\) \{ try \{ console\.error\('\[K2\][^\n]*if \(virheAvain\) _tmToast\(T\(virheAvain\), 'error'\)/);
-    expect(main).toMatch(/async function _p7LataaTavoite\(\) \{[\s\S]{0,400}await _p7IdpVarmista\(true\)/);
+    expect(main).toMatch(/function _p7IdpVarmista\(redraw, virheAvain\)/); expect(main).toMatch(/window\.tmVaihe2Idp\(\)\.then\(function \(ok\) \{\s*if \(!ok\) \{ try \{ console\.error\('\[K2\][^\n]*_tmToast\(T\(virheAvain\), 'error'\)/);   // taustalatauksen avain näytetään kerran (ei toastia joka piirrolla)
+    expect(main).toMatch(/virheAvain === 'idp_moduuli_lataus_epaonnistui' && _p7IdpTaustaToastattu/);
+    expect(main).toMatch(/async function _p7LataaTavoite\(\) \{[\s\S]{0,400}await _p7IdpVarmista\(true, 'idp_moduuli_lataus_epaonnistui'\)/);
     expect(main).toMatch(/async function _tallennaSitoumus\(\) \{\s*\n\s*if \(_pelaaja[^\n]*await _p7IdpVarmista\(false, 'sitoumusta_ei_juuri_nyt_saatu'\)\)\) return;/);
-    expect(main).toMatch(/if \(typeof tmFasciaKuva !== 'function'\) _p7IdpVarmista\(true\);/);
+    expect(main).toMatch(/if \(typeof tmFasciaKuva !== 'function'\) _p7IdpVarmista\(true, 'idp_moduuli_lataus_epaonnistui'\);/);
     expect(main).not.toMatch(/typeof idpKausivuosi !== 'function'\) return;/);
   });
   it('kaikki idp*/tmFascia*-viittaukset pääskriptissä ovat tunnetuissa funktioissa, jotka varmistavat portin (uusi viittaus ilman porttia punertaa)', () => {
