@@ -127,6 +127,20 @@ Portti (auth ≥ −1,5 s JA interaktiivinen ≥ −1,0 s) **ylittyy kaikilla ki
 - `scripts/kuorma/mittaa_sivut.js` kuuntelee CDP:n `Network.requestWillBeSent` + `loadingFinished`, mutta **ei `loadingFailed`ia**. `--esta-b=apis.google.com` keskeyttää pyynnön (`abort('blockedbyclient')`) → `Script`-pyyntö jää `valmis:false`-tilaan ikuisesti → `odottavatLataukset() > 0` → avaussilmukka ei pääty ennen 90 s aikarajaa (jokainen avaus). Sama virhetyyppi kuin `onAuthIframe`-poikkeus (kommentti: "~1098 s"). Toistettu: aborttoitu Script antaa `requestWillBeSent` → `loadingFailed` (ei `loadingFinished`iä).
 - **Sivu itse ei jää odottamaan abortattua gapia** (compat Auth: ensimmäinen `onAuthStateChanged` 6–15 ms, ei gapia desktop-UA:lla; mobiili-UA:lla gapi pyydetään, abort → 15 ms). Mutta: **jos gapi-pyyntö jää roikkumaan (ei vastausta, ei aborttia), mobiili-UA:lla `onAuthStateChanged` EI lauennut 6 s:ssa lainkaan** → Pelaaja jäisi latausnäkymään (verkko joka blackholaa `apis.google.com`). Katso M2-päätösmuistio.
 
+### 6.9 reCAPTCHA Enterprise -järjestys (PR "pelaaja-recaptcha-jarjestys", 2.12.2026) — MITATTU paikallisesti, ILMAN debug-tokenia
+
+Havainto (A, main): kylmässä avauksessa reCAPTCHA (enterprise.js + `recaptcha__fi` 354 kt) alkaa 2,7–2,8 s eli SAMALLA hetkellä kuin vaihe 2 (54 kirjastoa, 442 kt gz) ja kestää 4,4 s (kilpailu kaistasta; yksin 1,96 s). **Juurisyy ei ollut esihaku vaan SDK:n token-refresher**: `initializeAppCheck(…, {isTokenAutoRefreshEnabled:true})` käynnistää refresherin heti → `provider.getToken` → A1:n laiska kääre lataa reCAPTCHAn (pino: `Refresher.operation → provider.getToken`). Pelkän esihaun siirto ei muuttanut mitään (A/B 1: identtiset 6450 ms).
+
+Muutos: kaksivaiheisella sivulla (`window.tmVaihe2Lataa`) aktivointi tehdään heti §38:n mukaan (initializeApp → initializeAppCheck → Auth/Firestore/Functions) mutta `isTokenAutoRefreshEnabled:false`; `setTokenAutoRefreshEnabled(true)` + esihaku käynnistetään vaiheen 2 valmistuttua (virhe → heti, aikakatko 10 s). Oikea tarve (Auth/Firestore/Functions/PIN-kirjautuminen) kutsuu edelleen `provider.getToken`:ia → reCAPTCHA latautuu heti tarpeesta; kääre ei koskaan keksi tokenia (ENFORCE-turva). SDK ilman `setTokenAutoRefreshEnabled`ia / ei-vaiheistettu sivu → ennallaan.
+
+| kierros | vaihe 2 valmis A → B (ms) | reCAPTCHA alkaa A → B | reCAPTCHA kesto A → B | reCAPTCHA valmis A → B |
+|---|---|---|---|---|
+| 1 | 6473 → 5736 | 2,77 → 5,74 s | 4,43 → 1,96 s | 7,4 → 7,9 s |
+| 2 | 6465 → 5706 | 2,72 → 5,71 s | – → 1,97 s | – → 7,9 s |
+| 3 | 6430 → 7369* | | | |
+
+*B3: gstatic palveli SDK:n pakkaamattomana (init 4342 vs 2700; PR "SDK omalta originilta" poistaa tämän); vaiheen 2 kesto init:stä 3,03 s vs A:n 3,75 s → sama −0,7 s. Johtopäätös: **vaihe 2 valmistuu ~0,75 s aiemmin** (→ draw()/Tänään-näkymä); reCAPTCHA-token valmistuu ~0,5 s myöhemmin kylmässä avauksessa — vaikutus vain kylmään avaukseen ilman tokenia (PIN-näkymä, ensimmäinen backend-kutsu); lämmin avaus (voimassa oleva token) ei lataa reCAPTCHAa lainkaan kuten A1:ssä. Rajat: `login`-mittari (60 s) on tunnettu artefakti (§6.7); headless-localhost ei saa oikeaa tokenia (`recaptcha-error`, ei vaikuta latausaikoihin); puhelin-A/B jää Teron ajettavaksi.
+
 ## 7. Tuotantoon (2.12.2026) — vaiheistus oletukseksi `versiotiiviste.js`:ssä
 
 **Päätös:** A/B (§6.6) ylitti portin kaikilla kierroksilla (auth −3,2 s, interaktiivinen −1,2 s; gapi estettynä) → B2 on oletus. Sen ehdoton edellytys on M2 (§6.6: ilman gapi-estoa B2 antoi vain −0,1 s); M2 on tuotannossa (#1361), joten B2 ei enää tarvitse lippua.
