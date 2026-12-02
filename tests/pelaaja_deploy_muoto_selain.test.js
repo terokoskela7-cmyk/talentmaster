@@ -16,9 +16,9 @@ import { haeCdn } from './helpers/cdn_valimuisti.mjs';
 /* M2: Pelaaja lataa SDK:n ESM-moduuleina (gstatic 10.12.0, compat-muotoinen adapteri) → palvellaan CDN-välimuistista; moduuli vaatii CORS-otsikon (sivu on file://). */
 const SDK_ESM = /^https:\/\/www\.gstatic\.com\/firebasejs\/10\.12\.0\/firebase-(app|app-check|auth|firestore|functions)\.js$/;
 
-/* DCL-probe odottaa, kunnes sivu on poistunut latausnäkymästä (_sc !== 'lataa', max 10 s) — kiinteä 400 ms vei CI:ssä eri tilaan inline- ja deploy-muodossa (flaky: 'LADATAAN...' vs PIN-näkymä). Parsinta-aikainen probe heti Sentry-asetuksen / odotustilan jälkeen (ENNEN yhtään deferattua skriptiä) + DCL-probe (kaikki deferatut ajettu). */
+/* DCL-probe odottaa, kunnes sivu on poistunut latausnäkymästä (_sc !== 'lataa') JA vaihe 2 on valmis (kaksivaiheinen lataus: PIN-näkymän 'Tällä viikolla' piirtyy uudelleen vaiheen 2 jälkeen — löydös 3, tests/pelaaja_vaihe2_selain.test.js; max 10 s) — kiinteä 400 ms vei CI:ssä eri tilaan inline- ja deploy-muodossa (flaky: 'LADATAAN...' vs PIN-näkymä). Parsinta-aikainen probe heti Sentry-asetuksen / odotustilan jälkeen (ENNEN yhtään deferattua skriptiä) + DCL-probe (kaikki deferatut ajettu). */
 const PROBE = '<script>window.__tmEnnen={luokka:document.documentElement.classList.contains("tm-main-odottaa"),setLoc:typeof setLoc,go:typeof go,tynka:/^function\\s*\\(\\)\\s*\\{\\s*\\}$/.test(String(window.setLoc||"")),lang:typeof TM_LANG};'
-  + 'document.addEventListener("DOMContentLoaded",function(){var n=0;(function t(){if(!(typeof _sc==="string"&&_sc!=="lataa")&&n++<200)return setTimeout(t,50);var b=document.getElementById("phBody");window.__tmJalkeen={luokka:document.documentElement.classList.contains("tm-main-odottaa"),setLoc:typeof setLoc,go:typeof go,'
+  + 'document.addEventListener("DOMContentLoaded",function(){var n=0;(function t(){if(!(typeof _sc==="string"&&_sc!=="lataa"&&(typeof window.tmVaihe2Valmis!=="function"||window.tmVaihe2Valmis()))&&n++<200)return setTimeout(t,50);var b=document.getElementById("phBody");window.__tmJalkeen={luokka:document.documentElement.classList.contains("tm-main-odottaa"),setLoc:typeof setLoc,go:typeof go,'
   + 'tynka:/^function\\s*\\(\\)\\s*\\{\\s*\\}$/.test(String(window.setLoc||"")),p6:typeof _suljeHavainnot,kirjaus:typeof _tallennaKirjaus,lang:typeof TM_LANG,sv:!!(window.TM_LANG&&TM_LANG.sv),libT:typeof tmLibT,ttSv:typeof TM_TT_SV,'
   + 'teksti:b?b.innerText.replace(/\\s+/g," ").trim():null,sc:typeof _sc==="string"?_sc:null,url:typeof _URL==="object"?JSON.stringify(_URL):null};})();});</script>';
 
@@ -61,7 +61,7 @@ describe('Pelaaja deploy-muoto (staattinen)', () => {
     expect(r.tiedostot['tm_pelaaja_main.js'].length).toBeGreaterThan(400000); expect(existsSync(join(JUURI, 'tm_pelaaja_main.js'))).toBe(false); expect(VT.tarkistaRepo(JUURI)).toEqual([]);
     expect(d.html).toContain('file://' + d.dir + '/tm_pelaaja_main.js');
   });
-  it('JÄRJESTYS: jokainen ajettava <script src> on defer; SDK:t app → app-check → auth; Sentry-asetus ennen tm_sentry.js:ää; tm_appcheck.js ennen pääskriptiä; pääskripti → P6; kaikki kirjastot ennen pääskriptiä', () => {
+  it('JÄRJESTYS: jokainen ajettava <script src> on defer; SDK:t app → app-check → auth; Sentry-asetus ennen tm_sentry.js:ää; tm_appcheck.js ennen pääskriptiä; pääskripti → P6; vaiheen 1 kirjastot ennen pääskriptiä (muut: vaihe 2)', () => {
     const tagit = [...ulos.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]), src = (t) => { const m = /\bsrc="([^"]+)"/.exec(t); return m ? m[1].replace(/\?.*/, '') : null; };
     expect(tagit.filter((t) => src(t) && !/\btype=/.test(t) && !/\bdefer\b/.test(t))).toEqual([]); expect(tagit.filter((t) => /\basync\b/.test(t))).toEqual([]);
     const j = tagit.filter(src).map(src), i = (n) => j.findIndex((s) => s.endsWith(n)), main = i('tm_pelaaja_main.js');
@@ -71,7 +71,7 @@ describe('Pelaaja deploy-muoto (staattinen)', () => {
     expect(ulos.indexOf('<script src="tm_sentry.js')).toBeLessThan(iMod); expect(iMod).toBeLessThan(iMainTag); expect(ulos.match(/<script type="module"/g)).toHaveLength(1); expect(iMod).toBeGreaterThan(-1);
     expect(ulos).not.toMatch(/firebase-[\w-]+-compat\.js/);
     expect(i('lib/tm_appcheck.js')).toBeLessThan(main); expect(i('tm_pelaaja_p6.js')).toBe(main + 1);
-    expect(j.filter((s, k) => k > main && !/tm_pelaaja_p6\.js$/.test(s))).toEqual([]);   // pääskripti + P6 ovat viimeiset (kuten inline-muodossa)
+    expect(j.filter((s, k) => k > main && !/tm_pelaaja_(p6|vaihe2)\.js$/.test(s))).toEqual([]); expect(i('tm_pelaaja_vaihe2.js')).toBe(main + 2);   // pääskripti + P6 + vaiheen 2 lataaja ovat viimeiset; muut kirjastot ladataan vaiheessa 2 (tests/pelaaja_vaihe2_selain.test.js)
     expect(ulos.indexOf('window.TM_SENTRY={app:')).toBeLessThan(ulos.indexOf('<script src="tm_sentry.js'));
   });
   it('inline-skriptejä jää vain pienet: versiotarkistus, TM_SENTRY, odotustila+tynkä, sv/en-paketin latausvalinta, SW-rekisteröinti — ei lib-riippuvuuksia latausaikana (paitsi paketti, joka on järjestysriippumaton)', () => {
@@ -101,7 +101,7 @@ describe('Pelaaja deploy-muoto (staattinen)', () => {
     expect(VT.lykkaaSivu(REPO.replace("window.TM_SENTRY={app:'pelaaja'};", 'x'), VT.LYKKAYS['TalentMaster_Pelaaja_v7.html']).virhe).toMatch(/ankkurilohkoa/);
   });
   it('SW: sw_pelaaja.js cachettaa irrotetut tiedostot (offline-avaus) — allowlist osuu molempiin ?v-URL:eihin; SW-cachenimi muuttuu kun pääskripti muuttuu (shell sisältää ?v)', () => {
-    const sw = readFileSync(join(JUURI, 'sw_pelaaja.js'), 'utf8'), re = /\/tm_pelaaja_(main|p6)\.js/; expect(sw).toContain('tm_pelaaja_(main|p6)');
+    const sw = readFileSync(join(JUURI, 'sw_pelaaja.js'), 'utf8'), re = /\/tm_pelaaja_(main|p6)\.js/; expect(sw).toContain('tm_pelaaja_(main|p6|vaihe2)');
     const f = new Function(sw.slice(sw.indexOf('function onAllowlist'), sw.indexOf("self.addEventListener('fetch'")) + '; return onAllowlist;')();
     for (const n of ['tm_pelaaja_main.js', 'tm_pelaaja_p6.js']) expect(f('https://x.github.io/talentmaster/' + n + '?v=abcd1234'), n).toBe(true); expect(re.test('/lib/tm_pelaaja_x.js')).toBe(false);
     expect(r.raportti.sw['sw_pelaaja.js']).toMatch(/^tm-pelaaja-[0-9a-f]{8}$/);
