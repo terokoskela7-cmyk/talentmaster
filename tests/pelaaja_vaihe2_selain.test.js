@@ -214,7 +214,7 @@ describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('Pelaaja kaksi
       expect(online.ohjattu, 'SW ohjaa sivua').toBe(true);
       const v2 = JSON.parse(/var SRC = (\[.*?\]), DEMO/.exec(B.tiedostot['tm_pelaaja_vaihe2.js'])[1]);
       for (const s of ['tm_pelaaja_vaihe2.js', 'lib/tm_pelaaja_sdk.js', 'lib/tm_firestore_kaare.js', 'tm_pelaaja_main.js'].concat(v2)) expect(online.avaimet.some((u) => u.indexOf('/' + s.replace(/\?.*/, '')) > 0), 'cachessa: ' + s).toBe(true);
-      expect(online.avaimet.filter((u) => /gstatic\.com\/firebasejs\/10\.12\.0\//.test(u)).length, 'SDK-ESM cachessa').toBeGreaterThanOrEqual(5);
+      expect(online.avaimet.filter((u) => /\/vendor\/firebase\/10\.12\.0\/firebase-[\w-]+\.js/.test(u)).length, 'SDK-ESM (omalta originilta) cachessa').toBe(5); expect(online.avaimet.filter((u) => /gstatic\.com\/firebasejs/.test(u)), 'ei gstatic-SDK:ta').toEqual([]);
       tila.offline = true; srv.closeAllConnections(); await new Promise((r) => srv.close(r));   // verkko poikki: palvelin kiinni + ulkoiset aborttiin
       virheet.length = 0;
       await p.reload({ waitUntil: 'load', timeout: 30000 }); await valmis();

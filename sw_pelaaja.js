@@ -112,6 +112,7 @@ function onAllowlist(url) {
   if (/\/tm_pelaaja_(main|p6|vaihe2)\.js/.test(url)) return true;   // L6 (deploy-muunnos): pääskripti + P6 irrotettu omiin tiedostoihinsa (versiotiiviste.js LOHKOT_ULOS) + vaiheen 2 lataaja (scripts/pelaaja_vaihe2.js) — offline-avaus vaatii ne cacheen
   if (url.indexOf('/docs/testit_indeksit.js') !== -1) return true;
   if (url.indexOf('gstatic.com/firebasejs/') !== -1) return true;         // Firebase SDK (versioitu URL)
+  if (/\/vendor\/firebase\/\d+\.\d+\.\d+\/firebase-[\w-]+\.js/.test(url)) return true;   // M2: modulaarinen SDK omalta originilta (versio polussa → muuttumaton, cache-first turvallinen) — offline-avaus
   return false;
 }
 
