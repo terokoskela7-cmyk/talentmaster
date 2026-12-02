@@ -53,7 +53,7 @@ describe('Pelaaja kaksivaiheinen lataus (staattinen)', () => {
   });
   it('vaihe 2 -lista = täsmälleen A:n skriptit miinus vaihe 1 (ml. SDK/kääre) — samassa järjestyksessä; tm-demo.js vain ehdollisena', () => {
     const v2 = B.tiedostot['tm_pelaaja_vaihe2.js'], SRC = JSON.parse(/var SRC = (\[.*?\]), DEMO/.exec(v2)[1]).map((s) => s.replace(/\?.*/, ''));
-    const odotus = srcit(a).filter((s) => !/^https?:/.test(s) && !/^tm_(sentry|pelaaja_main|pelaaja_p6)\.js$/.test(s) && !/^lib\/tm_(appcheck|firestore_kaare|pelaaja_sdk|verkko|lang)\.js$/.test(s) && s !== 'tm-demo.js');
+    const odotus = srcit(a).filter((s) => !/^https?:/.test(s) && !/^tm_(sentry|pelaaja_main|pelaaja_p6)\.js$/.test(s) && !/^lib\/tm_(appcheck|firestore_kaare|pelaaja_sdk|verkko|lang)\.js$/.test(s) && s !== 'tm-demo.js' && !/^lib\/tm_(idp|piirros)\.js$/.test(s));   // K2: tm_idp + tm_piirros = laiska ryhmä (tmVaihe2Idp), ei vaihe 2 -listalla
     expect(SRC).toEqual(odotus); expect(SRC.length).toBeGreaterThan(50);
     expect(v2).toContain('DEMO = "tm-demo.js'); expect(SRC).not.toContain('tm-demo.js');
   });
@@ -147,6 +147,7 @@ describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('Pelaaja kaksi
         await p.waitForTimeout(2500); heti.lopputeksti = await teksti();   // asynkroniset täydennykset ehtineet
         heti.stage = await p.evaluate(() => { try { return String(_laskeStage.length) + ':' + String(_laskeStage).slice(0, 40); } catch (e) { return 'virhe'; } });
         await p.evaluate(() => { window._tab = 'mina'; window.draw(); });   // kylmä avaus → suoraan Polku/Minä-piirto
+        await p.evaluate(() => (typeof window.tmVaihe2Idp === 'function' ? window.tmVaihe2Idp() : true)); await p.waitForTimeout(400);   // K2: tm_idp + tm_piirros laiskasti portin takaa → odota lataus + uudelleenpiirto
         const mina = await p.evaluate(() => ({ vahti: typeof idpKypsyysEstetty, teksti: document.getElementById('phBody').innerText.replace(/\s+/g, ' ').trim().slice(0, 400) }));
         tanaan = { ennen, heti, mina, virheV2: await p.evaluate(() => window.TM_VAIHE2_VIRHEET || []) };
       }
@@ -168,13 +169,13 @@ describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('Pelaaja kaksi
       console.log('[vaihe2] auth-alku A ' + Math.round(a.pin.t.auth) + ' ms · B ' + Math.round(b.pin.t.auth) + ' ms · vaihe 2 valmis B ' + Math.round(b.pin.t.v2) + ' ms · load A ' + Math.round(a.pin.t.load) + ' / B ' + Math.round(b.pin.t.load) + ' (paikallinen, viiveistetty — ei A/B-luku)');
     } finally { await selain.close(); }
   }, 180000);
-  it('löydökset 1, 2, 6: demoKirjaudu KESKEN vaiheen 2 → ei piirtoa/virhettä ennen valmistumista (_kaynnistaAppUI-portti); jälkeen Tänään-teksti = A; _laskeStage = pääskriptin versio (A:n kanssa sama); kypsyysvahti (tm_idp, tm_phv_tila) ladattu ENNEN ensimmäistä piirtoa ja Polku-piirrossa; ei uusia sivuvirheitä', async () => {
+  it('löydökset 1, 2, 6: demoKirjaudu KESKEN vaiheen 2 → ei piirtoa/virhettä ennen valmistumista (_kaynnistaAppUI-portti); jälkeen Tänään-teksti = A; _laskeStage = pääskriptin versio (A:n kanssa sama); K2: tm_phv_tila ladattu ENNEN ensimmäistä piirtoa, tm_idp (kypsyysvahti) laiskasti portin takaa ja ladattu Polku-piirrossa; ei uusia sivuvirheitä', async () => {
     const selain = await kaynnista();
     try {
       const a = await aja(selain, A, { demo: true }), b = await aja(selain, B, { viive: 1500, demo: true });
       expect(b.virheet).toEqual(a.virheet); expect(b.tanaan.virheV2).toEqual([]);
       expect(b.tanaan.ennen.valmis, 'demo kutsuttiin kesken vaiheen 2').toBe(false); expect(b.tanaan.ennen.vahti).toBe('undefined');
-      expect(b.tanaan.heti).toMatchObject({ valmis: true, vahti: 'function', gated: 'object', phv: 'function', laskeStage: 'function' });   // ensimmäinen Tänään-piirto vasta kun vaihe 2 ajettu → vahti aktiivinen
+      expect(b.tanaan.heti).toMatchObject({ valmis: true, phv: 'function', laskeStage: 'function' });   // ensimmäinen Tänään-piirto vasta kun vaihe 2 ajettu; K2: tm_idp (kypsyysvahti) on laiska portin takana → ladataan Tänään-piirrosta, ei ennen sitä (tests/pelaaja_k2_idp_laiska.test.js)
       expect(b.tanaan.heti.stage, 'nimitörmäys: pääskriptin _laskeStage voitti (ei harjoitelogiikka_v4:n)').toBe(a.tanaan.heti.stage);
       expect(b.tanaan.heti.lopputeksti).toBe(a.tanaan.heti.lopputeksti); expect(b.tanaan.heti.teksti.length).toBeGreaterThan(40);
       expect(b.tanaan.mina.vahti).toBe('function'); expect(b.tanaan.mina.teksti).toBe(a.tanaan.mina.teksti);
