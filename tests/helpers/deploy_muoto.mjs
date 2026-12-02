@@ -21,7 +21,7 @@ export function probeDclHun(html) {
 export function deployPelaaja(juuri) {
   const VT = require('../../scripts/versiotiiviste.js'), r = VT.laske(juuri), T = fs.mkdtempSync(path.join(os.tmpdir(), 'tm_deploy_pel_'));
   let html = r.tiedostot['TalentMaster_Pelaaja_v7.html'];
-  for (const n of ['tm_pelaaja_main.js', 'tm_pelaaja_p6.js']) {
+  for (const n of ['tm_pelaaja_main.js', 'tm_pelaaja_p6.js', 'tm_pelaaja_vaihe2.js'].filter((x) => r.tiedostot[x] != null)) {   // vaihe 2 -lataaja (kaksivaiheinen lataus, oletus): sen ladattavat lib-polut ratkeavat <base href>:illa
     fs.writeFileSync(path.join(T, n), r.tiedostot[n]);
     html = html.replace(new RegExp('<script src="' + n.replace('.', '\\.') + '\\?v=[0-9a-f]{8}" defer>'), '<script src="file://' + path.join(T, n) + '" defer>');
   }

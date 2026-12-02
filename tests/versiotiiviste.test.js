@@ -26,7 +26,7 @@ function kopioiPuu(kohde) {
   for (const k of OSAKANSIOT) if (existsSync(join(JUURI, k))) cpSync(join(JUURI, k), join(kohde, k), { recursive: true });   // kuorista siirretty koodi (seura/)
   mkdirSync(join(kohde, 'docs'), { recursive: true });
   for (const f of readdirSync(join(JUURI, 'docs'))) if (/\.js$/.test(f)) cpSync(join(JUURI, 'docs', f), join(kohde, 'docs', f));
-  mkdirSync(join(kohde, 'scripts'), { recursive: true }); cpSync(join(JUURI, 'scripts', 'versiotiiviste.js'), join(kohde, 'scripts', 'versiotiiviste.js'));
+  mkdirSync(join(kohde, 'scripts'), { recursive: true }); cpSync(join(JUURI, 'scripts', 'versiotiiviste.js'), join(kohde, 'scripts', 'versiotiiviste.js')); cpSync(join(JUURI, 'scripts', 'pelaaja_vaihe2.js'), join(kohde, 'scripts', 'pelaaja_vaihe2.js'));
   return kohde;
 }
 const julkaistut = (j) => readdirSync(j).filter((f) => /\.html$/.test(f) || /^sw_.*\.js$/.test(f)).sort();
@@ -121,7 +121,7 @@ describe('QG-2 · deploy kaatuu, jos tiivistettä ei voi laskea', () => {
   const mini = (html) => {
     const t = mkdtempSync(join(tmpdir(), 'qg2-mini-'));
     mkdirSync(join(t, 'lib')); mkdirSync(join(t, 'scripts'));
-    cpSync(join(JUURI, 'scripts', 'versiotiiviste.js'), join(t, 'scripts', 'versiotiiviste.js'));
+    cpSync(join(JUURI, 'scripts', 'versiotiiviste.js'), join(t, 'scripts', 'versiotiiviste.js')); cpSync(join(JUURI, 'scripts', 'pelaaja_vaihe2.js'), join(t, 'scripts', 'pelaaja_vaihe2.js'));
     writeFileSync(join(t, 'lib', 'a.js'), 'var A = 1;'); writeFileSync(join(t, 'sivu.html'), html);
     return t;
   };
