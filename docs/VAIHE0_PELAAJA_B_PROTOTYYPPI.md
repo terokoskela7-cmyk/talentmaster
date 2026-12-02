@@ -127,6 +127,20 @@ Portti (auth ≥ −1,5 s JA interaktiivinen ≥ −1,0 s) **ylittyy kaikilla ki
 - `scripts/kuorma/mittaa_sivut.js` kuuntelee CDP:n `Network.requestWillBeSent` + `loadingFinished`, mutta **ei `loadingFailed`ia**. `--esta-b=apis.google.com` keskeyttää pyynnön (`abort('blockedbyclient')`) → `Script`-pyyntö jää `valmis:false`-tilaan ikuisesti → `odottavatLataukset() > 0` → avaussilmukka ei pääty ennen 90 s aikarajaa (jokainen avaus). Sama virhetyyppi kuin `onAuthIframe`-poikkeus (kommentti: "~1098 s"). Toistettu: aborttoitu Script antaa `requestWillBeSent` → `loadingFailed` (ei `loadingFinished`iä).
 - **Sivu itse ei jää odottamaan abortattua gapia** (compat Auth: ensimmäinen `onAuthStateChanged` 6–15 ms, ei gapia desktop-UA:lla; mobiili-UA:lla gapi pyydetään, abort → 15 ms). Mutta: **jos gapi-pyyntö jää roikkumaan (ei vastausta, ei aborttia), mobiili-UA:lla `onAuthStateChanged` EI lauennut 6 s:ssa lainkaan** → Pelaaja jäisi latausnäkymään (verkko joka blackholaa `apis.google.com`). Katso M2-päätösmuistio.
 
+### 6.8 SDK omalta originilta (PR "pelaaja-sdk-oma-origin", 2.12.2026) — MITATTU paikallisesti
+
+Muutos: `lib/tm_pelaaja_sdk.js` tuo modulaarisen SDK:n (10.12.0) tiedostoista `vendor/firebase/10.12.0/` (sisäiset tuonnit `./firebase-app.js`, yksi app-instanssi; `MANIFEST.json`-tiivisteet, `scripts/vendoroi_firebase_sdk.mjs`). SW-allowlist + Hosting `immutable`-cache (versio polussa), CSP ennallaan (`'self'`), versioportti hyväksyy vendor-polun. Pages ja Hosting palvelevat samaa tiedostoa.
+
+A/B: `kylma_aikajana --deploy` (Slow 4G, CPU ×4), 3 vuorottelevaa kierrosta, A = B2+M2 gstatic-ESM, B = oma origin:
+
+| kierros | A init_ms | B init_ms | A gstatic-SDK kt | B |
+|---|---|---|---|---|
+| 1 | 2695 | 2705 | 183 | 0 |
+| 2 | **4354** | 2702 | **500** (pakkaamaton) | 0 |
+| 3 | 2707 | 2695 | 183 | 0 |
+
+Tulkinta: B on vakaa (2695–2705, hajonta ~10 ms). A on yhtä nopea, kun gstatic palvelee pakattuna, mutta kierroksella 2 gstatic palveli pakkaamattomana → +1,65 s (sama ilmiö kuin Teron 2.12. mittauksessa). Hyöty on siis **hännän poisto ja ennustettavuus**, ei mediaanin pudotus. Rajat: paikallinen palvelin antaa gzipin, ei brotlia (Hosting br säästää arviolta ~29 kt ≈ 0,18 s lisää); A:n gstatic-handshake puuttuu B:stä; Pages (gzip) vs Hosting (br) ei mitattu. Oikea vahvistus: Teron puhelin-A/B.
+
 ## 7. Tuotantoon (2.12.2026) — vaiheistus oletukseksi `versiotiiviste.js`:ssä
 
 **Päätös:** A/B (§6.6) ylitti portin kaikilla kierroksilla (auth −3,2 s, interaktiivinen −1,2 s; gapi estettynä) → B2 on oletus. Sen ehdoton edellytys on M2 (§6.6: ilman gapi-estoa B2 antoi vain −0,1 s); M2 on tuotannossa (#1361), joten B2 ei enää tarvitse lippua.
