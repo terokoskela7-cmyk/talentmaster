@@ -97,6 +97,8 @@ function onAllowlist(url) {
   if (url.indexOf('/lib/tm_konsepti_resolve.js') !== -1) return true;   // vain kaanon-haku (tmKonseptiKaanon)
   if (url.indexOf('/lib/tm_teknistaktiset_sv.js') !== -1) return true;   // konseptikortin sisällön sv
   if (url.indexOf('/lib/tm_appcheck.js') !== -1) return true;   // V2 App Check — site key + aktivointi
+  if (url.indexOf('/lib/tm_pelaaja_sdk.js') !== -1) return true;   // M2: SDK-moduuli (ESM-importit gstatic) — offline-avaus vaatii sen cacheen
+  if (url.indexOf('/lib/tm_firestore_kaare.js') !== -1) return true;   // M2: compat-muotoinen adapteri modulaarisen SDK:n päällä — offline-avaus vaatii sen cacheen
   if (url.indexOf('/lib/tm_verkko.js') !== -1) return true;   // verkkokatkon käsittely kirjautumisessa
   if (url.indexOf('/lib/tm_tekija_nimi.js') !== -1) return true;   // tekijän nimi (tallennus + käännetty oletus)
   if (url.indexOf('/lib/tm_havaintohistoria.js') !== -1) return true;   // Valmentajalta-osion jarjestys

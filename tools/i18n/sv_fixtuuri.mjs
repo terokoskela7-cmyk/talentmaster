@@ -174,6 +174,20 @@ const TYNKA = readFileSync(join(JUURI, 'tools/i18n/sv_fixtuuri_firebase.js'), 'u
 export async function valmisteleFx(page, fx) {
   const estetyt = [];
   await page.addInitScript((c) => { window.__FX = c; }, fx);
+  /* M2: Pelaaja_v7 lataa SDK:n ESM-moduuleina + adapterin (lib/tm_firestore_kaare.js) → compat-tynkä (TYNKA) ei tule skriptilatauksena. Pelaajan sivulla tynkä ajetaan heti ja
+     sen päälle asennetaan modulaarisen SDK:n ja adapterin muotoiset kuoret (window.__tmFbSdk, TM_FIRESTORE_KAARE; setter ei-op → oikea moduuli/lib ei ylikirjoita). Muut sovellukset ennallaan. */
+  await page.addInitScript((src) => {
+    if (!/TalentMaster_Pelaaja_v7/.test(location.pathname)) return;
+    (0, eval)(src);
+    var fb = window.firebase;
+    function Provider() { this.initialize = function () {}; this.getToken = function () { return Promise.resolve({ token: 'fx' }); }; }
+    var X = { initializeApp: function (cfg, nimi) { return fb.initializeApp(cfg, nimi); }, initializeAppCheck: function () { return {}; }, ReCaptchaEnterpriseProvider: Provider, getToken: function () { return Promise.resolve({ token: 'fx' }); },
+      initializeAuth: function (app) { return app.auth(); }, persistence: [], firestore: { getFirestore: function (app) { return app.firestore(); } } };
+    var K = { tmFirestoreKaare: function (sdk, fs) { return { db: fs, FieldValue: fb.firestore.FieldValue, Timestamp: fb.firestore.Timestamp, FieldPath: fb.firestore.FieldPath }; },
+      tmFunktiotKaare: function (sdk, app) { return { functions: function (r) { return app.functions(r); } }; }, tmAuthKaare: function (sdk, a) { return a; } };
+    Object.defineProperty(window, '__tmFbSdk', { get: function () { return X; }, set: function () {}, configurable: true });
+    Object.defineProperty(window, 'TM_FIRESTORE_KAARE', { get: function () { return K; }, set: function () {}, configurable: true });
+  }, TYNKA);
   await page.route(/^https?:\/\//, (r) => {
     const u = r.request().url();
     if (/gstatic\.com\/firebasejs\/[^/]+\/firebase-app-compat\.js/.test(u)) return r.fulfill({ contentType: 'application/javascript', body: TYNKA });

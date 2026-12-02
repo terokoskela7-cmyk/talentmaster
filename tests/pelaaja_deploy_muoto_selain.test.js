@@ -12,7 +12,9 @@ import { deployPelaaja } from './helpers/deploy_muoto.mjs';
 const require = createRequire(import.meta.url);
 const JUURI = join(dirname(fileURLToPath(import.meta.url)), '..'), REPO = readFileSync(join(JUURI, 'TalentMaster_Pelaaja_v7.html'), 'utf8');
 const CHROME = [process.env.TM_CHROME_PATH, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].filter(Boolean).find((p) => existsSync(p));
-const SDK = { 'firebase-app-compat.js': 1, 'firebase-app-check-compat.js': 1, 'firebase-auth-compat.js': 1, 'firebase-firestore-compat.js': 1, 'firebase-functions-compat.js': 1 };
+import { haeCdn } from './helpers/cdn_valimuisti.mjs';
+/* M2: Pelaaja lataa SDK:n ESM-moduuleina (gstatic 10.12.0, compat-muotoinen adapteri) → palvellaan CDN-välimuistista; moduuli vaatii CORS-otsikon (sivu on file://). */
+const SDK_ESM = /^https:\/\/www\.gstatic\.com\/firebasejs\/10\.12\.0\/firebase-(app|app-check|auth|firestore|functions)\.js$/;
 
 /* DCL-probe odottaa, kunnes sivu on poistunut latausnäkymästä (_sc !== 'lataa', max 10 s) — kiinteä 400 ms vei CI:ssä eri tilaan inline- ja deploy-muodossa (flaky: 'LADATAAN...' vs PIN-näkymä). Parsinta-aikainen probe heti Sentry-asetuksen / odotustilan jälkeen (ENNEN yhtään deferattua skriptiä) + DCL-probe (kaikki deferatut ajettu). */
 const PROBE = '<script>window.__tmEnnen={luokka:document.documentElement.classList.contains("tm-main-odottaa"),setLoc:typeof setLoc,go:typeof go,tynka:/^function\\s*\\(\\)\\s*\\{\\s*\\}$/.test(String(window.setLoc||"")),lang:typeof TM_LANG};'
@@ -32,8 +34,8 @@ async function aja(selain, tiedosto, { kieli, haku, vaihda } = {}) {
   if (kieli) await sk.addInitScript((k) => { try { localStorage.setItem('tm_kieli', k); } catch (e) {} }, kieli);
   p.on('pageerror', (e) => virheet.push(String(e && e.message)));
   await p.route(/^https?:\/\//, (r) => {
-    const u = r.request().url(), m = /gstatic\.com\/firebasejs\/[^/]+\/([^/?]+)/.exec(u);
-    if (m && SDK[m[1]]) return r.fulfill({ contentType: 'application/javascript', body: readFileSync(join(JUURI, 'node_modules/firebase', m[1])) });
+    const u = r.request().url();
+    if (SDK_ESM.test(u)) return haeCdn(u).then((body) => r.fulfill({ contentType: 'application/javascript', headers: { 'access-control-allow-origin': '*' }, body }));
     if (/\.css(\?|$)|fonts\.googleapis\.com/.test(u)) return r.fulfill({ contentType: 'text/css', body: '' });
     if (/\.js(\?|$)/.test(u)) return r.fulfill({ contentType: 'application/javascript', body: '' });
     return r.abort();
@@ -63,8 +65,12 @@ describe('Pelaaja deploy-muoto (staattinen)', () => {
     const tagit = [...ulos.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]), src = (t) => { const m = /\bsrc="([^"]+)"/.exec(t); return m ? m[1].replace(/\?.*/, '') : null; };
     expect(tagit.filter((t) => src(t) && !/\btype=/.test(t) && !/\bdefer\b/.test(t))).toEqual([]); expect(tagit.filter((t) => /\basync\b/.test(t))).toEqual([]);
     const j = tagit.filter(src).map(src), i = (n) => j.findIndex((s) => s.endsWith(n)), main = i('tm_pelaaja_main.js');
-    expect(i('firebase-app-compat.js')).toBeLessThan(i('firebase-app-check-compat.js')); expect(i('firebase-app-check-compat.js')).toBeLessThan(i('firebase-auth-compat.js'));
-    expect(i('lib/tm_appcheck.js')).toBeLessThan(main); expect(i('tm_sentry.js')).toBeLessThan(i('firebase-app-compat.js')); expect(i('tm_pelaaja_p6.js')).toBe(main + 1);
+    /* M2: SDK = <script type="module" src="lib/tm_pelaaja_sdk.js?v=…"> (staattiset ESM-importit; moduuli on oletuksena deferred ja suoritetaan dokumenttijärjestyksessä muiden defer-skriptien kanssa) */
+    const iMod = ulos.indexOf('<script type="module" src="lib/tm_pelaaja_sdk.js?v='), iMainTag = ulos.indexOf('<script src="tm_pelaaja_main.js');
+    expect(i('lib/tm_appcheck.js')).toBeLessThan(i('lib/tm_firestore_kaare.js')); expect(ulos.indexOf('lib/tm_firestore_kaare.js')).toBeLessThan(iMod);
+    expect(ulos.indexOf('<script src="tm_sentry.js')).toBeLessThan(iMod); expect(iMod).toBeLessThan(iMainTag); expect(ulos.match(/<script type="module"/g)).toHaveLength(1); expect(iMod).toBeGreaterThan(-1);
+    expect(ulos).not.toMatch(/firebase-[\w-]+-compat\.js/);
+    expect(i('lib/tm_appcheck.js')).toBeLessThan(main); expect(i('tm_pelaaja_p6.js')).toBe(main + 1);
     expect(j.filter((s, k) => k > main && !/tm_pelaaja_p6\.js$/.test(s))).toEqual([]);   // pääskripti + P6 ovat viimeiset (kuten inline-muodossa)
     expect(ulos.indexOf('window.TM_SENTRY={app:')).toBeLessThan(ulos.indexOf('<script src="tm_sentry.js'));
   });

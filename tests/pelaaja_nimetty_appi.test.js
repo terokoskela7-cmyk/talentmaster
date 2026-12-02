@@ -33,13 +33,14 @@ describe('Pelaaja_v7 · nimetty appi', () => {
   });
   it("alustus: initializeApp(_fbCfg, 'tm-pelaaja') → App Check samaan appiin → auth/db appista", () => {
     const f = pura('function _initFirebase() {');
-    const iInit = f.indexOf("firebase.initializeApp(_fbCfg, 'tm-pelaaja')");
-    const iAc = f.indexOf('tmAppCheckAktivoi(app)');
+    const iInit = f.indexOf("X.initializeApp(_fbCfg, 'tm-pelaaja')");
+    const iAc = f.indexOf('tmAppCheckAktivoiMod(X, rawApp)');
     expect(iInit).toBeGreaterThan(0);
     expect(iAc).toBeGreaterThan(iInit);
-    expect(iAc).toBeLessThan(f.indexOf('app.auth()'));
+    expect(iAc).toBeLessThan(f.indexOf('X.initializeAuth('));
+    expect(iAc).toBeLessThan(f.indexOf('getFirestore('));
     expect(f).toContain('window._fbApp = app');
-    expect(f).toContain('const db   = app.firestore()');
+    expect(f).toContain('const db   = fsa.db');
     expect((KOODI.match(/initializeApp\(/g) || []).length, 'vain yksi (nimetty) alustus').toBe(1);
   });
   it('tm_appcheck ladataan versiolla, joka tukee nimettyä appia', () => {

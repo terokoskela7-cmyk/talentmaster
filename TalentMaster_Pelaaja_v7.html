@@ -551,13 +551,12 @@ input::placeholder,textarea::placeholder{color:#8C8B86;opacity:1}
 @media (max-width: 420px) { .tmp-fascia { max-width: 76px; } .tmp-pitch-svg { max-width: 168px; } }
 </style>
 
-<!-- Firebase v9 compat — sama kuin VP v19 -->
-<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-check-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-firestore-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-functions-compat.js"></script>   <!-- Vaihe 0 / PR 1: pelaajaKirjaudu -->
+<!-- M2 (suunta C): Firebase MODULAARISENA (ESM, gstatic 10.12.0 = MODULAR_VERSIO) compat-muotoisen adapterin (lib/tm_firestore_kaare.js) takana.
+     Syy: compat-Auth 9.22.1 hakee mobiilissa apis.google.com/js/api.js + __/auth/iframe ENNEN ensimmäistä onAuthStateChangedia (resolver) — Pelaaja ei käytä popup/redirect-kirjautumista, joten
+     initializeAuth ILMAN popupRedirectResolveria ei kosketa gapia lainkaan (ja roikkuva gapi ei enää jumita authia). Staattiset importit → moduuligraafi haetaan ennen evaluointia → DOMContentLoaded (_initFirebase) näkee window.__tmFbSdk:n. -->
 <script src="lib/tm_appcheck.js"></script>
+<script src="lib/tm_firestore_kaare.js"></script>
+<script type="module" src="lib/tm_pelaaja_sdk.js"></script>
 <script src="lib/tm_verkko.js"></script>   <!-- verkkokatko: 1 uudelleenyritys + Yhteyskatko-ilmoitus + Sentry warning -->
 <script src="lib/tm_lang.js"></script>   <!-- i18n V0 putki · V1-A/A2 · V4-A3: +pelaaja.nain_teet/kirjaa_tehdyksi/pallo_joka_paiva/rae_q4 (kotinäytön chrome sv) -->
 <script type="text/plain" data-tm-kielipaketti src="lib/tm_lang_sv.js"></script><script type="text/plain" data-tm-kielipaketti src="lib/tm_lang_en.js"></script>   <!-- erä (a): fi-sivu ei lataa; sv/en ladataan tarvittaessa -->
@@ -4558,13 +4557,19 @@ const _URL = (() => {
    alusta oletusappia lainkaan, joten firebase.auth()/firestore()-kutsu kaatuisi heti (vartija testissä). */
 function _initFirebase() {
   if (_fbInited) return;
-  const app = firebase.initializeApp(_fbCfg, 'tm-pelaaja');
-  tmAppCheckAktivoi(app);   // App Check heti initin jälkeen, ennen 1. backend-kutsua — NIMETTYYN appiin
+  const K = window.TM_FIRESTORE_KAARE, X = window.__tmFbSdk;
+  if (!X || !K) throw new Error('firebase sdk missing');
+  const rawApp = X.initializeApp(_fbCfg, 'tm-pelaaja');
+  tmAppCheckAktivoiMod(X, rawApp);   // §38: App Check heti initin jälkeen, ennen 1. Auth/Firestore/Functions-kutsua — NIMETTYYN appiin
   _fbInited = true;
+  const app = Object.assign({ name: rawApp.name, options: rawApp.options, _app: rawApp }, K.tmFunktiotKaare(X, rawApp));   // compat-muoto: _fbApp.functions(region).httpsCallable(nimi)
   window._fbApp = app;
 
-  const auth = app.auth();
-  const db   = app.firestore();
+  /* initializeAuth ILMAN popupRedirectResolveria (ei gapia / __/auth/iframea); persistenssi = compatin oletusjärjestys */
+  const auth = K.tmAuthKaare(X, X.initializeAuth(rawApp, { persistence: X.persistence }));
+  const fsa  = K.tmFirestoreKaare(X.firestore, X.firestore.getFirestore(rawApp));
+  const db   = fsa.db;
+  window.firebase = { firestore: { FieldValue: fsa.FieldValue, Timestamp: fsa.Timestamp, FieldPath: fsa.FieldPath }, functions: true };   // compat-muotoiset vakiot kutsupaikoille (FieldValue/Timestamp/FieldPath); EI app()/auth()/initializeApp
   window._db   = db;
   window._auth = auth;
 

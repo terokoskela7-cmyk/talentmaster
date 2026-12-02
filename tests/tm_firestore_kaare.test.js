@@ -140,7 +140,22 @@ describe('tmFunktiotKaare — app.functions(region).httpsCallable(nimi)', () => 
 });
 
 describe('lib-vartija', () => {
-  it('ei kytketty mihinkään (M1): yksikään HTML ei lataa tiedostoa', () => {
-    for (const h of ['TalentMaster_Pelaaja_v7.html', 'TalentMaster_Vanhempi_v2.html']) expect(readFileSync(new URL('../' + h, import.meta.url), 'utf8')).not.toContain('tm_firestore_kaare');
+  it('kytketty vain Pelaajaan (M2); Vanhempi_v2 vasta M3:ssa', () => {
+    expect(readFileSync(new URL('../TalentMaster_Pelaaja_v7.html', import.meta.url), 'utf8')).toContain('lib/tm_firestore_kaare.js');
+    expect(readFileSync(new URL('../TalentMaster_Vanhempi_v2.html', import.meta.url), 'utf8')).not.toContain('tm_firestore_kaare');
+  });
+});
+
+describe('tmAuthKaare (M2)', () => {
+  it('delegoi Auth-kutsut modulaariselle SDK:lle ja välittää currentUserin', async () => {
+    const K = require('../lib/tm_firestore_kaare.js'), kutsut = [], auth = { currentUser: { uid: 'u1' } };
+    const sdk = { onAuthStateChanged: (a, n) => { kutsut.push(['osc', a === auth]); n(auth.currentUser); return () => {}; }, signInWithCustomToken: async (a, t) => { kutsut.push(['sict', t]); return { user: { uid: 'u1' } }; },
+      signInWithEmailAndPassword: async (a, e, p) => { kutsut.push(['siwep', e, p]); return {}; }, signOut: async (a) => { kutsut.push(['so', a === auth]); } };
+    const k = K.tmAuthKaare(sdk, auth); let nahty = null;
+    k.onAuthStateChanged((u) => { nahty = u; });
+    await k.signInWithCustomToken('tok'); await k.signInWithEmailAndPassword('a@b', 'x'); await k.signOut();
+    expect(nahty.uid).toBe('u1'); expect(k.currentUser.uid).toBe('u1');
+    expect(kutsut).toEqual([['osc', true], ['sict', 'tok'], ['siwep', 'a@b', 'x'], ['so', true]]);
+    expect(() => k.signInAnonymously()).toThrow(TypeError);   // ei tuettu → ei hiljaista undefinediä
   });
 });
