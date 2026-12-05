@@ -1295,6 +1295,7 @@ function rA1(){
    Lippu pois → rA1() ja kaikki sen lohkot TÄSMÄLLEEN ennallaan (snapshot-testi). Uusi näkymä: Viikko N + kenttä (ei asetta eikä reittiä — alue tulee K3:ssa) + osat sanoin + Tämän tueksi + Joukkueen jakso + päivän treeni
    (jakso ensin, sitten testit) + ehdolliset lohkot (ilmoitukset, aikataulu, kehu, fiilis/kuormitus kuittauksena). Ei hex-värejä, vain tokenit. */
 window._p7Liput = undefined;
+function _hakuLiput() { return window._db.collection('seurat').doc(window._seuraId || _pelaaja.seuraId).collection('liput').doc('julkiset').get(); }
 async function _p7LataaLiput() {
   if (_ladattu.k1liput) return;
   if (_isDemoUser || !_pelaaja || !_pelaaja.id || !window._db) return;
@@ -1302,7 +1303,7 @@ async function _p7LataaLiput() {
   _ladattu.k1liput = true;
   let kentta = false;
   try {
-    const jd = await window._db.collection('seurat').doc(sid).collection('liput').doc('julkiset').get();
+    const jd = await _ennakkoOta('liput', _hakuLiput);
     kentta = !!(window.TM_LIPUT && window.TM_LIPUT.tmKenttaLippu(jd && jd.exists ? jd.data() : null, null));   // pelaajalla vain uusi dokumentti (vanha seurat.liput.kentta ei ole luettavissa)
   } catch (e) { console.warn('[K1] liput:', e && e.message); }   // virhe/puuttuva → false → vanha näkymä
   window._p7Liput = kentta;
@@ -1314,13 +1315,14 @@ function _p7KenttaKaytossa() {
   return window._p7Liput === true;
 }
 // Seuran pankki päivän treenille: vain hyväksytty + kaytto 'koti' (Rules v3.42: kaksi yhtäsuuruusehtoa pakollisia pelaajan kyselyssä). Ladataan kerran, vain lipun ollessa päällä.
+function _hakuPankki() { return window._db.collection('seurat').doc(window._seuraId || _pelaaja.seuraId).collection('harjoitepankki').where('tila', '==', 'hyvaksytty').where('kaytto', '==', 'koti').get(); }
 async function _p7LataaSeuranPankki() {
   if (_ladattu.k1pankki) return;
   if (_isDemoUser || !_pelaaja || !window._db) return;
   const sid = window._seuraId || _pelaaja.seuraId; if (!sid) return;
   _ladattu.k1pankki = true;
   try {
-    const sn = await window._db.collection('seurat').doc(sid).collection('harjoitepankki').where('tila', '==', 'hyvaksytty').where('kaytto', '==', 'koti').get();
+    const sn = await _ennakkoOta('pankki', _hakuPankki);
     window._p7SeuraPankki = { seuraId: sid, harjoitteet: sn.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }) };
     if (window._p7SeuraPankki.harjoitteet.length && _tab === 'tanaan' && typeof draw === 'function') draw();
   } catch (e) { console.warn('[K1] seuran pankki:', e && e.message); window._p7SeuraPankki = null; }
@@ -2738,6 +2740,7 @@ function _p7DemoNotif() {
     { id: 'dn2', tyyppi: 'muistutus', teksti: 'Huomenna: Joukkueharjoitus klo 18:00 · Keskuskenttä', ilmoitus: { tyyppi: 'huomenna', nimi: 'Joukkueharjoitus', aika: '18:00', paikka: 'Keskuskenttä' }, linkki: 'kalenteri:demo1', luettu: false }
   ];
 }
+function _hakuNotif() { return window._db.collection('seurat').doc(_pelaaja.seuraId).collection('pelaajat').doc(_pelaaja.id).collection('notifikaatiot').orderBy('luotu', 'desc').limit(20).get(); }
 async function _p7LataaNotif() {
   if (_ladattu.notif) return;   // latch/race-fix: ei latchia not-ready-tilassa (kuten _p7LataaKalenteri)
   if (_isDemoUser) { _ladattu.notif = true; window._p7Notif = _p7DemoNotif(); if (typeof draw === 'function') draw(); return; }
@@ -2745,8 +2748,7 @@ async function _p7LataaNotif() {
   if (!_pelaaja || !_pelaaja.seuraId || !_pelaaja.id || !window._db || !authReady) return;   // ei valmis → yritetään uudelleen
   _ladattu.notif = true;
   try {
-    var snap = await window._db.collection('seurat').doc(_pelaaja.seuraId).collection('pelaajat').doc(_pelaaja.id)
-      .collection('notifikaatiot').orderBy('luotu', 'desc').limit(20).get();
+    var snap = await _ennakkoOta('notif', _hakuNotif);   // vipu 1: lupaus voi olla käynnistetty jo pelaajadokumentin jälkeen
     var arr = []; snap.forEach(function (d) { arr.push(Object.assign({ id: d.id }, d.data())); });
     window._p7Notif = arr;
   } catch (e) { console.warn('[p7 notif]', e && e.message); window._p7Notif = []; }
@@ -2811,6 +2813,7 @@ async function _p7MerkitseLuettu(id, ilmanPiirtoa) {   // K1c: ilmanPiirtoa → 
 function _p7NotifKaikkiLuetuksi() { (window._p7Notif || []).slice().forEach(function (n) { if (!n.luettu) _p7MerkitseLuettu(n.id); }); }
 window._p7NotifKuittaa = _p7NotifKuittaa; window._p7NotifKuittaaRyhma = _p7NotifKuittaaRyhma; window._p7NotifKuittaaKaikki = _p7NotifKuittaaKaikki; window._p7NotifTap = _p7NotifTap; window._p7MerkitseLuettu = _p7MerkitseLuettu; window._p7NotifKaikkiLuetuksi = _p7NotifKaikkiLuetuksi;
 
+function _hakuKalenteri() { return window._fbApp.functions('europe-west1').httpsCallable('haePelaajanKalenteri')({ seuraId: _pelaaja.seuraId, pelaajaId: _pelaaja.id }); }
 async function _p7LataaKalenteri() {
   // Latch/race-fix (peilaa Vanhempi-fix2-A): ÄLÄ latchaa not-ready-tilassa → pidä null (latautuu) ja yritä uudelleen
   // kun _pelaaja + anon-auth valmiit (_kaynnistaAppUI-hook). Latch vain oikean luvun/demon kohdalla.
@@ -2823,7 +2826,7 @@ async function _p7LataaKalenteri() {
   var K = window.TM_KALENTERI_ILM;
   try {
     /* B4: rajaus palvelimella (jäsenyys §7.18, näkyvyys, sallitut kentät, ikkuna −7…+30 pv; oma saatavuus mukana). Selain tekee vain lopullisen päättymissuodatuksen. */
-    var vast = await window._fbApp.functions('europe-west1').httpsCallable('haePelaajanKalenteri')({ seuraId: _pelaaja.seuraId, pelaajaId: _pelaaja.id });
+    var vast = await _ennakkoOta('kalenteri', _hakuKalenteri);   // vipu 1: callable voi olla lähtenyt jo pelaajadokumentin jälkeen
     var data = (vast && vast.data) || { tapahtumat: [] };
     K.tmKalenteriTalleta(window.localStorage, _pelaaja.seuraId, _pelaaja.id, data);
     window._p7Kalenteri = K.tmKalenteriKoosta(data, new Date());
@@ -2901,9 +2904,11 @@ function _p7PelaajaviestiHTML(v) {
   return '<div style="display:flex;align-items:flex-start;gap:6px;margin-top:8px;font-size:12px;color:var(--text);line-height:1.4"><span style="flex-shrink:0">💬</span><span>' + esc(String(v)) + '</span></div>';
 }
 /* K35-6f: "Tällä kaudella" -kortti — kooste callablella (haePelaajanKertyma), HTML libissä. Tekstit fi (sv/en: era 29, Gemini). */
+function _hakuKertyma() { return window._fbApp.functions('europe-west1').httpsCallable('haePelaajanKertyma')({ seuraId: _pelaaja.seuraId, pelaajaId: _pelaaja.id }); }
+function _kertymaKutsu() { return _ennakkoOta('kertyma', _hakuKertyma); }   // tmKertymaLueCallable(fn, args) kutsuu fn(args) → lupaus (ennakko tai nyt); virhe → null kuten ennen
 function _p7KertymaHTML() {
   var N = window.TM_HARJOITUSKERTYMA_NAKYMA, H = window.TM_HARJOITUSKERTYMA; if (!N || !H || !_pelaaja || _isDemoUser) return '';
-  if (window._p7Kertyma === undefined && !_ladattu.kertyma) { _ladattu.kertyma = true; H.tmKertymaLueCallable(window._fbApp.functions('europe-west1').httpsCallable('haePelaajanKertyma'), { seuraId: _pelaaja.seuraId, pelaajaId: _pelaaja.id }).then(function (k) { window._p7Kertyma = k || null; draw(); }); }
+  if (window._p7Kertyma === undefined && !_ladattu.kertyma) { _ladattu.kertyma = true; H.tmKertymaLueCallable(_kertymaKutsu, { seuraId: _pelaaja.seuraId, pelaajaId: _pelaaja.id }).then(function (k) { window._p7Kertyma = k || null; draw(); }); }
   if (!window._p7Kertyma) return '';
   if (!document.getElementById('hkCss')) { var st = document.createElement('style'); st.id = 'hkCss'; st.textContent = N.tmKertymaCSS(); document.head.appendChild(st); }
   return '<section style="padding:2px 20px 8px">' + N.tmKertymaKevytHTML(window._p7Kertyma, { t: _p7K1T }) + '</section>';
@@ -4902,6 +4907,40 @@ function _tmPwaKehote(appNimi) {
   } catch (e) {}
 }
 
+/* ══ VIPU 1 — datahaut lupauksina heti pelaajadokumentin jälkeen (docs/VAIHE0_PELAAJA_B_PROTOTYYPPI.md §6.12) ══════════════════════
+   _kaynnistaAppUI odottaa vaihetta 2 (scripts/pelaaja_vaihe2.js, portti 1), joten sen datahaut alkoivat vasta vaiheen 2 valmistuttua (~5,4 s) vaikka auth ja pelaajadokumentti olivat tiedossa jo ~3,3–5,0 s.
+   _ennakkoKaynnista() (kutsutaan _lataaOmaPelaaja:ssa ennen _kaynnistaAppUI:ta) käynnistää RAAKA-haut lupauksina; jokainen kuluttaja ottaa lupauksen _ennakkoOta():lla (kerran, poistuu rekisteristä) → EI tuplahakuja.
+   Rekisterissä on vain raaka verkkohaku (ei libejä); tulosten käsittely tapahtuu kuluttajassa kuten ennen (vaiheen 2 jälkeen). Virhe: kuluttajan oma try/catch kuten ennen (lupaus hylkää samalla tavalla).
+   Ei rekisterissä (muu kirjautumisreitti, demo, ei auth-käyttäjää) → kuluttaja hakee itse kuten ennen. EI mitään ennen authia/pelaajadokumenttia. */
+var _ennakko = { id: null, p: Object.create(null) };
+function _ennakkoId() { return (typeof _pelaaja !== 'undefined' && _pelaaja && _pelaaja.seuraId && _pelaaja.id) ? (_pelaaja.seuraId + '/' + _pelaaja.id) : null; }
+function _ennakkoVaihe2Valmis() { return typeof window.tmVaihe2Valmis !== 'function' || window.tmVaihe2Valmis(); }   // sivu ilman vaihetta 2 (A-muoto) → aina valmis
+function _ennakkoOta(nimi, tee) {
+  var l = _ennakko.p[nimi];
+  if (l && _ennakko.id === _ennakkoId()) { delete _ennakko.p[nimi]; return l; }
+  return tee();
+}
+/** Sama sääntö kuin lib/tm_liput.js tmKenttaLippu(julkiset, null): vain boolean `kentta` ratkaisee (testi vertaa libiin). Tarvitaan, koska lib latautuu vasta vaiheessa 2. */
+function _ennakkoKenttaLippu(d) { return !!(d && typeof d.kentta === 'boolean' && d.kentta); }
+function _ennakkoKaynnista() {
+  try {
+    var id = _ennakkoId();
+    if (!id || _isDemoUser || !window._db || !window._fbApp || !(window._auth && window._auth.currentUser)) return;
+    if (_ennakko.id === id && Object.keys(_ennakko.p).length) return;   // jo käynnissä samalle pelaajalle (kaksoiskutsu) → ei uusia hakuja
+    _ennakko.id = id; _ennakko.p = Object.create(null);
+    var lisaa = function (nimi, tee) { try { var l = Promise.resolve(tee()); l.catch(function () {}); _ennakko.p[nimi] = l; return l; } catch (e) { return null; } };   // catch: ei unhandledrejection ennen kuin kuluttaja ottaa lupauksen
+    lisaa('notif', _hakuNotif);
+    lisaa('kalenteri', _hakuKalenteri);
+    lisaa('kertyma', _hakuKertyma);
+    lisaa('kehut', _hakuKehut);
+    lisaa('kirjaukset', _hakuKirjaukset);
+    var liput = lisaa('liput', _hakuLiput);
+    /* Harjoitepankki: luetaan vain kun Kenttä-lippu on päällä (kuten ennen: rA1Kentta) → ketjutus liput-lupaukseen (1 dokumentti), EI spekulatiivista koko pankin lukua lipun ollessa pois (lukukustannus). Ketju on silti rinnakkain kaikkien muiden hakujen kanssa. */
+    if (liput) liput.then(function (jd) { if (_ennakko.id === id && _ennakkoKenttaLippu(jd && jd.exists ? jd.data() : null)) lisaa('pankki', _hakuPankki); }, function () {});
+    if (window._p7Pelaaja && window._p7Pelaaja.seuraId && window._p7Pelaaja.pelaajaId) { var _hs = window._p7Pelaaja.seuraId, _hp = window._p7Pelaaja.pelaajaId; _p6KaynnistakuuntelIja(_hs, _hp); window._havEnnakko = _hs + '/' + _hp; }   // lippu VASTA kutsun jälkeen (kutsu itse tarkistaa lipun → ei ohita ensimmäistä tilausta)
+  } catch (e) { console.warn('[ennakko]', e && e.message); }
+}
+
 function _kaynnistaAppUI() {
   const p = _pelaaja;
   if (!p) { _goPin('_kaynnistaAppUI ilman pelaajaa'); return; }
@@ -5636,6 +5675,7 @@ async function _lataaOmaPelaaja(db, seuraId, pelaajaId) {
   _pelaaja = { id: snap.id, seuraId: seuraId, ...snap.data() };
   window._seuraId = seuraId;
   window._p7Pelaaja = { seuraId: seuraId, pelaajaId: pelaajaId };
+  _ennakkoKaynnista();   // vipu 1: datahaut lupauksina heti (ennen vaiheen 2 porttia); _kaynnistaAppUI käyttää samoja lupauksia
   _kaynnistaAppUI();
   return true;
 }
@@ -6343,6 +6383,10 @@ let _tdoneCalled   = false;
 
 
 /* ══ PERHEKEHU — vanhemman lähettämä kehu pelaajalle ═══════════════ */
+function _hakuKehut() {
+  const seuraId = _pelaaja.seuraId || window._seuraId, uid = _pelaaja.id || _user?.uid;
+  return window._db.collection('seurat').doc(seuraId).collection('pelaajat').doc(uid).collection('kehut').orderBy('luotu', 'desc').limit(10).get();
+}
 async function _haePerhekehu() {
   if (_isDemoUser || !_pelaaja || !window._db) return;
   const db = window._db;
@@ -6354,12 +6398,7 @@ async function _haePerhekehu() {
     // Hae viimeisin kehu viimeiseltä 48 tunnilta
     // Yksinkertaistettu query: vain orderBy (ei composite indexiä), suodatus clientissa
     const raja = Date.now() - 48 * 60 * 60 * 1000;
-    const snap = await db.collection('seurat').doc(seuraId)
-      .collection('pelaajat').doc(uid)
-      .collection('kehut')
-      .orderBy('luotu', 'desc')
-      .limit(10)
-      .get();
+    const snap = await _ennakkoOta('kehut', _hakuKehut);
     // Suodata clientissa: nahty==false ja luotu >= 48h sitten
     const docs = snap.docs.filter(function(d) {
       var data = d.data();
@@ -6440,6 +6479,7 @@ async function _laskePelaajanKirjaukset(seuraId, pelaajaId) {
 }
 
 /* ══ Omatoimi-alustus: yksi haku → streak + kirjausmäärä + kompleksisuustaso (1/2/3) ══ */
+function _hakuKirjaukset() { return window._db.collection('seurat').doc(window._seuraId || _pelaaja.seuraId).collection('pelaajat').doc(_pelaaja.id).collection('kirjaukset').orderBy('paivitetty', 'desc').limit(60).get(); }
 async function _alustaOmatoimi() {
   window._kompleksisuusTaso = 1;
   window._kirjauksiaYhteensa = 0;
@@ -6447,9 +6487,7 @@ async function _alustaOmatoimi() {
   var seuraId = window._seuraId || _pelaaja.seuraId;
   if (!seuraId) return;
   try {
-    var snap = await window._db.collection('seurat').doc(seuraId)
-      .collection('pelaajat').doc(_pelaaja.id).collection('kirjaukset')
-      .orderBy('paivitetty', 'desc').limit(60).get();
+    var snap = await _ennakkoOta('kirjaukset', _hakuKirjaukset);
     var ids = _treeniPaivaIdt(snap);   // vain treenipäivät (fiilis ei kasvata putkea)
     _streak = _laskeStreak(ids);
     _streakLastDate = ids.filter(function(s){ return /^\d{4}-\d{2}-\d{2}$/.test(s); }).sort().reverse()[0] || null;
@@ -6817,6 +6855,12 @@ window._p7Pelaaja = window._p7Pelaaja || { seuraId: null, pelaajaId: null };
 // Käynnistää onSnapshot-kuuntelijan. Kutsutaan _kaynnistaAppUI():sta
 // heti kun seuraId ja pelaajaId ovat tiedossa.
 function _p6KaynnistakuuntelIja(seuraId, pelaajaId) {
+  // Vipu 1: kuuntelija on jo käynnistetty ennakkoon (_ennakkoKaynnista) samalle pelaajalle → ÄLÄ tilaa uudelleen (tuplaluku); käsittele ennen vaihetta 2 puskuroitu snapshot.
+  if (window._havEnnakko && window._havEnnakko === seuraId + '/' + pelaajaId) {
+    window._havEnnakko = null;
+    if (window._havPuskuri && _ennakkoVaihe2Valmis()) { var _ps = window._havPuskuri; window._havPuskuri = null; _p6KasitteleSnap(_ps); }
+    return;
+  }
   // Pura vanha kuuntelija ensin (uudelleenkirjautuminen tms.)
   if (window._havUnsub) { window._havUnsub(); window._havUnsub = null; }
 
@@ -6887,6 +6931,24 @@ function _p6NakyyPelaajalle(d) {
 }
 
 // P6 onSnapshot-tilaus (eroteltu omaksi funktioksi retryä varten). yritys = retry-laskuri.
+function _p6KasitteleSnap(snap) {
+  /* KAIKKI näytettävät rivit talteen — ei vain lukemattomia. Aiemmin luettu viesti KATOSI
+     pelaajalta kokonaan, koska vain lukemattomat tallennettiin. Lukemattomia tarvitaan
+     edelleen "N uutta" -merkkiin. */
+  var nakyvat = snap.docs.filter(function(d) { return _p6NakyyPelaajalle(d.data()); });
+  window._havKaikki = nakyvat.map(function(d) {
+    return Object.assign({ _id: d.id, id: d.id }, d.data());
+  });
+  var lukemattomat = window._havKaikki.filter(function(x) { return x.pelaaja_lukenut === false; });
+  window._havLkm  = lukemattomat.length;
+  window._havData = lukemattomat;
+  // Päivitä KOTI-näkymän merkki jos se on renderöitynä
+  _p6PaivitaMerkki();
+  // Värähtely kun uusi havainto saapuu (mobiili, reaaliajassa)
+  if (snap.size > 0 && !snap.metadata.fromCache && document.visibilityState === 'visible') {
+    if (navigator.vibrate) navigator.vibrate([50, 30, 50]);
+  }
+}
 function _p6Tilaa(seuraId, pelaajaId, yritys) {
   const db = window._db;
   if (!db) return;
@@ -6905,22 +6967,9 @@ function _p6Tilaa(seuraId, pelaajaId, yritys) {
     .where('nakyvyys', '==', 'pelaaja')
     .limit(50)
     .onSnapshot(function(snap) {
-      /* KAIKKI näytettävät rivit talteen — ei vain lukemattomia. Aiemmin luettu viesti KATOSI
-         pelaajalta kokonaan, koska vain lukemattomat tallennettiin. Lukemattomia tarvitaan
-         edelleen "N uutta" -merkkiin. */
-      var nakyvat = snap.docs.filter(function(d) { return _p6NakyyPelaajalle(d.data()); });
-      window._havKaikki = nakyvat.map(function(d) {
-        return Object.assign({ _id: d.id, id: d.id }, d.data());
-      });
-      var lukemattomat = window._havKaikki.filter(function(x) { return x.pelaaja_lukenut === false; });
-      window._havLkm  = lukemattomat.length;
-      window._havData = lukemattomat;
-      // Päivitä KOTI-näkymän merkki jos se on renderöitynä
-      _p6PaivitaMerkki();
-      // Värähtely kun uusi havainto saapuu (mobiili, reaaliajassa)
-      if (snap.size > 0 && !snap.metadata.fromCache && document.visibilityState === 'visible') {
-        if (navigator.vibrate) navigator.vibrate([50, 30, 50]);
-      }
+      /* vipu 1: kuuntelija voi käynnistyä ennen vaihetta 2 (_p6NakyyPelaajalle käyttää libejä) → viimeisin snapshot puskuriin, käsitellään kun _kaynnistaAppUI ottaa kuuntelijan haltuun. */
+      if (!_ennakkoVaihe2Valmis()) { window._havPuskuri = snap; return; }
+      _p6KasitteleSnap(snap);
     }, function(err) {
       // Oikeusvirhe demo-tilassa tai jos Firestore-säännöt eivät salli — ohitetaan
       console.warn('[P6]', err.code, yritys ? ('(yritys ' + yritys + ')') : '');

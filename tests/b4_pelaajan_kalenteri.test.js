@@ -75,12 +75,12 @@ describe('Selainkytkentä: callable, ei suoraa kalenterilukua', () => {
   }
   const tulevaisuus = () => ({ tapahtumat: [{ id: 'a', nimi: 'Treeni', alkaa: new Date(Date.now() + 86400000).toISOString(), paattyy: new Date(Date.now() + 90000000).toISOString() }], laskettu: 'x' });
   it('Pelaaja_v7: kutsuu callablea (europe-west1, seuraId + pelaajaId), tallentaa muistiin; virhe → muistista; ei muistia → tyhjä', async () => {
-    const a = ymp(tulevaisuus()); vm.createContext(a.ctx); vm.runInContext(pura(PE, 'async function _p7LataaKalenteri(') + '\nthis.lataa=_p7LataaKalenteri;', a.ctx); await a.ctx.lataa();
+    const a = ymp(tulevaisuus()); vm.createContext(a.ctx); vm.runInContext(['var _ennakko = { id: null, p: Object.create(null) }', pura(PE, 'function _ennakkoId('), pura(PE, 'function _ennakkoOta('), pura(PE, 'function _hakuKalenteri('), pura(PE, 'async function _p7LataaKalenteri(')].join(';\n') + '\nthis.lataa=_p7LataaKalenteri;', a.ctx); await a.ctx.lataa();
     expect(a.loki.region).toBe('europe-west1'); expect(a.loki.kutsut).toEqual([['haePelaajanKalenteri', { seuraId: 'kpv', pelaajaId: 'p1' }]]); expect(a.ctx.window._p7Kalenteri.map((e) => e.id)).toEqual(['a']);
     expect(a.ctx.window.localStorage.getItem('tm_kalenteri_kpv_p1')).toContain('Treeni');
-    const b = ymp(new Error('offline'), tulevaisuus()); vm.createContext(b.ctx); vm.runInContext(pura(PE, 'async function _p7LataaKalenteri(') + '\nthis.lataa=_p7LataaKalenteri;', b.ctx); await b.ctx.lataa();
+    const b = ymp(new Error('offline'), tulevaisuus()); vm.createContext(b.ctx); vm.runInContext(['var _ennakko = { id: null, p: Object.create(null) }', pura(PE, 'function _ennakkoId('), pura(PE, 'function _ennakkoOta('), pura(PE, 'function _hakuKalenteri('), pura(PE, 'async function _p7LataaKalenteri(')].join(';\n') + '\nthis.lataa=_p7LataaKalenteri;', b.ctx); await b.ctx.lataa();
     expect(b.ctx.window._p7Kalenteri.map((e) => e.id)).toEqual(['a']);
-    const c = ymp(new Error('offline')); vm.createContext(c.ctx); vm.runInContext(pura(PE, 'async function _p7LataaKalenteri(') + '\nthis.lataa=_p7LataaKalenteri;', c.ctx); await c.ctx.lataa();
+    const c = ymp(new Error('offline')); vm.createContext(c.ctx); vm.runInContext(['var _ennakko = { id: null, p: Object.create(null) }', pura(PE, 'function _ennakkoId('), pura(PE, 'function _ennakkoOta('), pura(PE, 'function _hakuKalenteri('), pura(PE, 'async function _p7LataaKalenteri(')].join(';\n') + '\nthis.lataa=_p7LataaKalenteri;', c.ctx); await c.ctx.lataa();
     expect(c.ctx.window._p7Kalenteri).toEqual([]);
   });
   it('Vanhempi_v2: kutsuu callablea lapsen tunnisteilla; lapsi vaihtui kesken haun → ei piirretä; RSVP-rooli on "huoltaja" (Rules v3.55)', async () => {
