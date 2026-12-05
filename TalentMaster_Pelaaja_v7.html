@@ -4908,10 +4908,8 @@ function _tmPwaKehote(appNimi) {
 }
 
 /* ══ VIPU 1 — datahaut lupauksina heti pelaajadokumentin jälkeen (docs/VAIHE0_PELAAJA_B_PROTOTYYPPI.md §6.12) ══════════════════════
-   _kaynnistaAppUI odottaa vaihetta 2 (scripts/pelaaja_vaihe2.js, portti 1), joten sen datahaut alkoivat vasta vaiheen 2 valmistuttua (~5,4 s) vaikka auth ja pelaajadokumentti olivat tiedossa jo ~3,3–5,0 s.
-   _ennakkoKaynnista() (kutsutaan _lataaOmaPelaaja:ssa ennen _kaynnistaAppUI:ta) käynnistää RAAKA-haut lupauksina; jokainen kuluttaja ottaa lupauksen _ennakkoOta():lla (kerran, poistuu rekisteristä) → EI tuplahakuja.
-   Rekisterissä on vain raaka verkkohaku (ei libejä); tulosten käsittely tapahtuu kuluttajassa kuten ennen (vaiheen 2 jälkeen). Virhe: kuluttajan oma try/catch kuten ennen (lupaus hylkää samalla tavalla).
-   Ei rekisterissä (muu kirjautumisreitti, demo, ei auth-käyttäjää) → kuluttaja hakee itse kuten ennen. EI mitään ennen authia/pelaajadokumenttia. */
+   _kaynnistaAppUI odottaa vaihetta 2 → sen haut alkoivat vasta ~5,4 s. _ennakkoKaynnista() (_lataaOmaPelaaja, ennen _kaynnistaAppUI:ta) käynnistää RAAKA-haut lupauksina; kuluttajat ottavat SAMAN lupauksen _ennakkoOta():lla (kerran) → ei tuplahakuja.
+   Rekisterissä vain verkkohaku (ei libejä); käsittely kuluttajassa kuten ennen. Virhe: kuluttajan oma catch. Ei rekisterissä (muu reitti, demo) → kuluttaja hakee itse. EI mitään ennen authia/pelaajadokumenttia. */
 var _ennakko = { id: null, p: Object.create(null) };
 function _ennakkoId() { return (typeof _pelaaja !== 'undefined' && _pelaaja && _pelaaja.seuraId && _pelaaja.id) ? (_pelaaja.seuraId + '/' + _pelaaja.id) : null; }
 function _ennakkoVaihe2Valmis() { return typeof window.tmVaihe2Valmis !== 'function' || window.tmVaihe2Valmis(); }   // sivu ilman vaihetta 2 (A-muoto) → aina valmis
@@ -6383,10 +6381,7 @@ let _tdoneCalled   = false;
 
 
 /* ══ PERHEKEHU — vanhemman lähettämä kehu pelaajalle ═══════════════ */
-function _hakuKehut() {
-  const seuraId = _pelaaja.seuraId || window._seuraId, uid = _pelaaja.id || _user?.uid;
-  return window._db.collection('seurat').doc(seuraId).collection('pelaajat').doc(uid).collection('kehut').orderBy('luotu', 'desc').limit(10).get();
-}
+function _hakuKehut() { return window._db.collection('seurat').doc(_pelaaja.seuraId || window._seuraId).collection('pelaajat').doc(_pelaaja.id || _user?.uid).collection('kehut').orderBy('luotu', 'desc').limit(10).get(); }
 async function _haePerhekehu() {
   if (_isDemoUser || !_pelaaja || !window._db) return;
   const db = window._db;
