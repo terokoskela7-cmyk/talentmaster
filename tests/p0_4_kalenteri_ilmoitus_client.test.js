@@ -151,9 +151,9 @@ describe('Pelaaja_v7 — kalenterin suodatus + ilmoituslista', () => {
     const chain = {};
     const sb = { Date: FD, String, Array, Object, Number, isNaN, Promise, Math, RegExp, console: { warn() {} },
       window: { _db: chain, _fbApp: fbApp, localStorage: { getItem: () => null, setItem() {} }, _auth: { currentUser: {} }, _p7Notif: notif.map((f) => f(FD)), _p7Kalenteri: null }, _isDemoUser: false, _pelaaja: { id: 'P', seuraId: 'S' },
-      _ladattu: {}, _tab: 'mina', _sc: 'main', draw() {}, t: LANG.t, _thEsc: (x) => String(x) };
+      _ladattu: {}, _tab: 'mina', _sc: 'main', draw() {}, document: { getElementById: () => null }, t: LANG.t, _thEsc: (x) => String(x) };
     Object.assign(sb, PEL_APU); vm.createContext(sb); vm.runInContext(LIB, sb); vm.runInContext(LISTA, sb);
-    vm.runInContext(['var _ennakko = { id: null, p: Object.create(null) };', pura(P7, 'function _ennakkoId('), pura(P7, 'function _ennakkoOta('), pura(P7, 'function _hakuKalenteri('), pura(P7, 'function _p7EvPvm('), pura(P7, 'async function _p7LataaKalenteri('), pura(P7, 'function _p7KuittausTunniste('), pura(P7, 'function _p7Kuitatut('), pura(P7, 'function _p7NotifHTML(')].join('\n')
+    vm.runInContext(['var _ennakko = { id: null, p: Object.create(null) };', pura(P7, 'function _ennakkoId('), pura(P7, 'function _ennakkoOta('), pura(P7, 'function _hakuKalenteri('), pura(P7, 'function _p7EvPvm('), pura(P7, 'async function _p7LataaKalenteri('), pura(P7, 'function _p7KuittausTunniste('), pura(P7, 'function _p7Kuitatut('), pura(P7, 'function _p7NotifHTML('), pura(P7, 'function _p7NotifSisalto('), pura(P7, 'function _p7SailioPaivita(')].join('\n')
       + '\nthis.lataa = _p7LataaKalenteri; this.html = _p7NotifHTML; var _P7_NOTIF_IKO = {muistutus:"🔔"};', sb);
     return { sb, FD, kutsut };
   }
@@ -179,7 +179,7 @@ describe('Pelaaja_v7 — kalenterin suodatus + ilmoituslista', () => {
     const a = sovellus([2026, 9, 4, 9, 0], { notif: [muist] }).sb.html();
     expect(a).toContain('Tänään: Joukkueharjoitus klo 18:00'); expect(a).not.toContain('Huomenna: Joukkueharjoitus');
     expect(sovellus([2026, 9, 3, 18, 0], { notif: [muist] }).sb.html()).toContain('Huomenna: Joukkueharjoitus klo 18:00');
-    expect(sovellus([2026, 9, 5, 9, 0], { notif: [muist] }).sb.html()).toBe('');
+    expect(sovellus([2026, 9, 5, 9, 0], { notif: [muist] }).sb.html()).toBe('<div id="p7Ilm"></div>');   // tyhjä SÄILIÖ (kalenteri-PR), ei ilmoitus-osiota
   });
   it('ilmoituslista: peruttu näkyy, päättyneen muutos ei; lukemattomien määrä lasketaan vain näkyvistä', () => {
     const peruttu = () => ({ id: 'p', tyyppi: 'peruttu', teksti: 'Peruttu: Nopeustestit', linkki: 'kalenteri:e9', luettu: false });

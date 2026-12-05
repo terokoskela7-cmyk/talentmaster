@@ -99,7 +99,7 @@ function app(nimi, notifit, storage) {
   const sb = { Date: FD, String, Array, Object, RegExp, JSON, console: { warn() {} }, setTimeout() {}, document: { querySelectorAll: () => [], querySelector: () => null }, t: LANG.t, T: (k) => (k === 'ilmoitukset' ? 'Ilmoitukset' : LANG.t(k)), draw() {}, window: win, _ladattu: { notif: true }, _vanhNotifLadattu: true, _P7_NOTIF_IKO: {}, _VANH_NOTIF_IKO: {}, _thEsc: (s) => s, _pelaaja: { seuraId: 's1', id: 'p1' }, _isDemoUser: false };
   vm.createContext(sb); vm.runInContext(LIB, sb); vm.runInContext(LISTA, sb);
   vm.runInContext(pel ? "var _P7_VKOPV = ['Su', 'Ma', 'Ti', 'Ke', 'To', 'Pe', 'La'];" : "var _VANH_VKOPV = ['Su', 'Ma', 'Ti', 'Ke', 'To', 'Pe', 'La'];", sb);
-  const f = pel ? ['function _p7Vkopv(', 'function _p7KuittausTunniste(', 'function _p7Kuitatut(', 'function _p7NotifHTML(', 'function _p7NotifKuittaa(', 'function _p7NotifKuittaaIdt(', 'function _p7NotifTap('] : ['function _vanhVkopv(', 'function _vanhKuittausTunniste(', 'function _vanhKuitatut(', 'function _vanhNotifHTML(', 'function _vanhNotifKuittaa(', 'function _vanhNotifKuittaaIdt(', 'function _vanhNotifTap('];
+  const f = pel ? ['function _p7Vkopv(', 'function _p7KuittausTunniste(', 'function _p7Kuitatut(', 'function _p7NotifHTML(', 'function _p7NotifSisalto(', 'function _p7NotifKuittaa(', 'function _p7NotifKuittaaIdt(', 'function _p7NotifTap('] : ['function _vanhVkopv(', 'function _vanhKuittausTunniste(', 'function _vanhKuitatut(', 'function _vanhNotifHTML(', 'function _vanhNotifKuittaa(', 'function _vanhNotifKuittaaIdt(', 'function _vanhNotifTap('];
   vm.runInContext(f.map((x) => pura(src, x)).join('\n') + '\nthis.html = ' + (pel ? '_p7NotifHTML' : '_vanhNotifHTML') + '; this.kuittaa = ' + (pel ? '_p7NotifKuittaa' : '_vanhNotifKuittaa') + '; this.tap = ' + (pel ? '_p7NotifTap' : '_vanhNotifTap') + ';\nthis._p7MerkitseLuettu = this._vanhMerkitseLuettu = function () {};', sb);
   return sb;
 }
@@ -131,7 +131,7 @@ describe.each(['pelaaja', 'vanhempi'])('%s-sovellus · perutut ilmoituksissa', (
     expect(a.html()).not.toContain('Peruttu: Toinen tuleva');
   });
   it('kaikki kuitattu → ei ilmoituslohkoa lainkaan', () => {
-    const S = muisti(), a = app(nimi, lista(), S); a.kuittaa('b'); a.kuittaa('c'); expect(a.html()).toBe('');
+    const S = muisti(), a = app(nimi, lista(), S); a.kuittaa('b'); a.kuittaa('c'); expect(a.html()).toBe(nimi === 'pelaaja' ? '<div id="p7Ilm"></div>' : '');   // pelaajalla tyhjä SÄILIÖ (kalenteri-PR) mutta ei ilmoitus-osiota
   });
   it('✕-painikkeella on saavutettava nimi (yleiset.sulje) ja sivu lataa libin', () => {
     expect(app(nimi, lista(), muisti()).html()).toContain('aria-label="Sulje"');
