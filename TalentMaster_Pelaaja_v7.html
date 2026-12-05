@@ -2743,7 +2743,7 @@ function _p7DemoNotif() {
 function _hakuNotif() { return window._db.collection('seurat').doc(_pelaaja.seuraId).collection('pelaajat').doc(_pelaaja.id).collection('notifikaatiot').orderBy('luotu', 'desc').limit(20).get(); }
 async function _p7LataaNotif() {
   if (_ladattu.notif) return;   // latch/race-fix: ei latchia not-ready-tilassa (kuten _p7LataaKalenteri)
-  if (_isDemoUser) { _ladattu.notif = true; window._p7Notif = _p7DemoNotif(); if (typeof draw === 'function') draw(); return; }
+  if (_isDemoUser) { _ladattu.notif = true; window._p7Notif = _p7DemoNotif(); _p7SailioPaivita(); return; }
   var authReady = !!(window._auth && window._auth.currentUser);
   if (!_pelaaja || !_pelaaja.seuraId || !_pelaaja.id || !window._db || !authReady) return;   // ei valmis → yritetään uudelleen
   _ladattu.notif = true;
@@ -2752,12 +2752,15 @@ async function _p7LataaNotif() {
     var arr = []; snap.forEach(function (d) { arr.push(Object.assign({ id: d.id }, d.data())); });
     window._p7Notif = arr;
   } catch (e) { console.warn('[p7 notif]', e && e.message); window._p7Notif = []; }
-  if (typeof draw === 'function') draw();
+  _p7SailioPaivita();
 }
 function _p7KuittausTunniste() { return (typeof _pelaaja !== 'undefined' && _pelaaja) ? (_pelaaja.seuraId + '/' + _pelaaja.id) : ''; }
 function _p7Kuitatut() { var K = window.TM_KALENTERI_ILM; try { return (K && window.localStorage) ? K.tmIlmoitusKuitatut(window.localStorage, _p7KuittausTunniste()) : []; } catch (e) { return []; } }
-function _p7NotifHTML() {
-  if (window._p7Notif === null && !_ladattu.notif) _p7LataaNotif();
+/* Kalenteri/kertymä/ilmoitukset saapuvat → vaihda VAIN säiliöiden sisältö (ei koko draw(); K1c/3-periaate). Säiliö puuttuu / näkymä vaihtunut → koko draw() kuten ennen. */
+function _p7SailioPaivita() { var i = document.getElementById('p7Ilm'), k = document.getElementById('p7Kert'), a = document.getElementById('p7Aik'); if (i && k && a) { i.innerHTML = _p7NotifSisalto(); k.innerHTML = _p7KertymaHTML(); a.innerHTML = _p7AikSisalto(); return; } if (typeof draw === 'function') draw(); }
+function _p7NotifHTML() { return '<div id="p7Ilm">' + _p7NotifSisalto() + '</div>'; }   // säiliö: vastaus vaihtaa vain tämän sisällön (_p7SailioPaivita)
+function _p7NotifSisalto() {
+  if (window._p7Notif === null && !_ladattu.notif) _p7LataaNotif(); if (window._p7Kalenteri === null && _ladattu.kalenteri) return '';   // ilmoitukset vasta kalenterin kanssa (päättyneen tapahtuman muistutus ei vilahda)
   var K = window.TM_KALENTERI_ILM, nyt = new Date(), kuitatut = _p7Kuitatut();
   var arr = (window._p7Notif || []).map(function (n) { return { n: n, r: K ? K.tmIlmoitusRivi(n, window._p7Kalenteri, nyt, t, kuitatut) : { nakyvissa: true, runko: String(n.teksti || ''), paiva: null } }; })
     .filter(function (x) { return x.r.nakyvissa; });   // V2 P0.4: päättyneen tapahtuman muistutus/muutos piiloon · B: peruttu piiloon alkuajan jälkeen tai kun laite on kuitannut
@@ -2818,7 +2821,7 @@ async function _p7LataaKalenteri() {
   // Latch/race-fix (peilaa Vanhempi-fix2-A): ÄLÄ latchaa not-ready-tilassa → pidä null (latautuu) ja yritä uudelleen
   // kun _pelaaja + anon-auth valmiit (_kaynnistaAppUI-hook). Latch vain oikean luvun/demon kohdalla.
   if (_ladattu.kalenteri) return;
-  var _rerender = function () { if (_tab !== 'mina' && _tab !== 'meista' && _sc === 'main') draw(); };
+  var _rerender = _p7SailioPaivita;
   if (_isDemoUser) { _ladattu.kalenteri = true; window._p7Kalenteri = _p7DemoKalenteri(); _rerender(); return; }
   var authReady = !!(window._auth && window._auth.currentUser);
   if (!_pelaaja || !_pelaaja.seuraId || !window._db || !authReady) return;   // ei valmis → EI latchia, EI [] (yritetään uudelleen)
@@ -2908,7 +2911,7 @@ function _hakuKertyma() { return window._fbApp.functions('europe-west1').httpsCa
 function _kertymaKutsu() { return _ennakkoOta('kertyma', _hakuKertyma); }   // tmKertymaLueCallable(fn, args) kutsuu fn(args) → lupaus (ennakko tai nyt); virhe → null kuten ennen
 function _p7KertymaHTML() {
   var N = window.TM_HARJOITUSKERTYMA_NAKYMA, H = window.TM_HARJOITUSKERTYMA; if (!N || !H || !_pelaaja || _isDemoUser) return '';
-  if (window._p7Kertyma === undefined && !_ladattu.kertyma) { _ladattu.kertyma = true; H.tmKertymaLueCallable(_kertymaKutsu, { seuraId: _pelaaja.seuraId, pelaajaId: _pelaaja.id }).then(function (k) { window._p7Kertyma = k || null; draw(); }); }
+  if (window._p7Kertyma === undefined && !_ladattu.kertyma) { _ladattu.kertyma = true; H.tmKertymaLueCallable(_kertymaKutsu, { seuraId: _pelaaja.seuraId, pelaajaId: _pelaaja.id }).then(function (k) { window._p7Kertyma = k || null; _p7SailioPaivita(); }); }
   if (!window._p7Kertyma) return '';
   if (!document.getElementById('hkCss')) { var st = document.createElement('style'); st.id = 'hkCss'; st.textContent = N.tmKertymaCSS(); document.head.appendChild(st); }
   return '<section style="padding:2px 20px 8px">' + N.tmKertymaKevytHTML(window._p7Kertyma, { t: _p7K1T }) + '</section>';
@@ -2918,13 +2921,14 @@ function _p7TilausAvaa() {   // K35-7b: modaali + ohjain libissä (tm_kalenteri_
   window._p7Tilaus.avaa();
 }
 window._p7TilausAvaa = _p7TilausAvaa;
-function _p7AikatauluHTML() {
+function _p7AikatauluHTML() { var k = _p7KertymaHTML(); return '<div id="p7Kert">' + k + '</div><div id="p7Aik">' + _p7AikSisalto() + '</div>'; }
+function _p7AikSisalto() {
   if (window._p7Kalenteri === null && !_ladattu.kalenteri) _p7LataaKalenteri();
   var evs = window._p7Kalenteri, inner;
   if (evs === null) inner = '<div style="font-size:12px;color:#8C8B86;padding:4px 0">' + T('ladataan_aikataulua') + '</div>';
   else if (!evs.length) inner = '<div style="font-size:12.5px;color:#8C8B86;line-height:1.5;padding:4px 0">' + T('vanhempi.ei_tapahtumia') + '</div>';
   else inner = evs.slice(0, 5).map(_p7AikatauluKortti).join('');
-  return _p7KertymaHTML() + '<section style="padding:2px 20px 8px">'
+  return '<section style="padding:2px 20px 8px">'
     + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px"><div style="font-size:10px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--teal-d)">' + T('seuran_aikataulu') + '</div>' + (_isDemoUser || !window.TM_KALENTERI_TILAUS_UI ? '' : window.TM_KALENTERI_TILAUS_UI.tmTilausPainikeHTML({ t: _p7K1T, onclick: '_p7TilausAvaa()' })) + '</div>'
     + inner + '</section>';
 }
@@ -4950,9 +4954,9 @@ function _kaynnistaAppUI() {
   // Render-fix: piirrä latauksen resolvoiduttua RIIPPUMATTA hetkellisestä _tab/_sc:stä (loaderin _rerender-ehto saattoi
   // ohittaa draw()in transientissa käynnistystilassa → UI jäi "Ladataan…"-tilaan vaikka data oli jo haettu).
   _ladattu.kalenteri = false; window._p7Kalenteri = null; _ladattu.kertyma = false; window._p7Kertyma = undefined;
-  if (typeof _p7LataaKalenteri === 'function') Promise.resolve(_p7LataaKalenteri()).then(function () { if (typeof draw === 'function') draw(); });
+  if (typeof _p7LataaKalenteri === 'function') _p7LataaKalenteri();   // piirto: lataaja päivittää säiliöt itse (ei tuplapiirtoa)
   _ladattu.notif = false; window._p7Notif = null;
-  if (typeof _p7LataaNotif === 'function') Promise.resolve(_p7LataaNotif()).then(function () { if (typeof draw === 'function') draw(); });
+  if (typeof _p7LataaNotif === 'function') _p7LataaNotif();
 
   // Laske FLEI ja stage
   _flei  = _laskeFlei(p);
