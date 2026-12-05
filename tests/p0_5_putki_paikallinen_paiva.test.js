@@ -96,7 +96,7 @@ describe('P0.5.2 fiilis ei kasvata putkea', () => {
     const sb = ymp(YO, {
       _pelaaja: { id: 'P', seuraId: 'S' }, window: { _db: { collection: () => ({ doc: () => ({ collection: () => ({ doc: () => ({ collection: () => ({ orderBy: () => ({ limit: () => ({ get: async () => Object.assign(snap(docs), { size: 3 }) }) }) }) }) }) }) }) } },
     });
-    vm.runInContext(pura('async function _alustaOmatoimi(') + '\nthis.omatoimi = _alustaOmatoimi;', sb);
+    vm.runInContext('var _ennakko = { id: null, p: Object.create(null) };\n' + pura('function _ennakkoId(') + '\n' + pura('function _ennakkoOta(') + '\n' + pura('function _hakuKirjaukset(') + '\n' + pura('async function _alustaOmatoimi(') + '\nthis.omatoimi = _alustaOmatoimi;', sb);
     await sb.omatoimi();
     vm.runInContext('this.tulos = _streak; this.viim = _streakLastDate;', sb);
     expect(sb.tulos).toBe(1);            // vain 5.10. (00:30 paikallista); 4.10. oli pelkkä fiilis → putki katkeaa

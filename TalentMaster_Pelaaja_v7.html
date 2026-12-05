@@ -6858,7 +6858,7 @@ function _p6KaynnistakuuntelIja(seuraId, pelaajaId) {
   // Vipu 1: kuuntelija on jo käynnistetty ennakkoon (_ennakkoKaynnista) samalle pelaajalle → ÄLÄ tilaa uudelleen (tuplaluku); käsittele ennen vaihetta 2 puskuroitu snapshot.
   if (window._havEnnakko && window._havEnnakko === seuraId + '/' + pelaajaId) {
     window._havEnnakko = null;
-    if (window._havPuskuri && _ennakkoVaihe2Valmis()) { var _ps = window._havPuskuri; window._havPuskuri = null; _p6KasitteleSnap(_ps); }
+    if (window._havPuskuri && _ennakkoVaihe2Valmis()) { var _ps = window._havPuskuri; window._havPuskuri = null; window._havKasittele(_ps); }
     return;
   }
   // Pura vanha kuuntelija ensin (uudelleenkirjautuminen tms.)
@@ -6931,24 +6931,6 @@ function _p6NakyyPelaajalle(d) {
 }
 
 // P6 onSnapshot-tilaus (eroteltu omaksi funktioksi retryä varten). yritys = retry-laskuri.
-function _p6KasitteleSnap(snap) {
-  /* KAIKKI näytettävät rivit talteen — ei vain lukemattomia. Aiemmin luettu viesti KATOSI
-     pelaajalta kokonaan, koska vain lukemattomat tallennettiin. Lukemattomia tarvitaan
-     edelleen "N uutta" -merkkiin. */
-  var nakyvat = snap.docs.filter(function(d) { return _p6NakyyPelaajalle(d.data()); });
-  window._havKaikki = nakyvat.map(function(d) {
-    return Object.assign({ _id: d.id, id: d.id }, d.data());
-  });
-  var lukemattomat = window._havKaikki.filter(function(x) { return x.pelaaja_lukenut === false; });
-  window._havLkm  = lukemattomat.length;
-  window._havData = lukemattomat;
-  // Päivitä KOTI-näkymän merkki jos se on renderöitynä
-  _p6PaivitaMerkki();
-  // Värähtely kun uusi havainto saapuu (mobiili, reaaliajassa)
-  if (snap.size > 0 && !snap.metadata.fromCache && document.visibilityState === 'visible') {
-    if (navigator.vibrate) navigator.vibrate([50, 30, 50]);
-  }
-}
 function _p6Tilaa(seuraId, pelaajaId, yritys) {
   const db = window._db;
   if (!db) return;
@@ -6959,6 +6941,27 @@ function _p6Tilaa(seuraId, pelaajaId, yritys) {
      PAKKO olla kyselyssä, koska Rules ei suodata: pelaajan lukuoikeus on rajattu
      `nakyvyys=='pelaaja'`-dokumentteihin, joten ilman ehtoa koko kysely hylättäisiin.
      pelaaja_lukenut suodatetaan clientissa. */
+  /* Vipu 1: käsittelijä jaetaan (window._havKasittele), jotta ennen vaihetta 2 puskuroitu snapshot voidaan käsitellä _p6KaynnistakuuntelIja:ssa. Sisältö ennallaan. */
+  var _kasittele = function(snap) {
+    /* KAIKKI näytettävät rivit talteen — ei vain lukemattomia. Aiemmin luettu viesti KATOSI
+       pelaajalta kokonaan, koska vain lukemattomat tallennettiin. Lukemattomia tarvitaan
+       edelleen "N uutta" -merkkiin. */
+    var nakyvat = snap.docs.filter(function(d) { return _p6NakyyPelaajalle(d.data()); });
+    window._havKaikki = nakyvat.map(function(d) {
+      return Object.assign({ _id: d.id, id: d.id }, d.data());
+    });
+    var lukemattomat = window._havKaikki.filter(function(x) { return x.pelaaja_lukenut === false; });
+    window._havLkm  = lukemattomat.length;
+    window._havData = lukemattomat;
+    // Päivitä KOTI-näkymän merkki jos se on renderöitynä
+    _p6PaivitaMerkki();
+    // Värähtely kun uusi havainto saapuu (mobiili, reaaliajassa)
+    if (snap.size > 0 && !snap.metadata.fromCache && document.visibilityState === 'visible') {
+      if (navigator.vibrate) navigator.vibrate([50, 30, 50]);
+    }
+  };
+  window._havKasittele = _kasittele;
+
   window._havUnsub = db
     .collection('seurat').doc(seuraId)
     .collection('pelaajat').doc(pelaajaId)
@@ -6969,7 +6972,7 @@ function _p6Tilaa(seuraId, pelaajaId, yritys) {
     .onSnapshot(function(snap) {
       /* vipu 1: kuuntelija voi käynnistyä ennen vaihetta 2 (_p6NakyyPelaajalle käyttää libejä) → viimeisin snapshot puskuriin, käsitellään kun _kaynnistaAppUI ottaa kuuntelijan haltuun. */
       if (!_ennakkoVaihe2Valmis()) { window._havPuskuri = snap; return; }
-      _p6KasitteleSnap(snap);
+      _kasittele(snap);
     }, function(err) {
       // Oikeusvirhe demo-tilassa tai jos Firestore-säännöt eivät salli — ohitetaan
       console.warn('[P6]', err.code, yritys ? ('(yritys ' + yritys + ')') : '');

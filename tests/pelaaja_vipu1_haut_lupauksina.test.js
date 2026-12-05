@@ -22,7 +22,7 @@ function funktio(nimi) {
   const ulos = [eka]; for (let i = 1; i < rivit.length; i++) { ulos.push(rivit[i]); if (rivit[i] === '}') break; } return ulos.join('\n');
 }
 const NIMET = ['_ennakkoId', '_ennakkoVaihe2Valmis', '_ennakkoOta', '_ennakkoKenttaLippu', '_ennakkoKaynnista', '_hakuNotif', '_hakuKalenteri', '_hakuKertyma', '_kertymaKutsu', '_hakuKehut', '_hakuKirjaukset', '_hakuLiput', '_hakuPankki',
-  '_p7LataaNotif', '_p7LataaKalenteri', '_p7KertymaHTML', '_haePerhekehu', '_alustaOmatoimi', '_p7LataaLiput', '_p7LataaSeuranPankki', '_p6KaynnistakuuntelIja', '_p6Tilaa', '_p6KasitteleSnap'];
+  '_p7LataaNotif', '_p7LataaKalenteri', '_p7KertymaHTML', '_haePerhekehu', '_alustaOmatoimi', '_p7LataaLiput', '_p7LataaSeuranPankki', '_p6KaynnistakuuntelIja', '_p6Tilaa'];
 const KOODI = 'var _ennakko = { id: null, p: Object.create(null) };\n' + NIMET.map(funktio).join('\n');
 
 /** Hiekkalaatikko: tynkä-db kirjaa jokaisen haun allekirjoituksen. opts: vaihe2 (alussa valmis?), epaonnistu (nimi → hylkää), lippu (julkiset.kentta). */
@@ -99,7 +99,7 @@ describe('Vipu 1 · datahaut lupauksina', () => {
     const t = luo({ vaihe2: false }); t.aja('_ennakkoKaynnista()'); await odota(); expect(t.kuuntelijat.length).toBe(1);
     const doc = { id: 'h1', data: () => ({ pelaaja_lukenut: false }) };
     t.kuuntelijat[0]({ docs: [doc], size: 1, metadata: { fromCache: false } }); expect(t.aja('window._havKaikki')).toBeUndefined(); expect(t.aja('window._havPuskuri') !== undefined).toBe(true);
-    t.aja('_asetaVaihe2(true)'.replace('_asetaVaihe2(true)', '1')); t.ctx._asetaVaihe2(true);
+    t.ctx._asetaVaihe2(true);
     t.aja("window._p7Pelaaja = { seuraId: 's1', pelaajaId: 'p1' }; _p6KaynnistakuuntelIja('s1', 'p1')");
     expect(t.haut.filter((x) => x.indexOf('onSnapshot') === 0).length).toBe(1); expect(t.aja('window._havLkm')).toBe(1); expect(t.aja('window._havPuskuri')).toBeNull();
     t.aja("_p6KaynnistakuuntelIja('s1', 'p1')"); await odota();   // toinen kutsu (uudelleenkirjautuminen) = vanha käytös: tilaa uudelleen
@@ -130,7 +130,7 @@ describe('Vipu 1 · staattiset vartijat', () => {
   it('DEPLOY-muoto: ennakko-funktiot ovat vaiheen 1 skripteissä (pääskripti + P6), ei vaiheessa 2 (muuten _lataaOmaPelaaja ei löytäisi niitä ennen vaihetta 2)', () => {
     const R = require('../scripts/versiotiiviste.js').laske(JUURI), paa = R.tiedostot['tm_pelaaja_main.js'], p6 = R.tiedostot['tm_pelaaja_p6.js'];
     expect(R.virheet).toEqual([]); ['function _ennakkoKaynnista(', 'function _ennakkoOta(', 'function _ennakkoVaihe2Valmis(', 'function _hakuNotif('].forEach((x) => expect(paa, x).toContain(x));
-    ['function _p6KasitteleSnap(', 'function _p6KaynnistakuuntelIja('].forEach((x) => expect(p6, x).toContain(x));
+    ['function _p6Tilaa(', 'function _p6KaynnistakuuntelIja('].forEach((x) => expect(p6, x).toContain(x));
     expect(R.tiedostot['tm_pelaaja_vaihe2.js']).not.toMatch(/_ennakko/);
   });
   it('lippusääntö (_ennakkoKenttaLippu) = lib/tm_liput.js tmKenttaLippu(julkiset, null) kaikilla syötteillä', () => {
