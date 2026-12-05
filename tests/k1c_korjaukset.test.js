@@ -126,11 +126,20 @@ const ILM_SIVUT = {
   vanhempi: { tiedosto: 'TalentMaster_Vanhempi_v2.html', alku: 'window._lapsi={id:"p1",etunimi:"Alva",seuraId:"demo"};window._vanhKalenteri=[];window._vanhNotif=%DATA%;window._vanhNotifLadattu=true;window.__draw=0;var __d0=draw;draw=function(){window.__draw++;return __d0.apply(this,arguments)};', html: '_vanhNotifHTML()', avain: 'tm_ilm_kuitattu:demo/p1' }
 };
 const HOST = 'var __h=document.createElement("div");__h.id="__host";__h.style.cssText="position:fixed;inset:0;z-index:99999;overflow:auto;background:var(--bg,#111)";document.body.appendChild(__h);window.__piirra=function(){__h.innerHTML="<div style=\\"height:120px\\"></div>"+%HTML%+"<div style=\\"height:2400px\\"></div>"};window.__piirra();';
+/* Sivun OMA käynnistys ei kuulu mittaukseen: auth-kuuntelijan "ei kirjautunutta" → _goPin → go('pin') → draw() saapuu raskaalla kuormalla (CI, IndexedDB-auth) vasta koetinhetken jälkeen ja osui kuittauksen jälkeiseen 450 ms:n ikkunaan
+   ("expected 1 to be 0", main 67f4d652). Odotetaan käynnistyksen valmistumista (Pelaaja: _sc==="pin"; muuten draw-laskuri ei liiku 500 ms) ja nollataan laskuri → __draw laskee vain kuittauksen aiheuttamat piirrot. Väite pysyy toBe(0). */
+async function bootRauhoittuu(p, sivu) {
+  if (sivu === "pelaaja") await p.waitForFunction(() => _sc === "pin", null, { timeout: 20000, polling: 100 });
+  let n = await p.evaluate(() => window.__draw);
+  for (let i = 0; i < 30; i++) { await p.waitForTimeout(500); const m = await p.evaluate(() => window.__draw); if (m === n) break; n = m; }
+  await p.evaluate(() => { window.__draw = 0; });
+}
 async function ilmSivu(selain, sivu, data) {
   const S = ILM_SIVUT[sivu], sk = await selain.newContext({ viewport: { width: 390, height: 844 } }), p = await sk.newPage(); const virheet = []; p.on('pageerror', (e) => virheet.push(e.message));
   const kutsu = S.alku.replace('%DATA%', JSON.stringify(data)) + HOST.replace('%HTML%', S.html);
   await p.goto('file://' + perheSivu(lue(S.tiedosto), JUURI, kutsu)); await p.waitForSelector('#probe-out', { state: 'attached', timeout: 20000 });
   expect(await p.locator('#probe-out').textContent()).toBe('ok');
+  await bootRauhoittuu(p, sivu);
   return { sk, p, virheet, S };
 }
 describe.skipIf(!CHROME_PAALLA)('K1c/3 · ilmoitukset selaimessa (Pelaaja_v7 + Vanhempi_v2)', () => {
