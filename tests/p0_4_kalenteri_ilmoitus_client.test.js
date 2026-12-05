@@ -153,7 +153,7 @@ describe('Pelaaja_v7 — kalenterin suodatus + ilmoituslista', () => {
       window: { _db: chain, _fbApp: fbApp, localStorage: { getItem: () => null, setItem() {} }, _auth: { currentUser: {} }, _p7Notif: notif.map((f) => f(FD)), _p7Kalenteri: null }, _isDemoUser: false, _pelaaja: { id: 'P', seuraId: 'S' },
       _ladattu: {}, _tab: 'mina', _sc: 'main', draw() {}, t: LANG.t, _thEsc: (x) => String(x) };
     Object.assign(sb, PEL_APU); vm.createContext(sb); vm.runInContext(LIB, sb); vm.runInContext(LISTA, sb);
-    vm.runInContext([pura(P7, 'function _p7EvPvm('), pura(P7, 'async function _p7LataaKalenteri('), pura(P7, 'function _p7KuittausTunniste('), pura(P7, 'function _p7Kuitatut('), pura(P7, 'function _p7NotifHTML(')].join('\n')
+    vm.runInContext(['var _ennakko = { id: null, p: Object.create(null) };', pura(P7, 'function _ennakkoId('), pura(P7, 'function _ennakkoOta('), pura(P7, 'function _hakuKalenteri('), pura(P7, 'function _p7EvPvm('), pura(P7, 'async function _p7LataaKalenteri('), pura(P7, 'function _p7KuittausTunniste('), pura(P7, 'function _p7Kuitatut('), pura(P7, 'function _p7NotifHTML(')].join('\n')
       + '\nthis.lataa = _p7LataaKalenteri; this.html = _p7NotifHTML; var _P7_NOTIF_IKO = {muistutus:"🔔"};', sb);
     return { sb, FD, kutsut };
   }
