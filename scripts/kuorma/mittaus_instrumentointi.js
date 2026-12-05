@@ -35,7 +35,8 @@ function instrumentointi(a) {
     };
     var mo = new MutationObserver(tarkista); mo.observe(document, { attributes: true, subtree: true, childList: true, attributeFilter: ['class', 'style'] });
   } catch (e) {}
-  function lisaa(nimi, n, er) { M.luvut[nimi] = (M.luvut[nimi] || 0) + n; M.yht += n; if (er) { var e = M.erittely[er] = M.erittely[er] || { n: 0, kutsuja: 0 }; e.n += n; e.kutsuja++; } }
+  /* t0 = operaation alkuhetki (performance.now()). Erittelyriville: a = aikaisin alku, l = ENSIMMÄISEN vastauksen loppu (myöhemmät snapshot-päivitykset eivät siirrä l:ää) → mittaa_sivut --erittely näyttää alun/lopun suhteessa vaiheen 2 valmistumiseen ja callable-pyyntöihin. */
+  function lisaa(nimi, n, er, t0) { M.luvut[nimi] = (M.luvut[nimi] || 0) + n; M.yht += n; if (er) { var e = M.erittely[er] = M.erittely[er] || { n: 0, kutsuja: 0 }; e.n += n; e.kutsuja++; if (t0 != null) { var a = Math.round(t0); if (e.a == null || a < e.a) e.a = a; if (e.l == null) e.l = Math.round(performance.now()); } } }
   /* --erittely (a.erittely): polku normalisoituna (id-segmentit → *) + kutsuja (sovelluskoodin ensimmäinen pinokehys) → M.erittely["polku ← funktio tiedosto:rivi"] = { n: dokumenttia, kutsuja: kutsuja }. Pino luetaan SYNKRONISESTI get()/onSnapshot()-kutsuhetkellä. */
   /* Kyselyn sormenjälki (Tehtävä 1/1): where/orderBy/limit -kentät (ei arvoja → ei tunnisteita) → erottaa samannimiset kuuntelijat (esim. viestit: vastaanottajaUid+aika vs. vastaanottajaUid+tyyppi in). */
   function kyselyMerkki(o, onDoc) {
@@ -79,7 +80,7 @@ function instrumentointi(a) {
     proto.get = function () {
       var t0 = performance.now(), nimi = kokoelma(this, onDoc), er = erKey(this, onDoc), oid = ++M.seq; M.avoimet++; M.auki[oid] = { tyyppi: 'get', n: nimi, e: er, t: Math.round(t0) };
       var p = alku.apply(this, arguments), valmis = function () { M.avoimet--; delete M.auki[oid]; M.varit.push([t0, performance.now()]); ensLuku(); };
-      return p.then(function (s) { valmis(); lisaa(nimi, onDoc ? 1 : Math.max(1, s.size != null ? s.size : (s.docs ? s.docs.length : 1)), er); tavuta(nimi, onDoc ? (s && s.exists ? [s] : []) : (s && s.docs ? s.docs : [])); return s; }, function (e) { valmis(); throw e; });
+      return p.then(function (s) { valmis(); lisaa(nimi, onDoc ? 1 : Math.max(1, s.size != null ? s.size : (s.docs ? s.docs.length : 1)), er, t0); tavuta(nimi, onDoc ? (s && s.exists ? [s] : []) : (s && s.docs ? s.docs : [])); return s; }, function (e) { valmis(); throw e; });
     };
     proto.get.__tm = true;
   }
@@ -91,7 +92,7 @@ function instrumentointi(a) {
         try {
           if (ensin) { ensin = false; M.avoimet--; delete M.auki[oid]; M.varit.push([t0, performance.now()]); ensLuku(); }
           M.snapshotit++; var cache = s && s.metadata && s.metadata.fromCache;
-          if (!cache) { lisaa(nimi, onDoc ? 1 : Math.max(1, (typeof s.docChanges === 'function' ? s.docChanges().length : (s.size || 0))), er); tavuta(nimi, onDoc ? (s && s.exists ? [s] : []) : (typeof s.docChanges === 'function' ? s.docChanges().map(function (c) { return c.doc; }) : (s.docs || []))); }
+          if (!cache) { lisaa(nimi, onDoc ? 1 : Math.max(1, (typeof s.docChanges === 'function' ? s.docChanges().length : (s.size || 0))), er, t0); tavuta(nimi, onDoc ? (s && s.exists ? [s] : []) : (typeof s.docChanges === 'function' ? s.docChanges().map(function (c) { return c.doc; }) : (s.docs || []))); }
         } catch (e) { M.virheet.push(String(e && e.message || e)); }
       }
       var i = args.findIndex(function (x) { return typeof x === 'function' || (x && typeof x.next === 'function'); });
@@ -128,9 +129,9 @@ function instrumentointi(a) {
       if (!o) return;
       var sulje = function () { if (o && M.auki[o.oid]) { M.avoimet--; delete M.auki[o.oid]; M.varit.push([o.t0, ev.t]); ensLuku(); return true; } return false; };
       if (ev.vaihe === 'loppu' || ev.vaihe === 'paivitys') {
-        if (!snap) { sulje(); lisaa(o.nimi, onDoc ? 1 : Math.max(1, ev.n != null ? ev.n : 1), o.er); tavuta(o.nimi, ev.docs || []); delete koukkuAuki[ev.id]; return; }
+        if (!snap) { sulje(); lisaa(o.nimi, onDoc ? 1 : Math.max(1, ev.n != null ? ev.n : 1), o.er, o.t0); tavuta(o.nimi, ev.docs || []); delete koukkuAuki[ev.id]; return; }
         sulje(); M.snapshotit++;
-        if (!ev.valimuistista) { lisaa(o.nimi, onDoc ? 1 : Math.max(1, ev.n || 0), o.er); tavuta(o.nimi, ev.docs || []); }
+        if (!ev.valimuistista) { lisaa(o.nimi, onDoc ? 1 : Math.max(1, ev.n || 0), o.er, o.t0); tavuta(o.nimi, ev.docs || []); }
         return;
       }
       if (ev.vaihe === 'virhe') {
@@ -156,6 +157,16 @@ function instrumentointi(a) {
     try { Object.defineProperty(fb, 'firestore', { configurable: true, enumerable: true, get: function () { return fs; }, set: function (x) { fs = x; kieto(x); } }); } catch (e) { M.virheet.push('firestore-koukku: ' + e.message); }
     if (fs) kieto(fs);
   }
+  /* Vaiheen 2 valmistumishetki (Pelaaja, scripts/pelaaja_vaihe2.js): M.vaihe2Valmis = performance.now() kun tmVaihe2Lataa()-lupaus täyttyy (kuittaa() asettaa valmis=true ja resolvaa saman mikrotehtävän sisällä → virhe < 1 ms).
+     Koukku window.tmVaihe2Lataa-asettimessa (ei muuta tuotantokoodia); varalla 10 ms:n kysely tmVaihe2Valmis():lle jos lataaja kutsutaan ennen koukkua. Sivu ilman vaihetta 2 → null. */
+  try {
+    var _v2l = window.tmVaihe2Lataa;
+    var v2Merkitse = function () { if (M.vaihe2Valmis == null) M.vaihe2Valmis = Math.round(performance.now()); };
+    var v2Kietoutuu = function (f) { return typeof f !== 'function' || f.__tmV2 ? f : Object.assign(function () { var r = f.apply(this, arguments); try { if (r && typeof r.then === 'function') r.then(v2Merkitse, v2Merkitse); } catch (e) {} return r; }, { __tmV2: true }); };
+    M.vaihe2Valmis = null;
+    Object.defineProperty(window, 'tmVaihe2Lataa', { configurable: true, get: function () { return _v2l; }, set: function (f) { _v2l = v2Kietoutuu(f); } });
+    var v2K = setInterval(function () { try { if (M.vaihe2Valmis != null || (performance.now() > 120000)) { clearInterval(v2K); return; } if (typeof window.tmVaihe2Valmis === 'function' && window.tmVaihe2Valmis()) { v2Merkitse(); clearInterval(v2K); } } catch (e) {} }, 10);
+  } catch (e) { M.virheet.push('vaihe2-koukku: ' + e.message); }
   var _fb = window.firebase;
   try { Object.defineProperty(window, 'firebase', { configurable: true, get: function () { return _fb; }, set: function (v) { _fb = v; firebaseKoukku(v); } }); } catch (e) { M.virheet.push('firebase-koukku: ' + e.message); }
   if (_fb) firebaseKoukku(_fb);
