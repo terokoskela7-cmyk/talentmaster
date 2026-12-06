@@ -274,6 +274,37 @@ Auth valmis ~3,3 s; pelaajadokumentti 3,9→5,0 s; **vaihe 2 valmis 5,39 s (kaik
 
 **Odotus:** ensipiirto ei muutu (se ei odota kalenteria); TTI-mittari ei enää seuraa kalenterivastauksen hintaa (−0,5…0,8 s hitailla avauksilla) ja käyttäjälle kalenterin saapuminen ei enää pyyhi koko ruutua. **Päätettävää:** onko kertymä-/ilmoitus-osioiden asettelun siirtymälle tehtävä jotain (paikanvaraus/skeleton) vai riittääkö paikallinen päivitys.
 
+### 6.14.1 #1376 A/B 6.12.2026 + kirjaushakujen selvitys — MITATTU (A/B) + AJETTU vm-testillä
+
+**A/B** (`mittaus_tulokset/ab_2026-12-06T11-37-40`; A = main kuorma, B = #1376 kuorma-b; puhelin, 3 kierrosta × 3 toistoa, kylmä):
+
+| | A | B |
+|---|---|---|
+| Interaktiivinen (mediaani) | 5571 ms | 5586 ms (ei muutosta) |
+| Interaktiivinen, hitain / vaihteluväli | 6975 ms · 5533–6975 | 5929 ms · 5536–5929 |
+| Luvut / avaus | 14 (kierroksen 1 ensimmäinen 12) | 10 (kaikilla kierroksilla) |
+| `kirjaukset` | 8 (6) | 4 |
+| pelaajat / notifikaatiot / kehut / liput / havainnot / harjoitepankki | 1 / 1 / 1 / 1 / 1 / 1 | samat |
+
+Mediaani ei liikkunut, koska 6 yhdeksästä A-avauksesta oli nopeita (kalenterivastaus valmis ennen rauhoittumista). Kahdessa hitaassa A-avauksessa interaktiivinen seurasi kalenterin callablen loppua (6975 ≈ callable 6874; 6139 ≈ 6051), B:ssä ei samalla tavalla (hitain 5929, callable 5707): hännän lyheneminen on suuntaa-antava (n = 9), ei todiste. §6.14:n odotus "−0,5…0,8 s hitailla avauksilla" toteutui siis vain hännässä, ei mediaanissa. A/B-ajossa ei ollut `ajat.piirrot`-lukua (ajon mittaus-skripti ei sisältänyt #1376:n mittarilisäystä) → piirtomäärät ovat tässä vain testistä (alla), ei mitattu selaimesta; seuraavissa ajoissa luku tulee mukaan.
+
+**Mitkä `kirjaukset`-haut jäivät pois:** vain `kirjaukset/<tämä päivä>` (doc-luku), ja se tehdään yhdessä paikassa: `_paivitaTehtyNapit()` (`draw()`in viimeinen rivi, "✓ Tehty jo" -napit). Jokainen koko `draw()` luki saman päivän dokumentin uudelleen, koska `body.innerHTML` nollaa napit. A:n ylimääräiset haut olivat siis saman päivän tuplahakuja ylimääräisiltä piirroilta (kalenteri 2, ilmoitukset 2, kertymä 1; B poistaa ne). Mitään toista päivää ei haettu A:ssakaan. Kyselyhaku `kirjaukset.orderBy(paivitetty).limit(60)` (putki + kompleksisuustaso, `_alustaOmatoimi` / ennakko) on 1 kysely molemmissa. Muut kokoelmat eivät kuulu piirtopolkuun → samat.
+
+**Jääkö jokin päivä/näkymä hakematta? Ei.**
+- Tänään: kaikki piirrot ovat täysiä `draw()`-piirtoja (ensipiirto, omatoimi) → luku joka piirrolla; napit palautuvat "Tehty jo" -tilaan. Säiliöpäivitys ei koske nappeja.
+- Putki / kompleksisuus: hakee `_alustaOmatoimi` kyselyllä (ei piirtoriippuvainen); `_lataaCStreak` päivittyy kirjauksen jälkeen (setTimeout), ei piirrosta.
+- Viikkopalkki: `laskePalloliittoViikot` (52 vk, yksi kysely) ei ole piirtopolulla (kutsutaan ulkoa, `window`-vienti) → ei muutosta.
+- Polku (`mina`) ja Näyttö (`meista`): eivät sisällä päiväkirjausnappeja, joten `_paivitaTehtyNapit` ei lue mitään (ennenkin 0). Säiliöpäivitys ei vaikuta niihin: kalenterivastaus kun `_tab` ≠ tanaan → säiliöt puuttuvat DOMista → `_p7SailioPaivita` tekee täsmälleen yhden koko `draw()`-varapolun (testattu), joten data ei jää näyttämättä.
+- Välilehden vaihto Tänään → Meistä → Tänään: paluu piirtää säiliöt suoraan jo ladatusta muistista (`window._p7Kalenteri/_p7Notif/_p7Kertyma`, ei uutta callablea), ja `kirjaukset/<pvm>` luetaan uudelleen (1 luku per paluu; ennallaan).
+
+**Jäännös (ei ratkaistu tässä):** B:n ensipiirto tekee yhä 2 koko piirtoa (`go('a1')` + `_alustaOmatoimi`n `draw()`), joten tämän päivän doc luetaan 2 kertaa, ei kerran (A: 6 kertaa). Kerran-haku vaatisi `_paivitaTehtyNapit`in tuloksen välimuistin (kirjausten jälkeen mitätöitävä) tai `_alustaOmatoimi`n piirron muuttamista paikalliseksi — oma pieni vipu, ei tässä PR:ssä.
+
+**Testi** `tests/pelaaja_ensipiirto_kirjaushaut.test.js` (vm; oikeat `draw`/`_paivitaTehtyNapit`/lataajat/`_alustaOmatoimi`/`_kaynnistaAppUI`, Firestore = laskuri): (1) B:n ensipiirron jälkeen säiliöt täynnä ja Tehty jo -tila palautunut; (2) ainoa päiväkohtainen haku on tämä päivä, ja hakujen määrä = piirtojen määrä (ei piirtoa ilman hakua, ei hakua ilman piirtoa); (3) enintään 2 koko piirtoa; (4) välilehden vaihto; (5) lopputila = uusi täysi `draw()`; (6) **A vs B** (A = `git show origin/main`, ohitetaan kun main ei enää sisällä vanhaa tuplapiirtoa): lopullinen näkymä (kääreettä) identtinen, samat päivähaut, pois jääneet haut = pois jääneet piirrot. Ajossa: koko piirrot **6 → 2**, `kirjaukset/<pvm>`-haut **6 → 2** (A/B-mittauksen ero 8 → 4 = −4, sama).
+
+**Mittari:** `ajat.piirrot` (body.innerHTML-asetusten aikaleimat) on mukana #1376:ssa (`mittaus_instrumentointi.js`, `mittaa_sivut.js` erittelyrivi "koko näkymän piirrot"), jotta piirtomäärät näkyvät seuraavissa A/B-ajoissa.
+
+**Paikanvaraus — AVOIN DESIGN-KOHTA (§6.14, ei tässä PR:ssä):** kertymä-kortti ja ilmoitus-osio puuttuvat ensipiirrosta ja ilmestyvät vastauksen jälkeen → sisältö alapuolella hyppää alas (asettelun siirtymä). Säiliöpäivitys poistaa koko ruudun uudelleenpiirron mutta ei siirtymää. Päätettävää (Tero/PM): paikanvaraus/skeleton vai riittääkö paikallinen päivitys.
+
 ## 7. Tuotantoon (2.12.2026) — vaiheistus oletukseksi `versiotiiviste.js`:ssä
 
 **Päätös:** A/B (§6.6) ylitti portin kaikilla kierroksilla (auth −3,2 s, interaktiivinen −1,2 s; gapi estettynä) → B2 on oletus. Sen ehdoton edellytys on M2 (§6.6: ilman gapi-estoa B2 antoi vain −0,1 s); M2 on tuotannossa (#1361), joten B2 ei enää tarvitse lippua.
