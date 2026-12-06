@@ -2411,7 +2411,8 @@ _auth.onAuthStateChanged(async user => { await window.tmKieliPaketit.valmiit(); 
 
 // Kirjautumisen timeout-varmistus (8 sekuntia)
 // Jos onAuthStateChanged ei ole ajanut eikä mitään näy → pakota login
-setTimeout(() => {
+setTimeout(function _mAuthAikakatko() {
+  if (typeof window.tmVaihe2Valmis === 'function' && !window.tmVaihe2Valmis()) { _mVaihe2().then(function () { setTimeout(_mAuthAikakatko, 5000); }); return; }   // hidas verkko: vaiheen 2 lataus ei ole auth-vika → kello alkaa vasta sen jälkeen
   const dash = document.getElementById('sDash');
   const login = document.getElementById('sLogin');
   if (!dash || !login) return;
@@ -2535,6 +2536,7 @@ async function logout() {
   _naytaLogin();
 }
 
+function _mVaihe2() { return typeof window.tmVaihe2Lataa === 'function' ? window.tmVaihe2Lataa() : Promise.resolve(); }   // vaihe 2 -portti (scripts/master_vaihe2.js): deploy-muodossa kirjastot latautuvat taustalla pääskriptin jälkeen → ensimmäinen kirjastoja käyttävä askel odottaa; ei-vaiheistetussa muodossa (repo, testit) läpäisee heti; lupaus ei hylkää
 async function _lataaValmentaja(uid) {
   try {
     // Hae Custom Claims — (true) pakottaa TUOREEN tokenin → claims aina ajan tasalla.
@@ -2554,7 +2556,7 @@ async function _lataaValmentaja(uid) {
       if (sbRoleEl) { sbRoleEl.textContent = 'Super Admin'; sbRoleEl.removeAttribute('data-i18n'); }   // ei käännetä kieliswiippauksessa takaisin 'Valmentaja'ksi
 
       // Lataa kaikki seurat — näytä valitsin SA:lle
-      const sSnap = await _db.collection('seurat').get().catch(() => null);
+      await _mVaihe2(); const sSnap = await _db.collection('seurat').get().catch(() => null);   // vaihe 2 -portti: joukkuevalitsin/_lataaPelaajat/_alusta käyttävät kirjastoja
       const seurat = sSnap ? sSnap.docs.map(d => ({id: d.id, nimi: d.data().nimi || d.id})) : [];
       if (seurat.length > 0) {
         _seuraId = localStorage.getItem('tm-sa-seura') || seurat[0].id;
@@ -2648,7 +2650,7 @@ async function _lataaValmentaja(uid) {
       // Hae seuran nimi
       const sSnap = await _db.collection('seurat').doc(_seuraId).get().catch(()=>null);
       const seuraNimi = sSnap?.exists ? (sSnap.data().nimi || _seuraId) : _seuraId;
-      window._mSeuraNimi = seuraNimi; document.getElementById('sbSeura').textContent = seuraNimi + (_joukkue ? ' · ' + _joukkue : '');
+      window._mSeuraNimi = seuraNimi; document.getElementById('sbSeura').textContent = seuraNimi + (_joukkue ? ' · ' + _joukkue : ''); await _mVaihe2();   // vaihe 2 -portti: token + admins + kayttajat + seura haettu rinnan kirjastojen latauksen kanssa; joukkuevalitsin ja _alusta tarvitsevat kirjastot
       // MONEN JOUKKUEEN VALMENTAJA saa valitsimen. Sibbo: iso ryhmä pilkotaan pienempiin
       // joukkueisiin → valmentajalla voi olla useampi, eikä yksi yhteen möykkyyn ladattu
       // rosteri enää vastaa siihen "ketkä ovat MINUN joukkueessani".
@@ -2663,7 +2665,7 @@ async function _lataaValmentaja(uid) {
       const sSnap = await _db.collection('seurat').doc(_seuraId).get().catch(()=>null);
       const seuraNimi = sSnap?.exists ? (sSnap.data().nimi || _seuraId) : _seuraId;
       const sbSeuraEl = document.getElementById('sbSeura');
-      window._mSeuraNimi = seuraNimi; if (sbSeuraEl) sbSeuraEl.textContent = seuraNimi + (_joukkue ? ' · ' + _joukkue : '');
+      window._mSeuraNimi = seuraNimi; if (sbSeuraEl) sbSeuraEl.textContent = seuraNimi + (_joukkue ? ' · ' + _joukkue : ''); await _mVaihe2();   // vaihe 2 -portti (kuten yllä)
       if (_mSeuranLaajuusRooli()) { _joukkue = ''; await _rakennaSAJoukkueValitsin(_seuraId, { oletusKaikki: true, avain: 'tm-vp-joukkue' }); }   // VP ilman kayttajat-dokumenttia: koko seura
       _alusta(claims.rooli === 'vp' ? 'VP' : 'Valmentaja');
     } else {
@@ -3165,6 +3167,7 @@ async function _lataaTestitulokset(tapahtumaId) {
 
 
 function _kaynnistaDemoTila() {
+  if (typeof window.tmVaihe2Valmis === 'function' && !window.tmVaihe2Valmis()) { _mVaihe2().then(function () { _kaynnistaDemoTila(); }); return; }   // vaihe 2 -portti: demo-näkymät käyttävät kirjastoja (vartija ajetaan vasta odotuksen jälkeen)
   // Vartija: kirjautunut EI-anonyymi käyttäjä ei saa KOSKAAN demoa — estää demo-vuodon kun oikea
   // lataus/render heittää poikkeuksen kesken (esim. SA-haaran _alusta). Vain anon / ei käyttäjää → demo.
   var _cu = (typeof _auth !== 'undefined' && _auth.currentUser) || (typeof firebase !== 'undefined' && firebase.auth().currentUser) || null;
@@ -3188,8 +3191,6 @@ function _kaynnistaDemoTilaSisalto() {
   document.getElementById('sbSeura').textContent = d.seura + ' · ' + d.joukkue;
   _alusta(d.etunimi);
 }
-
-
 
 /* ════════════════════════════════════════════════════════════
    PROTOKOLLAT + EXCEL (kopioitu Testaus_v8)

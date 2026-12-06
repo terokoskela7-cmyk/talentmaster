@@ -30,7 +30,7 @@ describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('L6 · pääsk
     const { chromium } = require('playwright-core'), selain = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox', '--allow-file-access-from-files', '--hide-scrollbars'] });
     const T = mkdtempSync(join(tmpdir(), 'l6s_'));
     try {
-      const r = VT.laske(JUURI), js = r.tiedostot['tm_master_main.js']; writeFileSync(join(T, 'tm_master_main.js'), js);
+      process.env.TM_MASTER_VAIHE2 = '0'; const r = (() => { try { return VT.laske(JUURI); } finally { delete process.env.TM_MASTER_VAIHE2; } })(), js = r.tiedostot['tm_master_main.js'];   /* A-muoto: probe ajetaan DCL:ssä kirjastot paikoillaan (vaiheistus: master_vaihe2_selain.test.js) */ writeFileSync(join(T, 'tm_master_main.js'), js);
       writeFileSync(join(T, 'tm_master_alku.js'), r.tiedostot['tm_master_alku.js'].replace(/\?v=[0-9a-f]{8}/g, ''));   // vaihe 2: head-lohkot omassa defer-tiedostossaan
       let ulos = r.tiedostot['TalentMaster_Master_v16.html'].replace(/<script src="tm_master_main\.js\?v=[0-9a-f]{8}" defer>/, '<script src="file://' + join(T, 'tm_master_main.js') + '" defer>')
         .replace(/<script src="tm_master_alku\.js\?v=[0-9a-f]{8}" defer>/, '<script src="file://' + join(T, 'tm_master_alku.js') + '" defer>');

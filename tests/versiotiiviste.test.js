@@ -26,7 +26,7 @@ function kopioiPuu(kohde) {
   for (const k of OSAKANSIOT) if (existsSync(join(JUURI, k))) cpSync(join(JUURI, k), join(kohde, k), { recursive: true });   // kuorista siirretty koodi (seura/)
   mkdirSync(join(kohde, 'docs'), { recursive: true });
   for (const f of readdirSync(join(JUURI, 'docs'))) if (/\.js$/.test(f)) cpSync(join(JUURI, 'docs', f), join(kohde, 'docs', f));
-  mkdirSync(join(kohde, 'scripts'), { recursive: true }); cpSync(join(JUURI, 'scripts', 'versiotiiviste.js'), join(kohde, 'scripts', 'versiotiiviste.js')); cpSync(join(JUURI, 'scripts', 'pelaaja_vaihe2.js'), join(kohde, 'scripts', 'pelaaja_vaihe2.js'));
+  mkdirSync(join(kohde, 'scripts'), { recursive: true }); cpSync(join(JUURI, 'scripts', 'versiotiiviste.js'), join(kohde, 'scripts', 'versiotiiviste.js')); cpSync(join(JUURI, 'scripts', 'pelaaja_vaihe2.js'), join(kohde, 'scripts', 'pelaaja_vaihe2.js')); cpSync(join(JUURI, 'scripts', 'master_vaihe2.js'), join(kohde, 'scripts', 'master_vaihe2.js'));
   return kohde;
 }
 const julkaistut = (j) => readdirSync(j).filter((f) => /\.html$/.test(f) || /^sw_.*\.js$/.test(f)).sort();
@@ -66,7 +66,7 @@ describe('QG-2 · julkaisu: jokainen ladattu tiedosto saa tiivisteen', () => {
     for (const sivu of readdirSync(puu).filter((f) => /\.html$/.test(f))) {
       for (const l of VT.lataukset(lue(puu, sivu))) { n++; expect(l.v, sivu + ' ' + l.polku).toBe(sha8(lue(puu, l.polku))); }
     }
-    expect(n).toBeGreaterThan(500);
+    expect(n).toBeGreaterThan(450);   // Masterin vaiheistus (108 lib-tagia → tm_master_vaihe2.js:n SRC-listaan; ne saavat ?v:n lataajan listassa, ei tagina) laski summan 648 → ~486
   });
   it('esimerkit: P7 tm_lang.js, Masterin dynaaminen tm-demo.js ja SW-cachenimet', () => {
     expect(lue(puu, 'TalentMaster_Pelaaja_v7.html')).toContain('<script src="lib/tm_lang.js?v=' + sha8(lue(puu, 'lib/tm_lang.js')) + '"');
@@ -121,7 +121,7 @@ describe('QG-2 · deploy kaatuu, jos tiivistettä ei voi laskea', () => {
   const mini = (html) => {
     const t = mkdtempSync(join(tmpdir(), 'qg2-mini-'));
     mkdirSync(join(t, 'lib')); mkdirSync(join(t, 'scripts'));
-    cpSync(join(JUURI, 'scripts', 'versiotiiviste.js'), join(t, 'scripts', 'versiotiiviste.js')); cpSync(join(JUURI, 'scripts', 'pelaaja_vaihe2.js'), join(t, 'scripts', 'pelaaja_vaihe2.js'));
+    cpSync(join(JUURI, 'scripts', 'versiotiiviste.js'), join(t, 'scripts', 'versiotiiviste.js')); cpSync(join(JUURI, 'scripts', 'pelaaja_vaihe2.js'), join(t, 'scripts', 'pelaaja_vaihe2.js')); cpSync(join(JUURI, 'scripts', 'master_vaihe2.js'), join(t, 'scripts', 'master_vaihe2.js'));
     writeFileSync(join(t, 'lib', 'a.js'), 'var A = 1;'); writeFileSync(join(t, 'sivu.html'), html);
     return t;
   };

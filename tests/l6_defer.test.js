@@ -9,7 +9,8 @@ const require = createRequire(import.meta.url);
 const JUURI = join(dirname(fileURLToPath(import.meta.url)), '..');
 const VT = require('../scripts/versiotiiviste.js');
 const MASTER = 'TalentMaster_Master_v16.html', M = VT.LYKKAYS[MASTER];
-const r = VT.laske(JUURI), ulos = r.tiedostot[MASTER], main = r.tiedostot['tm_master_main.js'], alku = r.tiedostot[M.alku];
+const r = (() => { process.env.TM_MASTER_VAIHE2 = '0'; try { return VT.laske(JUURI); } finally { delete process.env.TM_MASTER_VAIHE2; } })(), ulos = r.tiedostot[MASTER], main = r.tiedostot['tm_master_main.js'], alku = r.tiedostot[M.alku];
+/* A-muoto (TM_MASTER_VAIHE2=0): tämän testin kohde on defer/lykkäys-muunnos; kaksivaiheinen lataus (oletus) on tests/master_vaihe2*.test.js:n */
 const tagit = [...ulos.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]);
 const src = (t) => { const m = /\bsrc="([^"]+)"/.exec(t); return m ? m[1] : null; };
 
