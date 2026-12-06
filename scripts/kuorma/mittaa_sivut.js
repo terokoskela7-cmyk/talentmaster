@@ -36,7 +36,7 @@ const IKKUNA_MS = 2000, TIMEOUT_MS = 90000, SEURAAN_KIRJAUTUMINEN = 'TalentMaste
 function lueArgv(argv) {
   const o = { url: undefined, tunnukset: '.briefit/staging_tunnukset.txt', seura: 1, toistot: 5, profiilit: Object.keys(PROFIILIT), sivut: Object.keys(SIVUT), ulos: 'mittaus_tulokset/sivut.json', kuiva: false, erittely: false, esta: [], reititys: false, tuntematon: [] };
   (argv || []).forEach((a) => {
-    if (a === '--kuiva') o.kuiva = true; else if (a === '--erittely') o.erittely = true; else if (a === '--globaalit') { o.globaalit = true; o.erittely = true; } else if (a === '--reititys') o.reititys = true; else if (a.indexOf('--url=') === 0) o.url = a.slice(6).replace(/\/$/, ''); else if (a.indexOf('--tunnukset=') === 0) o.tunnukset = a.slice(12);
+    if (a === '--kuiva') o.kuiva = true; else if (a === '--erittely') o.erittely = true; else if (a === '--globaalit') { o.globaalit = true; o.erittely = true; } else if (a === '--kattavuus') { o.kattavuus = true; o.erittely = true; } else if (a === '--reititys') o.reititys = true; else if (a.indexOf('--url=') === 0) o.url = a.slice(6).replace(/\/$/, ''); else if (a.indexOf('--tunnukset=') === 0) o.tunnukset = a.slice(12);
     else if (a.indexOf('--seura=') === 0) o.seura = +a.slice(8); else if (a.indexOf('--toistot=') === 0) o.toistot = +a.slice(10); else if (a.indexOf('--profiilit=') === 0) o.profiilit = a.slice(12).split(',');
     else if (a.indexOf('--sivut=') === 0) o.sivut = a.slice(8).split(','); else if (a.indexOf('--ulos=') === 0) o.ulos = a.slice(7); else if (a.indexOf('--esta=') === 0) o.esta.push(a.slice(7)); else o.tuntematon.push(a);
   });
@@ -107,6 +107,18 @@ async function haePelaajaKohde(page) {
   });
 }
 
+/** Vipu 2 (--kattavuus): V8-täsmäkattavuus (Profiler.takePreciseCoverage, callCount) → { 'tiedosto.js': { f: skriptin funktioita, k: nimettyjä funktioita joita KUTSUTTIIN, kutsutut: ['nimi×n' …] (≤40, eniten ensin) } }. Vain sivun omat skriptit (ei firebase-/bundle.min/recaptcha/gstatic). Laskuri on KUMULATIIVINEN koko avaukselta: lataus-ajan nimetyt kutsut ovat mukana (tunnetut: tm-bus.js ~12, tm_koti_luvut.js ~2; muut lib-tiedostot ajavat latauksessa vain nimettömän ylätason) → >0 muissa = kutsuttu latauksen JÄLKEEN (ensipiirrossa tai sen jälkeen). */
+function kattavuusYhteenveto(tulos) {
+  const ulos = {};
+  (tulos || []).forEach((s) => {
+    const url = String(s && s.url || ''); if (!url || /gstatic|google|recaptcha|enterprise\.js/.test(url)) return;
+    const f = url.split('?')[0].split('/').pop(); if (!/\.js$/.test(f) || /^(firebase-|bundle\.min)/.test(f)) return;
+    const fn = (s.functions || []).filter((x) => x.functionName && x.ranges && x.ranges[0] && x.ranges[0].count > 0).map((x) => ({ n: x.functionName, c: x.ranges[0].count })).sort((a, b) => b.c - a.c);
+    ulos[f] = { f: (s.functions || []).length, k: fn.length, kutsutut: fn.slice(0, 40).map((x) => x.n + '×' + x.c) };
+  });
+  return ulos;
+}
+
 /** Yksi avaus (kylmä tai lämmin) sivulle `page`. → { fcp_ms, tti_ms, luvut, dokTavut, dokEiMitattu, yht, tavut, kirjautunut, kiinnitetty, virhe } */
 async function mittaaAvaus(page, cdp, url, opt) {
   const ikkuna = (opt && opt.ikkuna) || IKKUNA_MS, aikaraja = (opt && opt.aikaraja) || TIMEOUT_MS, pyynnot = new Map();
@@ -120,6 +132,7 @@ async function mittaaAvaus(page, cdp, url, opt) {
   /* LÄMMIN avaus samaan hash-URL:iin (#pelaaja/<id>/tanaan, Kehitystyöpöytä) EI lataa sivua uudelleen: identtinen URL + fragmentti = same-document-navigointi (Chrome; todennettu timeOrigin ei muutu).
      Silloin "lämmin" luki ENSIMMÄISEN dokumentin __tmM-mittarit → lämmin = kylmä (kehitys_1292: ~10 s / ~10 s). uusiDokumentti: about:blank ensin → oikea uudelleenlataus (HTTP-välimuisti säilyy). */
   if (opt && opt.uusiDokumentti) { try { await page.goto('about:blank', { timeout: aikaraja }); } catch (e) { virhe = 'about:blank: ' + String(e && e.message).split('\n')[0]; } }
+  if (opt && opt.kattavuus) { try { await cdp.send('Profiler.enable'); await cdp.send('Profiler.startPreciseCoverage', { callCount: true, detailed: false }); } catch (e) { virhe = virhe || 'kattavuus: ' + String(e && e.message).split('\n')[0]; } }
   try { if (!virhe) await page.goto(url, { waitUntil: 'commit', timeout: aikaraja }); } catch (e) { virhe = 'navigointi: ' + String(e && e.message).split('\n')[0]; }
   const alku = Date.now(); let tila = null, alaraja = null; const silmukka = { polleja: 0, nollapolleja: 0, max_odottavat: 0, kirjautunut_t: null, merkki_t: null, alaraja_t: null, odottavat_urlit: [] }, silmukkaLoki = [];   // alaraja = hetki (ms navigaation alusta) jolloin istunto oli valmis (kirjautunut); odotaKirjautunut → mittaus ei pääty eikä TTI laske sitä ennen
   while (!virhe && Date.now() - alku < aikaraja) {
@@ -146,7 +159,9 @@ async function mittaaAvaus(page, cdp, url, opt) {
     if (tila && tila.fcp != null && tila.avoimet === 0 && M.laskeInteraktiivinen({ fcp: tila.fcp, alaraja: M.lukuAlaraja(alaraja, tila.ensLuku), varit: tila.varit, ikkuna, havaintoLoppu: tila.nyt }) != null) break;
   }
   let lopullinen = null;
-  try { lopullinen = await page.evaluate(() => { const m = window.__tmM; if (!m) return null; let k = null; try { k = !!(window._auth ? window._auth.currentUser : (window.firebase && firebase.auth && firebase.auth().currentUser)); } catch (e) {}   /* window._auth = Pelaaja_v7:n nimetty app 'tm-pelaaja' (ei oletusappia) */ let ajat = null; try { const R = performance.getEntriesByType('resource'), os = (re) => { const r = R.filter((x) => re.test(x.name)).sort((x, y) => x.startTime - y.startTime)[0]; return r ? [Math.round(r.startTime), Math.round(r.responseEnd)] : null; }; ajat = { appcheck_vaihto: os(/firebaseappcheck\.googleapis\.com/), auth_haku: os(/identitytoolkit|securetoken/), firestore_ensimmainen: os(/firestore\.googleapis\.com/), recaptcha: os(/recaptcha/), appcheck_token_valimuistissa: m.acValimuistissa, tm_lang: os(/\/lib\/tm_lang\.js/), vaihe2_valmis: m.vaihe2Valmis != null ? m.vaihe2Valmis : null, piirrot: Array.isArray(m.piirrot) ? m.piirrot.slice() : null, globaalit: m.globaalit && Object.keys(m.globaalit).length ? m.globaalit : null, cloudfunctions: os(/cloudfunctions\.net|\.run\.app/), callablet: R.filter((x) => /cloudfunctions\.net|\.run\.app/.test(x.name)).sort((x, y) => x.startTime - y.startTime).map((x) => ({ n: x.name.split('?')[0].split('/').pop(), a: Math.round(x.startTime), l: Math.round(x.responseEnd) })).slice(0, 20) }; } catch (e) {} return { merkit: m.merkit, ajat, fcp: m.fcp, ensLuku: m.ensLukuLoppu, kanava: m.kanava, varit: m.varit.slice(), luvut: m.luvut, erittely: m.erittely, dokTavut: m.dokTavut, dokEiMitattu: m.dokEiMitattu, yht: m.yht, kiinnitetty: m.kiinnitetty, virheet: m.virheet, kuuntelijavirheet: m.kuuntelijavirheet, peruttu: m.peruttu, kirjautunut: k, nyt: performance.now() }; }); } catch (e) { virhe = virhe || 'luku: ' + String(e && e.message).split('\n')[0]; }
+  try { lopullinen = await page.evaluate(() => { const m = window.__tmM; if (!m) return null; let k = null; try { k = !!(window._auth ? window._auth.currentUser : (window.firebase && firebase.auth && firebase.auth().currentUser)); } catch (e) {}   /* window._auth = Pelaaja_v7:n nimetty app 'tm-pelaaja' (ei oletusappia) */ let ajat = null; try { const R = performance.getEntriesByType('resource'), os = (re) => { const r = R.filter((x) => re.test(x.name)).sort((x, y) => x.startTime - y.startTime)[0]; return r ? [Math.round(r.startTime), Math.round(r.responseEnd)] : null; }; ajat = { appcheck_vaihto: os(/firebaseappcheck\.googleapis\.com/), auth_haku: os(/identitytoolkit|securetoken/), firestore_ensimmainen: os(/firestore\.googleapis\.com/), recaptcha: os(/recaptcha/), appcheck_token_valimuistissa: m.acValimuistissa, tm_lang: os(/\/lib\/tm_lang\.js/), vaihe2_valmis: m.vaihe2Valmis != null ? m.vaihe2Valmis : null, piirrot: Array.isArray(m.piirrot) ? m.piirrot.slice() : null, piirrot_kutsut: Array.isArray(m.piirrot_kutsut) && m.piirrot_kutsut.some(Boolean) ? m.piirrot_kutsut.slice() : null, globaalit: m.globaalit && Object.keys(m.globaalit).length ? m.globaalit : null, cloudfunctions: os(/cloudfunctions\.net|\.run\.app/), callablet: R.filter((x) => /cloudfunctions\.net|\.run\.app/.test(x.name)).sort((x, y) => x.startTime - y.startTime).map((x) => ({ n: x.name.split('?')[0].split('/').pop(), a: Math.round(x.startTime), l: Math.round(x.responseEnd) })).slice(0, 20) }; } catch (e) {} return { merkit: m.merkit, ajat, fcp: m.fcp, ensLuku: m.ensLukuLoppu, kanava: m.kanava, varit: m.varit.slice(), luvut: m.luvut, erittely: m.erittely, dokTavut: m.dokTavut, dokEiMitattu: m.dokEiMitattu, yht: m.yht, kiinnitetty: m.kiinnitetty, virheet: m.virheet, kuuntelijavirheet: m.kuuntelijavirheet, peruttu: m.peruttu, kirjautunut: k, nyt: performance.now() }; }); } catch (e) { virhe = virhe || 'luku: ' + String(e && e.message).split('\n')[0]; }
+  let kattavuus = null; if (opt && opt.kattavuus) { try { kattavuus = kattavuusYhteenveto((await cdp.send('Profiler.takePreciseCoverage')).result); await cdp.send('Profiler.stopPreciseCoverage'); } catch (e) { /* ei estä mittausta */ } }
+  if (kattavuus && lopullinen && lopullinen.ajat) lopullinen.ajat.kattavuus = kattavuus;
   const lopullinenUrl = naytaUrl(page.url()), urlVirhe = opt && opt.odotettuTiedosto ? tarkistaLopullinenUrl(opt.odotettuTiedosto, page.url()) : null; if (urlVirhe && !virhe) virhe = urlVirhe;
   if (!virhe && opt && opt.odotaKirjautunut && lopullinen && lopullinen.kirjautunut === false) virhe = M.MITTAUS_EI_VALMIS + ': sivu ei ehtinyt kirjautua mittausikkunassa (kirjautunut=false) — luvut/TTI eivät kuvaa avausta';
   kuuntelijat.forEach(([n, f]) => cdp.off && cdp.off(n, f)); if (opt && opt.erittely) { page.off('console', konsoliKuuntelija); page.off('console', virheKuuntelija); page.off('pageerror', sivuVirheKuuntelija); }
@@ -170,6 +185,12 @@ function erittelyTeksti(sivu, profiili, avaus) {
   const e = avaus.erittely || {}, yht = avaus.yht || 0, ajat = avaus.ajat || {}, rivit = Object.keys(e).map((k) => ({ k, n: e[k].n, kutsuja: e[k].kutsuja, a: e[k].a, l: e[k].l })).sort((a, b) => b.n - a.n);
   const ul = ['  ERITTELY ' + sivu + ' · ' + profiili + ' · 1. kylmä · ' + yht + ' lukua'];
   if (Array.isArray(ajat.piirrot)) ul.push('    koko näkymän piirrot (body.innerHTML): ' + ajat.piirrot.length + (ajat.piirrot.length ? ' @ ' + ajat.piirrot.join(', ') + ' ms' : ''));
+  if (Array.isArray(ajat.piirrot_kutsut)) ajat.piirrot.forEach((t, i) => ul.push('      piirto ' + (i + 1) + ' @ ' + t + ' ms ← ' + (ajat.piirrot_kutsut[i] || '?')));
+  if (ajat.kattavuus) { const K = ajat.kattavuus, tn = Object.keys(K).sort(), kutsutut = tn.filter((f) => K[f].k > 0), nolla = tn.filter((f) => K[f].k === 0);
+    ul.push('    V8-kattavuus (KUMULATIIVINEN; lataus-ajan nimetyt kutsut mukana: tm-bus.js, tm_koti_luvut.js): ' + kutsutut.length + ' skriptiä joissa kutsuttuja nimettyjä funktioita, ' + nolla.length + ' skriptiä joissa 0');
+    kutsutut.forEach((f) => ul.push('      ' + f + ' · ' + K[f].k + '/' + K[f].f + ' funktiota: ' + K[f].kutsutut.slice(0, 12).join(', ') + (K[f].k > 12 ? ' …' : '')));
+    ul.push('      0 kutsua: ' + nolla.join(', '));
+  }
   if (ajat.globaalit) { const G = ajat.globaalit, rajat = avaus.tti_ms != null ? avaus.tti_ms : Infinity, rs = Object.keys(G).map((n) => ({ n, g: G[n] })).filter((x) => x.g.n > 0);
     const ulkoa = (x) => Object.keys(x.g.lukijat).filter((f) => f !== (A_GLOBAALI_TIEDOSTOT[x.n] || ''));   // lukija ≠ määrittelevä tiedosto (itse-init `window.X = window.X || …` ei ole kuluttaja)
     ul.push('    window.TM_*/tm*-globaalit joita LUETTIIN (ennen interaktiivista ' + (rajat === Infinity ? '—' : rajat + ' ms') + '; lukijat = tiedostot): ' + rs.filter((x) => x.g.eka <= rajat && ulkoa(x).length).length + ' kpl ulkopuolisia lukijoita');
@@ -268,7 +289,7 @@ async function main(argv, deps) {
           const estetyt = await asennaReititys(ctx, o.esta, o.reititys);
           const page = await ctx.newPage(), cdp = await ctx.newCDPSession(page); await kuristus(cdp, prof);
           const kh = s.pelaajaHaku ? kohteet[s.rooli] : null; if (s.pelaajaHaku && !(kh && kh.pelaajaId)) { virhe('  mittauskohdetta (pelaaja) ei saatu — ' + sivuAvain + ' ei mitata ilman sitä.'); await ctx.close(); await selain.close(); return 1; }
-          const url = o.url + '/' + s.tiedosto + (kh ? '#pelaaja/' + encodeURIComponent(kh.pelaajaId) + '/tanaan' : ''), kylma = await mittaaAvaus(page, cdp, url, { erittely: o.erittely, odotettuTiedosto: s.tiedosto, odotaKirjautunut: !!tila });
+          const url = o.url + '/' + s.tiedosto + (kh ? '#pelaaja/' + encodeURIComponent(kh.pelaajaId) + '/tanaan' : ''), kylma = await mittaaAvaus(page, cdp, url, { erittely: o.erittely, kattavuus: o.kattavuus, odotettuTiedosto: s.tiedosto, odotaKirjautunut: !!tila });
           if (kylma.virhe && kylma.virhe.indexOf(M.MITTAUS_EI_VALMIS) === 0) { virhe('  ✗ ' + sivuAvain + ' · ' + pAvain + ': ' + kylma.virhe + ' — mittaus keskeytetty (ei raportoida nollalukuja).'); await ctx.close(); await selain.close(); return 1; }
           if (kylma.virhe && /^uudelleenohjaus/.test(kylma.virhe)) { virhe('  ✗ ' + sivuAvain + ' · ' + pAvain + ': ' + kylma.virhe + ' — mittaus keskeytetty (väärää sivua ei mitata).'); await ctx.close(); await selain.close(); return 1; }
           if (o.esta.length) kylma.estetyt = estetyt.slice();
@@ -294,4 +315,4 @@ async function main(argv, deps) {
   return 0;
 }
 if (require.main === module) main(process.argv.slice(2)).then((c) => process.exit(c)).catch((e) => { console.error('Virhe: ' + String(e && e.message || e).split('\n')[0]); process.exit(2); });
-module.exports = { globaaliNimet, pelaajaFirebaseValmis, henkilokuntaFirebaseValmis, kirjaudu, kuristus, tarkistaLopullinenUrl, naytaUrl, haePelaajaKohde, main, erittelyTeksti, yhdistaTulokset, resurssiLista, resurssiYhteenveto, lueArgv, tarkista, estoPredikaatti, asennaReititys, mittaaAvaus, SIVUT, PROFIILIT, IKKUNA_MS };
+module.exports = { kattavuusYhteenveto, globaaliNimet, pelaajaFirebaseValmis, henkilokuntaFirebaseValmis, kirjaudu, kuristus, tarkistaLopullinenUrl, naytaUrl, haePelaajaKohde, main, erittelyTeksti, yhdistaTulokset, resurssiLista, resurssiYhteenveto, lueArgv, tarkista, estoPredikaatti, asennaReititys, mittaaAvaus, SIVUT, PROFIILIT, IKKUNA_MS };
