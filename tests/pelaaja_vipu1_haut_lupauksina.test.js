@@ -22,7 +22,7 @@ function funktio(nimi) {
   const ulos = [eka]; for (let i = 1; i < rivit.length; i++) { ulos.push(rivit[i]); if (rivit[i] === '}') break; } return ulos.join('\n');
 }
 const NIMET = ['_ennakkoId', '_ennakkoVaihe2Valmis', '_ennakkoOta', '_ennakkoKenttaLippu', '_ennakkoKaynnista', '_hakuNotif', '_hakuKalenteri', '_hakuKertyma', '_kertymaKutsu', '_hakuKehut', '_hakuKirjaukset', '_hakuLiput', '_hakuPankki',
-  '_p7LataaNotif', '_p7LataaKalenteri', '_p7KertymaHTML', '_haePerhekehu', '_alustaOmatoimi', '_p7LataaLiput', '_p7LataaSeuranPankki', '_p6KaynnistakuuntelIja', '_p6Tilaa'];
+  '_p7LataaNotif', '_p7LataaKalenteri', '_p7KertymaHTML', '_p7SailioPaivita', '_p7NotifSisalto', '_p7AikSisalto', '_haePerhekehu', '_alustaOmatoimi', '_p7LataaLiput', '_p7LataaSeuranPankki', '_p6KaynnistakuuntelIja', '_p6Tilaa'];
 const KOODI = 'var _ennakko = { id: null, p: Object.create(null) };\n' + NIMET.map(funktio).join('\n');
 
 /** Hiekkalaatikko: tynkä-db kirjaa jokaisen haun allekirjoituksen. opts: vaihe2 (alussa valmis?), epaonnistu (nimi → hylkää), lippu (julkiset.kentta). */
@@ -51,7 +51,7 @@ function luo(opts = {}) {
   ctx.tmVaihe2Valmis = () => vaihe2; ctx._asetaVaihe2 = (v) => { vaihe2 = v; };
   ctx.TM_KALENTERI_ILM = { tmKalenteriTalleta() {}, tmKalenteriKoosta: (d) => d.tapahtumat || [], tmKalenteriMuistista: () => null };
   ctx.TM_HARJOITUSKERTYMA = KERTYMA; ctx.TM_HARJOITUSKERTYMA_NAKYMA = { tmKertymaCSS: () => '', tmKertymaKevytHTML: () => '' }; ctx.TM_LIPUT = LIPUT; ctx.localStorage = {}; ctx._p7K1T = (x) => x;
-  ctx.document.getElementById = () => ({}); ctx.document.head = { appendChild() {} }; ctx.document.createElement = () => ({});
+  ctx.document.getElementById = () => null;   // ei DOM-säiliöitä → _p7SailioPaivita käyttää draw()-varapolkua (stub); aiemmin {} olisi näyttänyt säiliöt löytyneiksi ctx.document.head = { appendChild() {} }; ctx.document.createElement = () => ({});
   vm.createContext(ctx); vm.runInContext(KOODI, ctx);
   return { ctx, haut, kutsut, kuuntelijat, aja: (s) => vm.runInContext(s, ctx) };
 }

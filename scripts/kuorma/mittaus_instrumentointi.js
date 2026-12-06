@@ -167,6 +167,12 @@ function instrumentointi(a) {
     Object.defineProperty(window, 'tmVaihe2Lataa', { configurable: true, get: function () { return _v2l; }, set: function (f) { _v2l = v2Kietoutuu(f); } });
     var v2K = setInterval(function () { try { if (M.vaihe2Valmis != null || (performance.now() > 120000)) { clearInterval(v2K); return; } if (typeof window.tmVaihe2Valmis === 'function' && window.tmVaihe2Valmis()) { v2Merkitse(); clearInterval(v2K); } } catch (e) {} }, 10);
   } catch (e) { M.virheet.push('vaihe2-koukku: ' + e.message); }
+  /* Koko näkymän piirrot (Pelaaja: draw() asettaa document.body.innerHTML): M.piirrot = [performance.now() …] jokaisesta body.innerHTML-asetuksesta. Kalenteri-PR:n A/B: piirtojen määrä käynnistyksessä ennen/jälkeen (paikallinen säiliöpäivitys ei asetu body:lle). Ei muuta tuotantokoodia. */
+  M.piirrot = [];
+  try {
+    var _ih = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+    if (_ih && _ih.set) Object.defineProperty(Element.prototype, 'innerHTML', { configurable: true, enumerable: _ih.enumerable, get: _ih.get, set: function (v) { try { if (this === document.body && M.piirrot.length < 200) M.piirrot.push(Math.round(performance.now())); } catch (e) {} return _ih.set.call(this, v); } });
+  } catch (e) { M.virheet.push('piirto-koukku: ' + e.message); }
   var _fb = window.firebase;
   try { Object.defineProperty(window, 'firebase', { configurable: true, get: function () { return _fb; }, set: function (v) { _fb = v; firebaseKoukku(v); } }); } catch (e) { M.virheet.push('firebase-koukku: ' + e.message); }
   if (_fb) firebaseKoukku(_fb);
