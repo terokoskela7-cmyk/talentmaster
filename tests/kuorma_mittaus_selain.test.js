@@ -240,4 +240,23 @@ describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('mittaus · se
       expect(m.vir).toHaveLength(1); expect(m.vir[0].koodi).toBe('permission-denied');
     } finally { await selain.close(); palvelin.close(); }
   }, 60000);
+  it('Vipu 2 (§6.13): globaalien lukumittari — lukija-tiedosto, lukukerrat, asetushetki; itse-init erottuu; lukematon nimi ei kirjaudu; arvo toimii kuten ennen', async () => {
+    const SIVU_G = '<!doctype html><meta charset="utf-8"><title>g</title><h1>g</h1><script src="/lib_a.js"></script><script src="/lib_b.js"></script><script src="/lib_c.js"></script><script src="/kuluttaja.js"></script>';
+    const JS = { '/lib_a.js': 'window.TM_A = window.TM_A || { x: 1 };', '/lib_b.js': 'window.TM_B = { y: 2 };', '/lib_c.js': 'window.tmC = function () { return 3; };', '/kuluttaja.js': 'window.__tulos = [window.TM_A.x, typeof window.TM_B, window.tmC(), window.tmC()];' };
+    const palvelin = createServer((rq, rs) => { if (JS[rq.url]) { rs.setHeader('content-type', 'text/javascript'); rs.end(JS[rq.url]); } else { rs.setHeader('content-type', 'text/html'); rs.end(SIVU_G); } });
+    await new Promise((r) => palvelin.listen(0, '127.0.0.1', r)); const portti = palvelin.address().port;
+    const { chromium } = require('playwright-core'), selain = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox'] });
+    try {
+      const ctx = await selain.newContext(), page = await ctx.newPage(); await ctx.addInitScript(instrumentointi, { token: 'T', globaalit: { TM_A: 'lib_a.js', TM_B: 'lib_b.js', tmC: 'lib_c.js', TM_EI_LUETTU: 'x.js' } }); const cdp = await ctx.newCDPSession(page); await cdp.send('Network.enable');
+      const r = await S.mittaaAvaus(page, cdp, 'http://127.0.0.1:' + portti + '/', { ikkuna: 300, aikaraja: 20000 });
+      expect(await page.evaluate(() => window.__tulos)).toEqual([1, 'object', 3, 3]);   // käyttäytyminen ennallaan
+      const G = r.ajat.globaalit;
+      expect(G.TM_A.lukijat).toEqual({ 'lib_a.js': 1, 'kuluttaja.js': 1 });   // itse-init (lib_a) + kuluttaja erotettavissa tiedostosta
+      expect(G.TM_B.lukijat).toEqual({ 'kuluttaja.js': 1 }); expect(G.tmC.n).toBe(2); expect(G.tmC.lukijat).toEqual({ 'kuluttaja.js': 2 });
+      expect(G.TM_A.asetettu).toBeGreaterThanOrEqual(0); expect(G.TM_A.eka).toBeGreaterThanOrEqual(G.TM_A.asetettu - 1);
+      expect(G.TM_EI_LUETTU).toBeUndefined();
+      expect(r.virheet).toBe(0);
+      await ctx.close();
+    } finally { await selain.close(); palvelin.close(); }
+  }, 60000);
 });
