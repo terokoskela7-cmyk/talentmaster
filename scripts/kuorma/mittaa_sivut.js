@@ -36,7 +36,7 @@ const IKKUNA_MS = 2000, TIMEOUT_MS = 90000, SEURAAN_KIRJAUTUMINEN = 'TalentMaste
 function lueArgv(argv) {
   const o = { url: undefined, tunnukset: '.briefit/staging_tunnukset.txt', seura: 1, toistot: 5, profiilit: Object.keys(PROFIILIT), sivut: Object.keys(SIVUT), ulos: 'mittaus_tulokset/sivut.json', kuiva: false, erittely: false, esta: [], reititys: false, tuntematon: [] };
   (argv || []).forEach((a) => {
-    if (a === '--kuiva') o.kuiva = true; else if (a === '--erittely') o.erittely = true; else if (a === '--globaalit') { o.globaalit = true; o.erittely = true; } else if (a === '--kattavuus') { o.kattavuus = true; o.erittely = true; } else if (a === '--reititys') o.reititys = true; else if (a.indexOf('--url=') === 0) o.url = a.slice(6).replace(/\/$/, ''); else if (a.indexOf('--tunnukset=') === 0) o.tunnukset = a.slice(12);
+    if (a === '--kuiva') o.kuiva = true; else if (a === '--erittely') o.erittely = true; else if (a === '--globaalit') { o.globaalit = true; o.erittely = true; } else if (a === '--kattavuus') { o.kattavuus = true; o.erittely = true; } else if (a.indexOf('--piirrot=') === 0) o.piirrot = a.slice(10); else if (a.indexOf('--rooli=') === 0) o.rooli = a.slice(8); else if (a === '--reititys') o.reititys = true; else if (a.indexOf('--url=') === 0) o.url = a.slice(6).replace(/\/$/, ''); else if (a.indexOf('--tunnukset=') === 0) o.tunnukset = a.slice(12);
     else if (a.indexOf('--seura=') === 0) o.seura = +a.slice(8); else if (a.indexOf('--toistot=') === 0) o.toistot = +a.slice(10); else if (a.indexOf('--profiilit=') === 0) o.profiilit = a.slice(12).split(',');
     else if (a.indexOf('--sivut=') === 0) o.sivut = a.slice(8).split(','); else if (a.indexOf('--ulos=') === 0) o.ulos = a.slice(7); else if (a.indexOf('--esta=') === 0) o.esta.push(a.slice(7)); else o.tuntematon.push(a);
   });
@@ -272,7 +272,7 @@ async function main(argv, deps) {
   const tilat = {}, kohteet = {};
   try {
     for (const sivuAvain of o.sivut) {
-      const s = SIVUT[sivuAvain]; let tila;
+      const s = o.rooli && SIVUT[sivuAvain].rooli && SIVUT[sivuAvain].rooli !== 'pelaaja' ? Object.assign({}, SIVUT[sivuAvain], { rooli: o.rooli }) : SIVUT[sivuAvain]; let tila;   // --rooli=valmentaja1: realistinen joukkue-rajattu tunnus (oletus talenttivalmentaja = koko seura, pahin tapaus)
       if (s.rooli) {
         if (!(s.rooli in tilat)) {
           const t = M.kirjautumisTunnus(tunnukset, tunnusTeksti, s.rooli, o.seura);
@@ -285,7 +285,7 @@ async function main(argv, deps) {
       for (const pAvain of o.profiilit) {
         const prof = PROFIILIT[pAvain], kylmat = [], lampimat = []; let resKylma = null;
         for (let i = 1; i <= o.toistot; i++) {
-          const ctx = await selain.newContext(Object.assign({}, prof.konteksti, tila ? { storageState: tila } : {})); await ctx.addInitScript(instrumentointi, { token, erittely: o.erittely, globaalit: o.globaalit ? (A_GLOBAALI_TIEDOSTOT = globaaliNimet(path.resolve(__dirname, '..', '..'))) : null });
+          const ctx = await selain.newContext(Object.assign({}, prof.konteksti, tila ? { storageState: tila } : {})); await ctx.addInitScript(instrumentointi, { token, erittely: o.erittely, piirtoValitsin: o.piirrot || null, globaalit: o.globaalit ? (A_GLOBAALI_TIEDOSTOT = globaaliNimet(path.resolve(__dirname, '..', '..'))) : null });
           const estetyt = await asennaReititys(ctx, o.esta, o.reititys);
           const page = await ctx.newPage(), cdp = await ctx.newCDPSession(page); await kuristus(cdp, prof);
           const kh = s.pelaajaHaku ? kohteet[s.rooli] : null; if (s.pelaajaHaku && !(kh && kh.pelaajaId)) { virhe('  mittauskohdetta (pelaaja) ei saatu — ' + sivuAvain + ' ei mitata ilman sitä.'); await ctx.close(); await selain.close(); return 1; }

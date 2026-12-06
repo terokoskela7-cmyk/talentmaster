@@ -27,6 +27,13 @@ describe('erittelyTeksti: alku/loppu suhteessa vaiheeseen 2 ja cloudfunctionsiin
   });
 });
 
+describe('Master-ajon lippuja (§6.16)', () => {
+  it('--piirrot=<valitsin> ja --rooli=<rooli> luetaan; tuntemattomia ei jää', () => {
+    const o = S.lueArgv(['--sivut=master', '--erittely', '--globaalit', '--kattavuus', '--piirrot=#sDash', '--rooli=valmentaja1']);
+    expect(o).toMatchObject({ piirrot: '#sDash', rooli: 'valmentaja1', globaalit: true, kattavuus: true, erittely: true }); expect(o.tuntematon).toEqual([]);
+  });
+});
+
 describe('kattavuusYhteenveto + erittelyteksti (Vipu 2, §6.13.2)', () => {
   const tulos = [
     { url: 'https://x.web.app/lib/tm_a.js?v=abc', functions: [{ functionName: '', ranges: [{ count: 1 }] }, { functionName: 'kaytetty', ranges: [{ count: 3 }] }, { functionName: 'kayttamaton', ranges: [{ count: 0 }] }] },
@@ -52,16 +59,16 @@ describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('mittari selai
     const SIVU = `<!doctype html><title>v2</title><script>window.firebase={apps:[],app(){}};(function(){function Q(p){this.path=p}Q.prototype.get=function(){return new Promise(function(r){setTimeout(function(){r({size:1,docs:[{data:function(){return{a:1}}}]})},80)})};Q.prototype.onSnapshot=function(){return function(){}};function D(p){this.path=p;this.parent={id:'x'}}D.prototype.get=function(){return Promise.resolve({exists:true,data:function(){return{}}})};D.prototype.onSnapshot=Q.prototype.onSnapshot;firebase.firestore={Query:Q,DocumentReference:D}})();
 var valmis=false,l=null;window.tmVaihe2Valmis=function(){return valmis};window.tmVaihe2Lataa=function(){return l=l||new Promise(function(r){setTimeout(function(){valmis=true;r()},300)})};
 function _lataaX(){var Qc=firebase.firestore.Query;new Qc('seurat/s/pelaajat').get()}
-setTimeout(function(){window.tmVaihe2Lataa();_lataaX()},50);setTimeout(function(){document.body.innerHTML='<p>a</p>';document.body.firstChild.innerHTML='z';document.body.innerHTML='<p>b</p><div id="phBody"></div>';function piirraC(){document.getElementById('phBody').innerHTML='<p>c</p>'}piirraC()},120);</script><script src="/lib_x.js"></script><h1>v2</h1>`;
+setTimeout(function(){window.tmVaihe2Lataa();_lataaX()},50);setTimeout(function(){document.body.innerHTML='<p>a</p>';document.body.firstChild.innerHTML='z';document.body.innerHTML='<p>b</p><div id="phBody"></div><div id="sDash"><div id="sDashSisa"></div></div>';function piirraC(){document.getElementById('phBody').innerHTML='<p>c</p>'}piirraC();function piirraMaster(){document.getElementById('sDashSisa').innerHTML='x'.repeat(600);document.getElementById('sDashSisa').innerHTML='lyhyt'}piirraMaster()},120);</script><script src="/lib_x.js"></script><div id="sDash"><div id="sDashSisa"></div></div><h1>v2</h1>`;
     const palvelin = createServer((rq, rs) => { if (rq.url === '/lib_x.js') { rs.setHeader('content-type', 'application/javascript'); rs.end('function tmKaytettyX(){return 1}function tmKayttamatonX(){return 2}setTimeout(tmKaytettyX,100);'); return; } rs.setHeader('content-type', 'text/html'); rs.end(SIVU); });
     await new Promise((r) => palvelin.listen(0, '127.0.0.1', r)); const portti = palvelin.address().port;
     const { chromium } = require('playwright-core'), selain = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox'] });
     try {
-      const ctx = await selain.newContext(), page = await ctx.newPage(); await ctx.addInitScript(instrumentointi, { erittely: true }); const cdp = await ctx.newCDPSession(page); await cdp.send('Network.enable');
+      const ctx = await selain.newContext(), page = await ctx.newPage(); await ctx.addInitScript(instrumentointi, { erittely: true, piirtoValitsin: '#sDash' }); const cdp = await ctx.newCDPSession(page); await cdp.send('Network.enable');
       const r = await S.mittaaAvaus(page, cdp, 'http://127.0.0.1:' + portti + '/v2.html', { ikkuna: 500, aikaraja: 15000, erittely: true, kattavuus: true });
       expect(r.ajat.vaihe2_valmis).toBeGreaterThanOrEqual(340); expect(r.ajat.vaihe2_valmis).toBeLessThan(2000);
-      expect(r.ajat.piirrot.length).toBe(3); expect(r.ajat.piirrot[1]).toBeGreaterThanOrEqual(r.ajat.piirrot[0]);   // document.body + #phBody (Pelaaja draw() kirjoittaa #phBody:hyn — #1376:n mittari laski vain document.body:n = aina 0); muun elementin sisäistä ei lasketa
-      expect(r.ajat.piirrot_kutsut).toHaveLength(3); expect(r.ajat.piirrot_kutsut[2]).toMatch(/^piirraC/);   // §6.13.2: kuka piirsi (kutsupino, uusin ensin) — nimettömän ajastinfunktion piirto ei saa kaataa mittaria
+      expect(r.ajat.piirrot.length).toBe(4); expect(r.ajat.piirrot[1]).toBeGreaterThanOrEqual(r.ajat.piirrot[0]);   // document.body + #phBody (Pelaaja draw() kirjoittaa #phBody:hyn — #1376:n mittari laski vain document.body:n = aina 0); muun elementin sisäistä ei lasketa
+      expect(r.ajat.piirrot_kutsut).toHaveLength(4); expect(r.ajat.piirrot_kutsut[2]).toMatch(/^#phBody ← piirraC/); expect(r.ajat.piirrot_kutsut[3]).toMatch(/^#sDashSisa ← piirraMaster/);   // --piirrot=#sDash (Master): vain >500 merkin kirjoitus valitsimen sisällä, pieni (lyhyt) ei lasketa   // §6.13.2: kuka piirsi (kutsupino, uusin ensin) — nimettömän ajastinfunktion piirto ei saa kaataa mittaria
       expect(r.ajat.kattavuus['lib_x.js'].kutsutut).toContain('tmKaytettyX×1'); expect(r.ajat.kattavuus['lib_x.js'].kutsutut.join()).not.toMatch(/tmKayttamatonX/); expect(r.ajat.kattavuus['lib_x.js']).toMatchObject({ f: 3, k: 1 });   // vain ulkoiset skriptit (inline-sivulla ei url:ia)
       const e = Object.values(r.erittely)[0]; expect(e.a).toBeGreaterThan(0); expect(e.l).toBeGreaterThanOrEqual(e.a + 70);
       await ctx.close();
