@@ -180,7 +180,7 @@ describe('a) Pelaaja_v7 · Tekniikkaprofiili lukee pikakentistä (ei alikokoelma
     expect(d.kehityskohteet.map((z) => z.laji)).toContain('syotto');
     expect(d.trendi).toEqual({ ero: 11, parani: true });                       // tk_kokonaistulos_edellinen 101 → 90
     expect(lukuDb.db.polut, 'EI alikokoelmakyselyä renderöinnissä (§26)').toEqual([]);
-    expect(ctx.piirretty).toBe(true);
+    expect(ctx.piirretty, 'ensipiirron turha synkroninen draw() poistettu: _kaynnistaAppUI:n go(\'a1\') piirtää saman datan').toBeUndefined();
     const html = ctx.render();
     expect(html).toContain('Tekniikkaprofiili');
     expect(html).not.toContain('tulossa');

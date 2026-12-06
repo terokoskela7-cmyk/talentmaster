@@ -21,9 +21,9 @@ function funktio(nimi) {
   if ((eka.match(/\{/g) || []).length === (eka.match(/\}/g) || []).length && /\}\s*(\/\/.*|\/\*.*\*\/)?\s*$/.test(eka)) return eka;
   const ulos = [eka]; for (let i = 1; i < rivit.length; i++) { ulos.push(rivit[i]); if (rivit[i] === '}') break; } return ulos.join('\n');
 }
-const NIMET = ['_ennakkoId', '_ennakkoVaihe2Valmis', '_ennakkoOta', '_ennakkoKenttaLippu', '_ennakkoKaynnista', '_hakuNotif', '_hakuKalenteri', '_hakuKertyma', '_kertymaKutsu', '_hakuKehut', '_hakuKirjaukset', '_hakuLiput', '_hakuPankki',
+const NIMET = ['_ennakkoId', '_ennakkoVaihe2Valmis', '_ennakkoOta', '_ennakkoKenttaLippu', '_ennakkoKaynnista', '_hakuNotif', '_hakuKalenteri', '_hakuKertyma', '_kertymaKutsu', '_hakuKehut', '_hakuKirjaukset', '_hakuLiput', '_hakuPankki', '_paivaIso', '_hakuKirjausPaiva', '_ennakkoAloita',
   '_p7LataaNotif', '_p7LataaKalenteri', '_p7KertymaHTML', '_p7SailioPaivita', '_p7NotifSisalto', '_p7AikSisalto', '_haePerhekehu', '_alustaOmatoimi', '_p7LataaLiput', '_p7LataaSeuranPankki', '_p6KaynnistakuuntelIja', '_p6Tilaa'];
-const KOODI = 'var _ennakko = { id: null, p: Object.create(null) };\n' + NIMET.map(funktio).join('\n');
+const KOODI = 'var _ennakko = { id: null, p: Object.create(null) }; var _ennakkoAlku = null;\n' + NIMET.map(funktio).join('\n');
 
 /** Hiekkalaatikko: tynkä-db kirjaa jokaisen haun allekirjoituksen. opts: vaihe2 (alussa valmis?), epaonnistu (nimi → hylkää), lippu (julkiset.kentta). */
 function luo(opts = {}) {
@@ -63,27 +63,28 @@ async function kuluttajat(t) {
   t.aja('_p7KertymaHTML()'); t.aja('_p7LataaLiput()'); await odota(); if (t.aja('window._p7Liput') === true) t.aja('_p7LataaSeuranPankki()');   // kuten rA1Kentta: vain lipun ollessa päällä
   await odota(10);
 }
+const PAIVA = /kirjaukset\/\d{4}-\d\d-\d\d$/;   // päivän dokumentti: ennakkohaku (piirron _paivitaTehtyNapit kuluttaa; ei mukana kuluttajat()-apurissa, joka ei piirrä)
 const kokonaan = (t) => t.haut.concat(t.kutsut.map((k) => 'callable ' + k)).filter((x) => x !== 'unsub').sort();
 
 describe('Vipu 1 · datahaut lupauksina', () => {
   it('hakujen joukko on TÄSMÄLLEEN sama kuin ilman ennakkoa (ei tuplahakuja): 2 callablea, 1 kuuntelija, jokainen luku kerran', async () => {
     const A = luo(); A.aja("window._p7Pelaaja = { seuraId: 's1', pelaajaId: 'p1' }"); await kuluttajat(A);   // ilman ennakkoa (nykyinen käytös)
     const B = luo(); B.aja('_ennakkoKaynnista()'); await odota(); await kuluttajat(B);
-    expect(kokonaan(B)).toEqual(kokonaan(A));
+    expect(kokonaan(B).filter((x) => !PAIVA.test(x))).toEqual(kokonaan(A)); expect(B.haut.filter((x) => PAIVA.test(x)).length).toBe(1);
     expect(B.kutsut.sort()).toEqual(['europe-west1/haePelaajanKalenteri', 'europe-west1/haePelaajanKertyma']);
     expect(B.haut.filter((x) => x.indexOf('onSnapshot') === 0).length).toBe(1);
-    const gets = B.haut.filter((x) => x.indexOf('get ') === 0); expect(new Set(gets).size).toBe(gets.length);   // ei samaa hakua kahdesti
+    const gets = B.haut.filter((x) => x.indexOf('get ') === 0 && !PAIVA.test(x)); expect(new Set(gets).size).toBe(gets.length);   // ei samaa hakua kahdesti
     expect(gets.length).toBe(5); expect(gets.some((g) => /harjoitepankki/.test(g))).toBe(true);   // notif, kirjaukset, kehut, liput, pankki
   });
   it('haut lähtevät HETI (ennen kuluttajia): luvut, callablet ja kuuntelija käynnissä heti ennakon jälkeen; pankki lipun jälkeen ilman piirtoa', async () => {
     const t = luo({ vaihe2: false }); t.aja('_ennakkoKaynnista()');
-    expect(t.kutsut.length).toBe(2); expect(t.haut.filter((x) => x.indexOf('get ') === 0).length).toBe(4); await odota();
+    expect(t.kutsut.length).toBe(2); expect(t.haut.filter((x) => x.indexOf('get ') === 0).length).toBe(5); await odota();   // + päivän dokumentti
     expect(t.haut.filter((x) => /harjoitepankki/.test(x)).length).toBe(1);   // lippu → pankki ketjussa, ei odota draw():ta eikä vaihetta 2
     expect(t.haut.filter((x) => x.indexOf('onSnapshot') === 0).length).toBe(1);
   });
   it('lippu pois → harjoitepankkia EI lueta (lukukustannus), muut haut kuten ennen', async () => {
     const t = luo({ lippu: false }); t.aja('_ennakkoKaynnista()'); await odota(); await kuluttajat(t);
-    expect(t.haut.filter((x) => /harjoitepankki/.test(x)).length).toBe(0); expect(t.haut.filter((x) => x.indexOf('get ') === 0).length).toBe(4);
+    expect(t.haut.filter((x) => /harjoitepankki/.test(x)).length).toBe(0); expect(t.haut.filter((x) => x.indexOf('get ') === 0).length).toBe(5);
   });
   it('virhepolku kuten ennen: hylätty ennakkolupaus → kuluttajan catch (notif [] / kalenteri [] / kertyma null); ei unhandled rejectionia', async () => {
     const e = { notifikaatiot: 1, haePelaajanKalenteri: 1, haePelaajanKertyma: 1, kehut: 1, kirjaukset: 1 };
@@ -92,7 +93,7 @@ describe('Vipu 1 · datahaut lupauksina', () => {
       const A = luo({ epaonnistu: e }); A.aja("window._p7Pelaaja = { seuraId: 's1', pelaajaId: 'p1' }"); await kuluttajat(A);
       const B = luo({ epaonnistu: e }); B.aja('_ennakkoKaynnista()'); await odota(); await kuluttajat(B); await odota(20);
       for (const v of ['_p7Notif', '_p7Kalenteri', '_p7Kertyma']) expect(JSON.stringify(B.aja('window.' + v)), v).toBe(JSON.stringify(A.aja('window.' + v)));
-      expect(B.aja('window._p7Notif')).toEqual([]); expect(kokonaan(B)).toEqual(kokonaan(A)); expect(kasittelemattomat).toEqual([]);
+      expect(B.aja('window._p7Notif')).toEqual([]); expect(kokonaan(B).filter((x) => !PAIVA.test(x))).toEqual(kokonaan(A)); expect(kasittelemattomat).toEqual([]);
     } finally { process.off('unhandledRejection', k); }
   });
   it('kuuntelija ennen vaihetta 2: snapshot puskuriin (ei libejä), _kaynnistaAppUI-kutsu EI tilaa uudelleen vaan käsittelee puskurin kerran', async () => {
