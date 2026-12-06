@@ -130,7 +130,6 @@ describe.skipIf(!A_KAYTETTAVISSA)('ensipiirto · A (main) vs B', () => {
     expect(lueTanaan(a)).toBe(a.draws.n); expect(lueTanaan(b)).toBe(b.draws.n);
     expect(lueTanaan(a) - lueTanaan(b)).toBe(a.draws.n - b.draws.n);
     expect(b.draws.n).toBeLessThan(a.draws.n);
-    // eslint-disable-next-line no-console
     console.log('[ensipiirto A→B] koko piirrot ' + a.draws.n + ' → ' + b.draws.n + ' · kirjaukset/' + PVM + '-haut ' + lueTanaan(a) + ' → ' + lueTanaan(b));
   });
 });
