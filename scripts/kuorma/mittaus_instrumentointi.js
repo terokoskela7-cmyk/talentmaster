@@ -167,12 +167,32 @@ function instrumentointi(a) {
     Object.defineProperty(window, 'tmVaihe2Lataa', { configurable: true, get: function () { return _v2l; }, set: function (f) { _v2l = v2Kietoutuu(f); } });
     var v2K = setInterval(function () { try { if (M.vaihe2Valmis != null || (performance.now() > 120000)) { clearInterval(v2K); return; } if (typeof window.tmVaihe2Valmis === 'function' && window.tmVaihe2Valmis()) { v2Merkitse(); clearInterval(v2K); } } catch (e) {} }, 10);
   } catch (e) { M.virheet.push('vaihe2-koukku: ' + e.message); }
-  /* Koko näkymän piirrot (Pelaaja: draw() asettaa document.body.innerHTML): M.piirrot = [performance.now() …] jokaisesta body.innerHTML-asetuksesta. Kalenteri-PR:n A/B: piirtojen määrä käynnistyksessä ennen/jälkeen (paikallinen säiliöpäivitys ei asetu body:lle). Ei muuta tuotantokoodia. */
+  /* Koko näkymän piirrot (Pelaaja: draw() asettaa #phBody.innerHTML — EI document.body; ensimmäinen versio (#1376) laski vain document.body:n ja näytti aina 0): M.piirrot = [performance.now() …] jokaisesta body.innerHTML-asetuksesta. Kalenteri-PR:n A/B: piirtojen määrä käynnistyksessä ennen/jälkeen (paikallinen säiliöpäivitys ei asetu body:lle). Ei muuta tuotantokoodia. */
   M.piirrot = [];
   try {
     var _ih = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
-    if (_ih && _ih.set) Object.defineProperty(Element.prototype, 'innerHTML', { configurable: true, enumerable: _ih.enumerable, get: _ih.get, set: function (v) { try { if (this === document.body && M.piirrot.length < 200) M.piirrot.push(Math.round(performance.now())); } catch (e) {} return _ih.set.call(this, v); } });
+    if (_ih && _ih.set) Object.defineProperty(Element.prototype, 'innerHTML', { configurable: true, enumerable: _ih.enumerable, get: _ih.get, set: function (v) { try { if ((this === document.body || this.id === 'phBody') && M.piirrot.length < 200) M.piirrot.push(Math.round(performance.now())); } catch (e) {} return _ih.set.call(this, v); } });
   } catch (e) { M.virheet.push('piirto-koukku: ' + e.message); }
+  /* Vipu 2 -mittaus (§6.13): TM_- ja tm-alkuisten window-globaalien LUKU kylmässä ensipiirrossa. a.globaalit = { nimi: määrittelevä tiedosto } (mittaa_sivut: staattinen haku lib-kansion ja juuren js-tiedostoista). Jokaiselle nimelle accessor-ominaisuus window:iin ENNEN kirjastoja:
+     setter tallettaa arvon (+ asetushetki), getter kirjaa lukukerrat, 1. lukuhetken ja lukijatiedoston (pinon 1. URL-kehys getterin jälkeen). Käyttäytyminen ei muutu (arvo luetaan/asetetaan kuten ennen). M.globaalit[nimi] = { n, eka, viim, asetettu, lukijat:{tiedosto:kpl} }. */
+  M.globaalit = {};
+  try {
+    if (a && a.globaalit) Object.keys(a.globaalit).forEach(function (nimi) {
+      var arvo, asetettu = false;
+      try {
+        Object.defineProperty(window, nimi, { configurable: true, enumerable: true,
+          get: function () {
+            try {
+              var g = M.globaalit[nimi] || (M.globaalit[nimi] = { n: 0, eka: null, viim: null, asetettu: null, lukijat: {} }), t = Math.round(performance.now());
+              g.n++; if (g.eka == null) g.eka = t; g.viim = t;
+              if (g.n <= 200) { var rivit = String(new Error().stack || '').split('\n'); for (var i = 2; i < rivit.length; i++) { var m = /\/([^\/\s()?]+)(?:\?[^\s():]*)?:\d+:\d+\)?\s*$/.exec(rivit[i]); if (m) { g.lukijat[m[1]] = (g.lukijat[m[1]] || 0) + 1; break; } } }
+            } catch (e) {}
+            return arvo;
+          },
+          set: function (v) { arvo = v; try { var g = M.globaalit[nimi] || (M.globaalit[nimi] = { n: 0, eka: null, viim: null, asetettu: null, lukijat: {} }); if (g.asetettu == null) g.asetettu = Math.round(performance.now()); } catch (e) {} } });
+      } catch (e) { M.virheet.push('globaali-koukku ' + nimi + ': ' + e.message); }
+    });
+  } catch (e) { M.virheet.push('globaalit-koukku: ' + e.message); }
   var _fb = window.firebase;
   try { Object.defineProperty(window, 'firebase', { configurable: true, get: function () { return _fb; }, set: function (v) { _fb = v; firebaseKoukku(v); } }); } catch (e) { M.virheet.push('firebase-koukku: ' + e.message); }
   if (_fb) firebaseKoukku(_fb);
