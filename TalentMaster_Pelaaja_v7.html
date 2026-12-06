@@ -1295,7 +1295,7 @@ function rA1(){
    Lippu pois → rA1() ja kaikki sen lohkot TÄSMÄLLEEN ennallaan (snapshot-testi). Uusi näkymä: Viikko N + kenttä (ei asetta eikä reittiä — alue tulee K3:ssa) + osat sanoin + Tämän tueksi + Joukkueen jakso + päivän treeni
    (jakso ensin, sitten testit) + ehdolliset lohkot (ilmoitukset, aikataulu, kehu, fiilis/kuormitus kuittauksena). Ei hex-värejä, vain tokenit. */
 window._p7Liput = undefined;
-function _hakuLiput() { return window._db.collection('seurat').doc(window._seuraId || _pelaaja.seuraId).collection('liput').doc('julkiset').get(); }
+function _hakuLiput(sid) { return window._db.collection('seurat').doc(sid || window._seuraId || _pelaaja.seuraId).collection('liput').doc('julkiset').get(); }
 async function _p7LataaLiput() {
   if (_ladattu.k1liput) return;
   if (_isDemoUser || !_pelaaja || !_pelaaja.id || !window._db) return;
@@ -1315,7 +1315,7 @@ function _p7KenttaKaytossa() {
   return window._p7Liput === true;
 }
 // Seuran pankki päivän treenille: vain hyväksytty + kaytto 'koti' (Rules v3.42: kaksi yhtäsuuruusehtoa pakollisia pelaajan kyselyssä). Ladataan kerran, vain lipun ollessa päällä.
-function _hakuPankki() { return window._db.collection('seurat').doc(window._seuraId || _pelaaja.seuraId).collection('harjoitepankki').where('tila', '==', 'hyvaksytty').where('kaytto', '==', 'koti').get(); }
+function _hakuPankki(sid) { return window._db.collection('seurat').doc(sid || window._seuraId || _pelaaja.seuraId).collection('harjoitepankki').where('tila', '==', 'hyvaksytty').where('kaytto', '==', 'koti').get(); }
 async function _p7LataaSeuranPankki() {
   if (_ladattu.k1pankki) return;
   if (_isDemoUser || !_pelaaja || !window._db) return;
@@ -1953,8 +1953,7 @@ function _tekniikkaPikakentista(p) {
 async function _lataaTekniikka() {
   try {
     if (!_pelaaja) return;
-    _tekniikkaData = _tekniikkaPikakentista(_pelaaja);
-    draw();
+    _tekniikkaData = _tekniikkaPikakentista(_pelaaja);   // ei draw():ta: go('a1') seuraa heti (_kaynnistaAppUI) ja piirtää saman datan
   } catch (e) { console.warn('[tekniikka]', e.message); }
 }
 
@@ -4924,6 +4923,13 @@ function _ennakkoOta(nimi, tee) {
 }
 /** Sama sääntö kuin lib/tm_liput.js tmKenttaLippu(julkiset, null): vain boolean `kentta` ratkaisee (testi vertaa libiin). Tarvitaan, koska lib latautuu vasta vaiheessa 2. */
 function _ennakkoKenttaLippu(d) { return !!(d && typeof d.kentta === 'boolean' && d.kentta); }
+/* Lippu + pankki RINNAKKAIN pelaajadokumentin kanssa (Rules: liput/{id} → onLiputLuku → onPelaajanSeura(seuraId) = tokenin pelaajaSeuraId, ei riipu pelaajadokumentista). Lippu asetetaan heti → ensipiirto on suoraan Kenttä (ei rA1 → rA1Kentta -vaihtoa). Pankki ketjuna lippuun kuten ennen. */
+var _ennakkoAlku = null;
+function _ennakkoAloita(sid) {
+  _ennakkoAlku = null; if (_isDemoUser || !sid || !window._db || !(window._auth && window._auth.currentUser)) return;
+  try { var l = Promise.resolve(_hakuLiput(sid)), k = l.then(function (jd) { var on = _ennakkoKenttaLippu(jd && jd.exists ? jd.data() : null); if (!_ladattu.k1liput) { _ladattu.k1liput = true; window._p7Liput = on; } return on ? _hakuPankki(sid) : null; }); l.catch(function () {}); k.catch(function () {}); _ennakkoAlku = { sid: sid, liput: l, pankki: k }; } catch (e) { console.warn('[ennakko-lippu]', e && e.message); }
+}
+function _hakuKirjausPaiva() { return window._db.collection('seurat').doc(window._seuraId || _pelaaja.seuraId).collection('pelaajat').doc(_pelaaja.id).collection('kirjaukset').doc(_paivaIso()).get(); }
 function _ennakkoKaynnista() {
   try {
     var id = _ennakkoId();
@@ -4936,9 +4942,10 @@ function _ennakkoKaynnista() {
     lisaa('kertyma', _hakuKertyma);
     lisaa('kehut', _hakuKehut);
     lisaa('kirjaukset', _hakuKirjaukset);
-    var liput = lisaa('liput', _hakuLiput);
+    var _ea = (_ennakkoAlku && _ennakkoAlku.sid === _pelaaja.seuraId) ? _ennakkoAlku : null, liput = lisaa('liput', _ea ? function () { return _ea.liput; } : _hakuLiput);
+    lisaa('kirjaus_' + _paivaIso(), _hakuKirjausPaiva);   // päivän dokumentti: _paivitaTehtyNapit ottaa tämän (ei lukua vasta ensipiirrossa)
     /* Harjoitepankki: luetaan vain kun Kenttä-lippu on päällä (kuten ennen: rA1Kentta) → ketjutus liput-lupaukseen (1 dokumentti), EI spekulatiivista koko pankin lukua lipun ollessa pois (lukukustannus). Ketju on silti rinnakkain kaikkien muiden hakujen kanssa. */
-    if (liput) liput.then(function (jd) { if (_ennakko.id === id && _ennakkoKenttaLippu(jd && jd.exists ? jd.data() : null)) lisaa('pankki', _hakuPankki); }, function () {});
+    if (liput) liput.then(function (jd) { if (_ennakko.id === id && _ennakkoKenttaLippu(jd && jd.exists ? jd.data() : null)) lisaa('pankki', _ea ? function () { return _ea.pankki; } : _hakuPankki); }, function () {});
     if (window._p7Pelaaja && window._p7Pelaaja.seuraId && window._p7Pelaaja.pelaajaId) { var _hs = window._p7Pelaaja.seuraId, _hp = window._p7Pelaaja.pelaajaId; _p6KaynnistakuuntelIja(_hs, _hp); window._havEnnakko = _hs + '/' + _hp; }   // lippu VASTA kutsun jälkeen (kutsu itse tarkistaa lipun → ei ohita ensimmäistä tilausta)
   } catch (e) { console.warn('[ennakko]', e && e.message); }
 }
@@ -4993,7 +5000,6 @@ function _kaynnistaAppUI() {
   // KORTTI 1c — uusi oma ennätys: juhlaviesti kerran (tervetulon jälkeen; jos tervetulo auki → seuraavalla avauksella).
   setTimeout(function () { _naytaUusiEnnatys(); }, 1200);
 }
-
 
 /* ══════════════════════════════════════════════════════════
    Tervetulo-overlay (ensikäynnistys, Vaihe 1) — 3 korttia (Tänään/Minä/Fiilis).
@@ -5326,7 +5332,6 @@ async function _tallennaKirjaus(tyyppi, xp, kaikki, ekstra) {
   }
 }
 
-
 /* ══ HARJOITE-KIRJAUS — KOTI-näkymän 3-kerros (D/S/T) ════════════
    D = pääohjelma _luoOhjelma:sta, 70%, +60 XP, konteksti 'paivan_ohjelma'
    S = kohdennettu kehitys heikoimpaan ketjuun, 30%, +30 XP
@@ -5430,8 +5435,7 @@ async function _paivitaTehtyNapit() {
   const sid = window._seuraId || _pelaaja?.seuraId, pid = _pelaaja.id;
   if (!sid || !pid) return;
   try {
-    const snap = await window._db.collection('seurat').doc(sid)
-      .collection('pelaajat').doc(pid).collection('kirjaukset').doc(_paivaIso()).get();
+    const snap = await _ennakkoOta('kirjaus_' + _paivaIso(), _hakuKirjausPaiva);   // ennakkohaku (kerran), muuten suora luku
     if (!snap.exists) return;
     const d = snap.data() || {};
     [['D', 'dKirjausBtn'], ['S', 'sKirjausBtn'], ['T', 'tKirjausBtn']].forEach(function (p) {
@@ -5456,7 +5460,6 @@ function _naytaInfoToast(viesti) {
 
 // CLAUDE.md §17 #21: HTML onclick= vaatii window._-globaaleja
 window._kirjaaHarjoite = _kirjaaHarjoite;
-
 
 /* ══════════════════════════════════════════════════════════
    TAKAUTUVA LIIKUNTAKIRJAUS — 'jalkikateen'-tyyppi
@@ -5578,7 +5581,6 @@ async function _tallennaTakautuva() {
 }
 window._tallennaTakautuva = _tallennaTakautuva;
 
-
 /* ══ PIN-KIRJAUTUMINEN FIRESTOREEN ══════════════════════════════ */
 /* ══ PELAAJAN KIRJAUTUMINEN PALVELIMELLA (Vaihe 0 / PR 1) ═══════════════════════
    { liittoTunnus: PalloID, pin } → pelaajaKirjaudu (europe-west1, App Check) → custom token
@@ -5672,6 +5674,7 @@ function _raportoiKirjautumisvirhe(syy) {
 
 /* Oma pelaajadokumentti tokenin tunnisteilla — Rules v3.25 onPelaajaItse sallii vain tämän. */
 async function _lataaOmaPelaaja(db, seuraId, pelaajaId) {
+  _ennakkoAloita(seuraId);   // lippu + pankki dokumentin kanssa rinnakkain
   const snap = await db.collection('seurat').doc(seuraId).collection('pelaajat').doc(pelaajaId).get();
   if (!snap.exists) { _pinVirhe(T('tunnus_tai_pin_on_vaarin')); return false; }
   _pelaaja = { id: snap.id, seuraId: seuraId, ...snap.data() };
@@ -6063,7 +6066,6 @@ function _fcAsetaTavoite() {
   if (uusi != null) { localStorage.setItem(key, uusi.trim()); naytaFcOverlay(); }
 }
 
-
 async function tmFiilinki(arvo, btn) {
   // Visuaalinen palaute
   document.querySelectorAll('#fiiRow button').forEach(b => {
@@ -6133,7 +6135,6 @@ function tmJtKesto(val) {
   _tmKirjaa('kesto_min', mins);
 }
 
-
 /* ══════════════════════════════════════════════════════════
    HARJOITE-INTEGRAATIO
    harjoitelogiikka_v4.js lataa PANKKI-objektin globaaliin
@@ -6165,7 +6166,6 @@ function _paivitaEXHarjoitelogiikasta() {
     console.log('[v4] Harjoitteet ladattu PANKKI:sta:', heikoin, data.length, 'kpl');
   }
 }
-
 
 /* ═══════════════════════════════════════════════════════════
    HARJOITEPANKKI v5 — sisäänrakennettu
@@ -6382,7 +6382,6 @@ function _paivitaEXHarjoitelogiikasta() {
 let _streak = 0;
 let _streakLastDate = null;
 let _tdoneCalled   = false;
-
 
 /* ══ PERHEKEHU — vanhemman lähettämä kehu pelaajalle ═══════════════ */
 function _hakuKehut() { return window._db.collection('seurat').doc(_pelaaja.seuraId || window._seuraId).collection('pelaajat').doc(_pelaaja.id || _user?.uid).collection('kehut').orderBy('luotu', 'desc').limit(10).get(); }
