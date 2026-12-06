@@ -349,6 +349,14 @@ Mediaani ei liikkunut, koska 6 yhdeksästä A-avauksesta oli nopeita (kalenteriv
 
 **Paikanvaraus — AVOIN DESIGN-KOHTA (§6.14, ei tässä PR:ssä):** kertymä-kortti ja ilmoitus-osio puuttuvat ensipiirrosta ja ilmestyvät vastauksen jälkeen → sisältö alapuolella hyppää alas (asettelun siirtymä). Säiliöpäivitys poistaa koko ruudun uudelleenpiirron mutta ei siirtymää. Päätettävää (Tero/PM): paikanvaraus/skeleton vai riittääkö paikallinen päivitys.
 
+### 6.15 LOPPUYHTEENVETO — Pelaajan nopeutus pysäytetään tähän (Tero 6.12.2026)
+
+**Lopputulos (puhelin, Slow 4G + CPU ×4, staging, #1379:n jälkeen, Teron ajo 6.12.):** kylmä avaus **5,6 s**, **9 Firestore-lukua**, **3 koko piirtoa** (mittari `ajat.piirrot`, §6.11/§6.14). Lähtötaso ennen vipuja ~7,5 s / 12 lukua (sivut.json 25.11.). **Lattia on vaihe 2** (53 skriptiä, 426 kt gz; §6.13.2): tm_teknistaktiset, testit_indeksit, tm_konsepti_resolve ja tm_eerikkila_normit ovat ensipiirron ajonaikaisia riippuvuuksia, joten vaihetta 2 ei voi enää keventää ilman lib-jakoa; auth-alku, datahaut ja piirrot on jo viety lattiaan (vipu 1 lupaukset, #1376 säiliöpäivitys, #1379 lippu/kirjaus ennakkoon).
+
+**Mitä tehtiin (PR:t):** B2 kaksivaiheinen lataus + M2 modulaarinen SDK omalta originilta (gapi pois; §6.6–§6.8) · reCAPTCHA-järjestys (§6.9) · K2 tm_idp/tm_piirros laiskoiksi (§6.10) · vipu 1 datahaut lupauksina (§6.12) · #1376 kalenteri/kertymä/ilmoitukset säiliöpäivityksenä · #1378 mittarit (`--globaalit`, `--kattavuus`, `piirrot_kutsut`) · #1379 lippu+pankki rinnakkain dokumentin kanssa, päivän kirjaus ennakkoon, `_lataaTekniikka` ei piirrä. **Hylätty mittauksella:** vipu 2 (portitus; §6.13.2).
+
+**Backlogiin (ei nyt; `docs/BACKLOG_PELAAJA_ENSIPIIRTO.md`):** (1) Eerikkilä-normien jako (`raeKvartaali` omaan pieneen tiedostoon → loput 43,6 kt gz pois Tänään-polulta; vaatii §28-ketjun tarkistuksen), (2) taktiikkadatan jako (tm_teknistaktiset 37,5 kt gz: kaanon-data vs. Minä-kortin cue-kerros → Tänään tarvitsee vain konseptihaun), (3) Tänään-piirto ennen vaihetta 2 (kevyt ensipiirto ilman kirjastoja → TTI ei olisi sidottu vaiheen 2 loppuun).
+
 ## 7. Tuotantoon (2.12.2026) — vaiheistus oletukseksi `versiotiiviste.js`:ssä
 
 **Päätös:** A/B (§6.6) ylitti portin kaikilla kierroksilla (auth −3,2 s, interaktiivinen −1,2 s; gapi estettynä) → B2 on oletus. Sen ehdoton edellytys on M2 (§6.6: ilman gapi-estoa B2 antoi vain −0,1 s); M2 on tuotannossa (#1361), joten B2 ei enää tarvitse lippua.
