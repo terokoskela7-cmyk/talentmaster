@@ -187,7 +187,7 @@ A/B (3 vuorottelevaa kierrosta, A = main, B = K2): siirretty koko −17 kt gz (e
 
 Auth valmis ~3,3 s; pelaajadokumentti 3,9→5,0 s; **vaihe 2 valmis 5,39 s (kaikki 3 kierrosta)**; 13 lukua + `haePelaajanKalenteri` + `haePelaajanKertyma` alkavat **5,39–5,42 s** eli heti vaiheen 2 jälkeen; luvut valmiit ~5,65 s (kerran 6,64 s); harjoitepankki alkaa vasta muiden jälkeen (+0,15–0,2 s, peräkkäin); TTI 5,87 / 6,35 / 6,76 s. Ryhmät (kerran luvut 1,2 s, Kertymä-callable kerran 0,85 s) selittyvät backendin vastausajoilla, EI käynnistyksellä. Johtopäätös: haut odottavat vaihetta 2 (`_kaynnistaAppUI`-portti) vaikka auth ja pelaajadokumentti ovat tiedossa 0,4–2,1 s aiemmin → vipu 1.
 
-### 6.12 Vipu 1: datahaut lupauksina heti pelaajadokumentin jälkeen (PR "pelaaja-vipu1-haut-lupauksina", 5.12.2026) — TOTEUTETTU, A/B Teron ajettavana
+### 6.12 Vipu 1: datahaut lupauksina heti pelaajadokumentin jälkeen (PR "pelaaja-vipu1-haut-lupauksina", 5.12.2026) — TOTEUTETTU, A/B ajettu (§6.12.1)
 
 **Muutos** (`TalentMaster_Pelaaja_v7.html`): `_ennakkoKaynnista()` (kutsutaan `_lataaOmaPelaaja`ssa pelaajadokumentin luvun jälkeen, ENNEN `_kaynnistaAppUI`ta — ei mitään ennen authia/pelaajadokumenttia, joten pelaajadokumentin 1 s:n kaistakilpailu ei pitene) käynnistää raakahaut lupauksina: notifikaatiot, kirjaukset (60), kehut, liput, `haePelaajanKalenteri`, `haePelaajanKertyma`, havainto-kuuntelija; harjoitepankki ketjutettuna lippu-lupaukseen. Kuluttajat (`_p7LataaNotif`, `_p7LataaKalenteri`, `_p7KertymaHTML`, `_haePerhekehu`, `_alustaOmatoimi`, `_p7LataaLiput`, `_p7LataaSeuranPankki`) ottavat SAMAN lupauksen `_ennakkoOta(nimi, tee)`:lla (kerran, poistuu rekisteristä; rekisterissä ei lupausta → hakee itse kuten ennen). Rekisterissä on vain raaka verkkohaku — tulosten käsittely (libit) tapahtuu kuluttajassa kuten ennen, eli vaiheen 2 jälkeen. Muuttumatonta: `_kaynnistaAppUI`n vaiheen 2 -portti, `draw()`-portti, piirtojärjestys.
 
@@ -198,6 +198,81 @@ Auth valmis ~3,3 s; pelaajadokumentti 3,9→5,0 s; **vaihe 2 valmis 5,39 s (kaik
 - **Rajaus:** vain `_kaynnistaAppUI`n käynnistyshaut. Piirtopolun omat haut (esim. `kirjaukset/<pvm>` `_paivitaTehtyNapit`, viestit, viikkokatsaukset, kausi-/kaaviodokumentit) eivät kuulu tähän — ne riippuvat DOM-tilasta/näkymästä; jos erittely osoittaa niiden olevan seuraava pullonkaula → oma vipu.
 
 **A/B (Tero):** A = nykyinen main kuorma-b:hen (kuorma), B = PR-haara kuorma-b:hen. `mittaa_sivut.js --erittely --sivut=pelaaja --profiilit=puhelin`. Katso: lukujen alku (`[alku … v2±…]` — odotus: alku ennen v2:ta, `v2-…`), lukumäärä 14 / 2 callablea, TTI, ettei pelaajadokumentin luku (3,9→5,0 s) pidentynyt. Tulokset kirjataan §6.12.1:een; vipu 2 (vaiheen 2 keventäminen) päätetään vasta niiden jälkeen.
+
+#### 6.12.1 A/B 5.12.2026 (Tero, `mittaus_tulokset/ab_2026-12-05T16-26-21`, A = main, B = PR #1374, kuorma-b, puhelin) — MITATTU
+
+- **Interaktiivinen (mediaani) 5985 → 5588 ms (−0,4 s)**; kierroskohtaiset erot −0,86 / −0,19 / −0,64 s (kaikilla kierroksilla B nopeampi).
+- **Lukumäärä 14 = 14** (A = B), 2 callablea molemmilla: ei tuplahakuja.
+- **Callablet alkavat ~4,97 s:ssa** (A: ~5,40 s; = pelaajadokumentin valmistuminen), **vaihe 2 valmis ~5,44 s**, **TTI ≈ v2 + 0,1 s → vaihe 2 on nyt lattia** B:n nopeilla avauksilla.
+- B:n hitaat avaukset (6,37 / 6,21 s): `haePelaajanKalenteri` vastasi 1,0–1,3 s:ssa ja mittarin TTI odottaa sitä (ks. §6.14: ensipiirto EI odota kalenteria; TTI-mittari odottaa kalenterivastauksen aiheuttamaa uudelleenpiirtoa).
+- Johtopäätös: vipu 1 toimi ennustetusti (haut ennen v2:ta, ei lisälukuja). Seuraavat rajoitteet: (1) vaihe 2 (§6.13), (2) kalenterivastauksen jälkeinen koko näkymän uudelleenpiirto (§6.14).
+
+### 6.13 Vipu 2: vaihe 2 kevyemmäksi — EHDOKASLISTA (EI TOTEUTETTU; PM + Tero hyväksyvät ennen koodia), 5.12.2026
+
+**Lähtötilanne (mitattu/laskettu).** Vaihe 2 = 53 skriptiä, **1395 kt raw / 426 kt gz** (gzip -9; `scripts/pelaaja_vaihe2.js`:n `vaihe2()`-suodatin, tm_idp + tm_piirros jo K2:ssa laiskoja). Vaihe 2 valmis 5,44 s; pelaajadokumentti valmis ~5,0 s; vipu 1:n jälkeen TTI ≈ v2 + 0,1 s.
+
+**Katto (rehellinen).** TTI ei voi mennä pelaajadokumentin valmistumisen (~5,0 s) + piirron alle. Nykyinen v2 5,44 s → suora hyöty on **enintään ~0,4 s**, jos v2 saadaan ≤ 5,0 s:iin. K2:n mittaama suhde: −17 kt gz → −0,15 s (~9 ms/kt gz; kaistamalli §6.4: 165 kt/s ≈ 6 ms/kt + jäsennys/ajo). 0,44 s vaatii siis karkeasti **50–75 kt gz** ulos vaiheesta 2. Mahdollinen lisähyöty (HYPOTEESI, ei mitattu): vaiheen 2 lataus kilpailee samasta kaistasta kuin auth + pelaajadokumentti (dokumentin luku 1 s, §6.11.1) → pienempi vaihe 2 voi lyhentää myös sitä.
+
+**Menetelmä ja sen rajat.** Staattinen viittausanalyysi (`TalentMaster_Pelaaja_v7.html`:n ylätason funktiot, saavutettavuus `rA1`/`rA1Kentta`/`_kaynnistaAppUI`/`_lataaOmaPelaaja`/`rTabs` -lähtöjen mukaan, `draw`/`go`/`bind`/`rMina`/`rMeista`/`rValinta` ei-läpikäytävät) kirjastoittain: onko mikään Tänään-/käynnistyspolun funktio viittaa kirjaston julkisiin nimiin. Analyysi yliarvioi saavutettavuuden (onclick-merkkijonot, `_p7LataaTavoite`-ketju) ja aliarvioi kirjastojen välisen ajonaikaisen riippuvuuden → se antaa **ehdokkaat, ei totuutta**. Totuus mitataan toteutuksen 1. vaiheessa: getter-vakoilu `window.TM_*`/`tm*`-globaaleille kylmässä ensipiirrossa (Playwright, `--erittely`-ajon rinnalla) → vain mitatusti ensipiirrossa käyttämättömät portitetaan.
+
+**Taso A — ei viittauksia Tänään-/käynnistyspolulta, ei Tänään-polun kirjaston riippuvuutta (korkea varmuus): 8 tiedostoa, 82,8 kt raw / ~29,6 kt gz**
+
+| kirjasto | gz kt | kuluttaja |
+|---|---|---|
+| tm-bus.js | 6,5 | ei viittauksia pääskriptissä (varmistettava: muut sivut/ylätason koodi) |
+| tm_kaavio_render.js | 5,0 | `_p7KaavioHTML/_p7KaavioPiirra` (Minä/konsepti; `draw()` kutsuu `_p7KaavioPiirra` typeof-vartioituna) |
+| tm_havaintohistoria.js | 4,7 | vain tm_tekija_nimi |
+| tm_kaavio_policy.js | 4,5 | kaaviovalinta |
+| tm_idp_pelaaja.js | 3,8 | ei viittauksia |
+| tm_kortti_rubriikit.js | 2,5 | ei viittauksia |
+| tm_kaavio_konsepti.js | 1,6 | `_p7KaavioHTML` |
+| tm_tekija_nimi.js | 1,1 | `_p7TekijaNimi` |
+
+**Taso B — kuluttajat ovat Minä-/Meistä-näkymissä tai modaaleissa, mutta ketju käynnistysfunktioista (`_p7LataaTavoite`, `_fcKorttiData`, `_p7TaitoNimi`) kulkee niiden kautta → vaatii mittauksen ja `varmista()`-portin kuluttajille: 14 tiedostoa, 410,3 kt raw / ~114,6 kt gz**
+
+| kirjasto | gz kt | huomio |
+|---|---|---|
+| tm_teknistaktiset.js | 37,5 | `tmTtPelaaja` (Minä/konsepti); `_p7TaitoNimi` käyttää `TM_TT_YOUTH`:ia → portti taitonimen ympärille |
+| docs/testit_indeksit.js | 20,9 | `TM_TESTIT` vain Minä/tekniikka-kortit; tm_eerikkila_normit mainitsee → varmista ajonaikainen riippuvuus |
+| tm_kehityskaari.js | 17,4 | Minä-kehityskaari; riippuu pelialy/alusta/ennatykset |
+| tm_pelialy_yksilo.js + tm_adar_rubriikki.js | 9,7 + 2,8 | `rAdar`, `_fcKorttiData` (FIFA-kortti-overlay) |
+| tm_konsepti_resolve.js + tm_tt_sv_valinta.js | 5,6 + 2,1 | konseptinimet/kaanon |
+| tm_ennatykset.js + tm_alusta.js | 5,5 + 2,2 | `_ennRivit` |
+| tm_idp_pelaaja_dok.js | 3,2 | `_p7LataaTavoite`/`_tallennaSitoumus` (K2:n tmVaihe2Idp-ketju) |
+| tm_d3_itsearvio.js, tm_kotiharjoitteet.js, tm_taito_nimi.js, tm_merkki_nakyma.js | 2,5 / 2,1 / 1,6 / 1,5 | Minä-osiot |
+
+**Yhteensä A + B ≈ 144 kt gz (34 % vaiheesta 2) / 493 kt raw.** Arvio ms-säästöstä (9 ms/kt gz, K2:n mittaama; 6 ms/kt kaistamalli): taso A **~0,18–0,27 s** vaiheessa 2, A+B **~0,9–1,3 s** vaiheessa 2. **Tästä TTI:hin näkyy enintään ~0,4 s** (katto yllä) — A+B ylittää kattoon tarvittavan 50–75 kt gz selvästi, joten **riittää todennäköisesti tason A + B:n suurimmat (teknistaktiset 37,5 + testit_indeksit 20,9 = 58,4 kt gz → ~0,35–0,5 s vaiheessa 2)**; kehityskaari/pelialy jatkoon vain jos mittaus osoittaa tarvetta.
+
+**Ei portitettavissa (Tänään-polulla tai pelaajapolun ajonaikainen riippuvuus):** harjoitelogiikka_v4 (74,8 gz; `_laskeStage` jo `_kaynnistaAppUI`ssa, rA1), tm_eerikkila_normit (43,6; `raeKvartaali` rA1/rA1Kentta — vain yksi funktio, lib-jako olisi oma työ), tm-microcycles (16,7; harjoitelogiikan/viikon riippuvuus), tm_tukitavoitteet/tm_joukkuejakso/tm_taman_tueksi/tm_reitin_valinta/tm_tanaan_kentta/tm_kentta*/tm_viikon_osa/tm_viikko (Kenttä-näkymä), tm_phv_tila, tm_koti_luvut/tm_normisto/tm_tekniikka/tm_fyysinen/tm_joukkuesaanto/tm_testipaiva (**§28-kypsyysvahdin ketju — EI kosketa**), tm_kalenteri_*/tm_ilmoitus_lista/tm_harjoituskertyma* (Tänään: aikataulu, ilmoitukset, kertymä), tm_why_lauseet, tm_liput, tm_kielletyt.
+
+**Toteutusehdotus (K2-malli, ei vielä koodia).**
+1. `LAISKAT`-listaan uusi ryhmä (esim. `muu` / `mina`) → `window.tmVaihe2Mina()`: lataa vaiheen 2 jälkeen järjestyksessä, kerran; epäonnistuminen → `false`, ei välimuistia (kuten `tmVaihe2Idp`).
+2. Jokainen kuluttaja varmistaa portin ennen käyttöä (`_p7MinaVarmista`): epäonnistuminen → ohjetoast (uusi i18n-avain, sv tyhjänä PM:n palautukseen — kuten K2), ei hiljaista paluuta, ei paikallista tallennusta.
+3. **§28 fail-closed:** kypsyysvahdin ketjuun (`tm_koti_luvut`, `tm_normisto`, `tm_tekniikka`, `tm_fyysinen`, `tm_joukkuesaanto`, `tm_testipaiva`, `tm_idp`) ei kosketa; portin takana vain sisältö, joka ei ohita vahtia. Puuttuva portitettu kirjasto = sisältöä ei näytetä (ei "ei estetty").
+4. Vartija-testi (kuten `pelaaja_k2_idp_laiska.test.js`): jokainen portitetun kirjaston globaaliviittaus pääskriptissä on tunnetussa porttifunktiossa; deploy-muotoinen testi (kirjasto EI vaiheen 2 listalla, on `LAISKAT`issa).
+5. A/B: vaihe 2 valmis + TTI + pelaajadokumentin lukuaika (kaistahypoteesi).
+6. Mittaus ensin: getter-vakoilu kylmällä ensipiirrolla → lista käyttämättömistä; portitetaan vain ne.
+
+**Päätettävää (PM + Tero):** (a) mukaan vain taso A (~30 kt gz, ~0,2 s vaiheessa 2, matala riski) vai A + B:n suurimmat (teknistaktiset + testit_indeksit, ~88 kt gz yhteensä A:n kanssa)? (b) hyväksytäänkö, että Minä-välilehden ensiavaus voi viivästyä portin latauksen verran (ensimmäinen avaus; näytetään "Ladataan…")? Suositus: A + teknistaktiset + testit_indeksit, mittauksen jälkeen.
+
+### 6.14 Kalenteri ja ensipiirto — SELVITYS (luettu koodista, ei mitattu; ei koodia vielä), 5.12.2026
+
+**Odottaako Tänään-näkymä kalenteria ennen piirtoa? EI.** `_p7AikatauluHTML()` palauttaa `window._p7Kalenteri === null` -tilassa paikanpitäjän `T('ladataan_aikataulua')` ("Ladataan aikataulua…", pieni harmaa teksti) ja kertymä-kortti (`_p7KertymaHTML`) ja ilmoitus-osio (`_p7NotifHTML`) palauttavat `''` kunnes data on. Ensipiirto ei siis blokkaa kalenterin callablea; piirto on portitettu vain vaiheeseen 2 (`draw()`/`_kaynnistaAppUI`-portti) ja kieleen.
+
+**Miksi kalenterin hitaus silti näkyy mittarissa.** Kun vastaus tulee, koodi piirtää KOKO näkymän uudelleen (`body.innerHTML = …`): `_p7LataaKalenteri` → `_rerender()` → `draw()` **ja** `_kaynnistaAppUI`:n `.then(draw)` = **2 koko piirtoa per kalenterivastaus**; sama notif (`draw()` + `.then(draw)` = 2) ja kertymä (`.then(draw)` = 1). Startissa siis jopa **5 koko piirtoa** vastausten saapuessa eri aikoihin. Jokainen on rA1Kentta/rA1:n täysi rakennus + `bind()` + `_paivitaTehtyNapit` (+ `kirjaukset/<pvm>`-luku) → CPU-aktiivisuus siirtää TTI-mittarin "rauhoittunut"-hetkeä vastauksen mukana (B:n hitaat avaukset 6,2–6,4 s: ARVIO — kalenterivastaus 1,0–1,3 s + sen laukaisemat piirrot; piirtojen osuutta ei ole vielä mitattu). Lisäksi ilmoitus-rivit riippuvat kalenterista (`tmIlmoitusRivi(n, _p7Kalenteri, …)` piilottaa päättyneen tapahtuman muistutuksen) → ilmoitus voi vilahtaa ennen kalenteria ja kadota sen jälkeen.
+
+**Mitä käyttäjä näkee nyt kalenterin latautuessa:** Tänään-näkymä on kokonaan piirretty heti v2:n jälkeen; aikataulu-osion kohdalla "Ladataan aikataulua…". Kertymä-kortti ja ilmoitus-osio puuttuvat kokonaan (ei paikanvarausta) → kun ne tulevat, sisältö alapuolella **hyppää alaspäin** (asettelun siirtymä) ja koko ruutu rakennetaan uudelleen (vieritys/fokus/animaatiot nollautuvat; vastausten välillä 1–3 ylimääräistä uudelleenpiirtoa).
+
+**Ehdotus (omaan PR:ään, EI vielä koodattu):** PAIKALLINEN päivitys K1c/3-periaatteella (kuten `_p7NotifKuittaa`: rivi poistuu paikallaan, ei `draw()`):
+1. Aikataulu-, kertymä- ja ilmoitus-osiot saavat vakaat säiliöt (`<div id="p7Aik">` / `p7Kert` / `p7Ilm`), joiden sisältö renderöidään samoilla funktioilla.
+2. Vastauksen saapuessa: jos näkymä on Tänään (`_sc==='main'`, `_tab` ≠ mina/meista) ja säiliö on DOMissa → vaihdetaan vain säiliön `innerHTML` (+ vain osion tarvitsemat kuuntelijat; inline-`onclick`-osiot eivät tarvitse `bind()`ia) — EI `draw()`. Muuten (säiliötä ei ole / eri näkymä) → vanha `draw()`-polku (= ennallaan, turvallinen).
+3. Poistetaan tuplapiirto (`_rerender` + `.then(draw)` → yksi paikallinen päivitys).
+4. Ilmoitusosio päivitetään samassa vaiheessa kalenterin kanssa (riippuvuus), ettei vilahdusta synny.
+5. Paikanvaraus: kertymä-kortille ja ilmoituksille ei lisätä uutta paikanvarausta ennen kuin Tero/PM päättää (se muuttaisi ensipiirron ulkoasua; ilman sitä asettelun siirtymä jää — mutta tapahtuu ilman koko ruudun uudelleenpiirtoa).
+6. Testit: (a) kalenterivastaus ei kutsu `draw()`:ta Tänään-näkymässä (laskuri), (b) säiliön sisältö = sama kuin täysi piirto, (c) näkymä vaihtunut vastausta odottaessa → `draw()`-fallback, (d) virhepolku (hylätty callable → `[]`/muistista) ennallaan, (e) `K1c/3`-periaate: `_p7NotifKuittaa`-testit ennallaan.
+7. Mittaus: A/B `--erittely` + uusi laskuri `ajat.piirrot` (kuinka monta `draw()`-kutsua / `body.innerHTML`-asetusta ennen TTI:tä).
+
+**Odotus:** ensipiirto ei muutu (se ei odota kalenteria); TTI-mittari ei enää seuraa kalenterivastauksen hintaa (−0,5…0,8 s hitailla avauksilla) ja käyttäjälle kalenterin saapuminen ei enää pyyhi koko ruutua. **Päätettävää:** onko kertymä-/ilmoitus-osioiden asettelun siirtymälle tehtävä jotain (paikanvaraus/skeleton) vai riittääkö paikallinen päivitys.
 
 ## 7. Tuotantoon (2.12.2026) — vaiheistus oletukseksi `versiotiiviste.js`:ssä
 
