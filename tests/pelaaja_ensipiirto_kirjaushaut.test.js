@@ -25,7 +25,7 @@ function funktio(src, nimi) {
 const KAIKKI = ['draw', '_paivitaTehtyNapit', '_merkitseNappiTehdyksi', '_paivaIso', '_ennakkoId', '_ennakkoOta', '_hakuKalenteri', '_hakuKertyma', '_kertymaKutsu', '_hakuNotif', '_hakuKirjaukset', '_p7LataaKalenteri', '_p7LataaNotif',
   '_p7KertymaHTML', '_p7AikatauluHTML', '_p7NotifHTML', '_p7Kuitatut', '_p7KuittausTunniste', '_alustaOmatoimi', '_treeniPaivaIdt', '_laskeStreak', '_kaynnistaAppUI'];
 const VALINNAISET = ['_p7SailioPaivita', '_p7AikSisalto', '_p7NotifSisalto', '_hakuKirjausPaiva'];   // vain B:ssä
-const PVM = '2026-12-06';
+const PVM = (() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })();   // tämä päivä (paikallinen, kuten _paivaIso) — ei kovakoodattua: testi kaatui heti seuraavana päivänä (#1379)
 
 /** Sisällön rajat <div id="x">…</div>:n sisällä (syvyyslaskenta). */
 function rajat(h, id) {
