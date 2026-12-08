@@ -21,12 +21,12 @@ describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('K35-6f · har
     try {
       for (const koko of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
         const sk = await selain.newContext({ viewport: koko }), p = await sk.newPage(), k = JSON.stringify(KERTYMA);
-        await p.goto('file://' + sivu(MASTER, JUURI, { rooli: 'valmentaja', kutsu: 'window.__kerty=' + k + ';window.TM_HARJOITUSKERTYMA.tmKertymaLueKooste=function(){return Promise.resolve(window.__kerty)};window.TM_HARJOITUSKERTYMA.tmKertymaLueJoukkue=function(){return Promise.resolve({pelaajia:3,ohjattuPros:62,alle70:[0]})};var c=document.createElement("div");c.id="_mKertymaCard";document.body.appendChild(c);_mKertymaTayta({id:"p1"});_mKertymaPulssi();' }));
+        await p.goto('file://' + sivu(MASTER, JUURI, { rooli: 'valmentaja', kutsu: 'window.__kerty=' + k + ';window.TM_HARJOITUSKERTYMA.tmKertymaLueKooste=function(){return Promise.resolve(window.__kerty)};window.TM_HARJOITUSKERTYMA.tmKertymaLueJoukkue=function(){return Promise.resolve({pelaajia:3,ohjattuPros:62,alle70:[0]})};var c=document.createElement("div");c.id="_mKertymaCard";document.body.appendChild(c);_mKertymaTayta({id:"p1"});_ws="pulse";_mKertymaPulssi();' }));
         await p.waitForSelector('#probe-out', { state: 'attached' }); await p.waitForFunction(() => document.querySelector('#_mKertymaCard .hk') && document.querySelector('#pulseKertyma .hk-rivi'));
         const t = await p.locator('#_mKertymaCard').innerText(); expect(t).toMatch(/Joukkueharjoitukset\s*\d+\/\d+/); expect(t).toMatch(/Aamutreenit\s*1\/1/); expect(t).toMatch(/Omatoimiset\s*2/); expect(t).toMatch(/Poissa ilmoitettu: 1 sairas/);
         expect(await p.locator('#_mKertymaCard .hk-pv').count()).toBe(12);
         const pu = await p.locator('#pulseKertyma').innerText(); expect(pu).toContain('Ohjattu läsnäolo'); expect(pu).toContain('62 %'); expect(pu).toContain('Seurataan');
-        expect(await p.evaluate(() => typeof _mKertymaTayta + typeof _mKertymaPulssi)).toBe('functionfunction');
+        expect(await p.evaluate(() => typeof _mKertymaTayta + typeof _mKertymaPulssi)).toBe('functionfunction');   // Pulssi-rivi piirretään vain Pulssi-näkymässä (_ws='pulse', koosteet laiskoja 8.12.)
         expect(await p.evaluate(() => getComputedStyle(document.querySelector('#_mKertymaCard .hk-o')).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
         expect(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
         await sk.close();
