@@ -107,7 +107,7 @@ describe('joukkue ja valmentaja', () => {
     const t = laske({ joukkueet: [aktiivinen('bl', { laskutus_vastuuvalmentaja_ok: true }), aktiivinen('x', { laskutus_vastuuvalmentaja_ok: 'true' })], kayttajat: [], pelaajat: [...pelaajia('bl', 15), ...pelaajia('x', 3)] });
     expect(rivi(t, 'bl')).toMatchObject({ vastuuvalmentaja: true, vastuuvalmentaja_sa: true, valmentajia: 0, summa_snt: 1500, varoitukset: [] });
     expect(rivi(t, 'x')).toMatchObject({ vastuuvalmentaja: false, summa_snt: 0 }); expect(t.varoitukset.ilman_valmentajaa).toEqual(['x']);
-    expect(L.tmLaskutusCsv([t], {}).split('\n').find((r) => r.includes(';BL;'))).toContain(';aktiivinen;kyllä (SA);');
+    expect(L.tmLaskutusCsv([t], {}, { kaikki: true }).split('\n').find((r) => r.includes(';BL;'))).toContain(';aktiivinen;kyllä (SA);');
     const t2 = laske({ joukkueet: [aktiivinen('bl', { laskutus_vastuuvalmentaja_ok: true })], kayttajat: [valm('bl')], pelaajat: [] });
     expect(rivi(t2, 'bl')).toMatchObject({ vastuuvalmentaja: true, vastuuvalmentaja_sa: false });
   });
@@ -145,11 +145,11 @@ describe('apurit ja CSV', () => {
     expect(L.tmLaskutusKk(new Date('2026-11-30T22:30:00Z'))).toBe('2026-12'); expect(L.tmLaskutusKk('2026-11-05')).toBe('2026-11'); expect(L.tmLaskutusKk('2026-11-30T22:30:00.000Z')).toBe('2026-12'); expect(L.tmLaskutusKk('x')).toBeNull();
     expect(() => laske({ kk: '11/2026', joukkueet: [], pelaajat: [] })).toThrow(/YYYY-MM/);
   });
-  it('CSV: ; erotin, desimaalipilkku, joukkue + lisenssi + yhteensä; lainausmerkit escapetaan', () => {
+  it('CSV kaikki joukkueet: ; erotin, desimaalipilkku, joukkue + lisenssi + yhteensä; lainausmerkit escapetaan (+ tunnistesarakkeet, CSV v2)', () => {
     const t = laske({ joukkueet: [aktiivinen('a', { nimi: 'P13; "Blå"' })], kayttajat: [valm('a')], pelaajat: pelaajia('a', 30) });
-    const c = L.tmLaskutusCsv([t], { s: 'Sibbo-Vargarna' }).trim().split('\n');
-    expect(c[0]).toBe('kuukausi;seura;joukkue;tila;vastuuvalmentaja;peruste;maksulliset;suostumukselliset;koko_lista;alle_10v;ika_puuttuu;ilman_suostumusta;katto;summa_eur;alv_pct');
-    expect(c[1]).toBe('2026-11;Sibbo-Vargarna;"P13; ""Blå""";aktiivinen;kyllä;suostumus;30;30;30;0;0;0;kyllä;25,00;0');
-    expect(c[2]).toBe('2026-11;Sibbo-Vargarna;SEURALISENSSI;;;;;;;;;;;80,00;0'); expect(c[3]).toBe('2026-11;Sibbo-Vargarna;YHTEENSÄ;;;;;;;;;;;105,00;0');
+    const c = L.tmLaskutusCsv([t], { s: 'Sibbo-Vargarna' }, { kaikki: true }).trim().split('\n'), tn = ';tallennettu snapshot;;;;2026-11;suostumus;0;0';
+    expect(c[0]).toBe('kuukausi;seura;joukkue;tila;vastuuvalmentaja;peruste;maksulliset;suostumukselliset;koko_lista;alle_10v;ika_puuttuu;ilman_suostumusta;katto;summa_eur;alv_pct;lahde;laskettu;tapa;myohassa;sopimus_alkaen;laskentaperuste;syntymavuosi_puuttuu_n;ilman_valmentajaa_n');
+    expect(c[1]).toBe('2026-11;Sibbo-Vargarna;"P13; ""Blå""";aktiivinen;kyllä;suostumus;30;30;30;0;0;0;kyllä;25,00;0' + tn);
+    expect(c[2]).toBe('2026-11;Sibbo-Vargarna;SEURALISENSSI;;;;;;;;;;;80,00;0' + tn); expect(c[3]).toBe('2026-11;Sibbo-Vargarna;YHTEENSÄ;;;;;;;;;;;105,00;0' + tn);
   });
 });
