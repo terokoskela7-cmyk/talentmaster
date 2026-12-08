@@ -68,6 +68,8 @@ describe('näkymä (ajo)', () => {
     let tiedosto = null; const e = env(mockDb(d), { lataaTiedosto: (n, s) => { tiedosto = { n, s }; } }), v = A.tmLaskutusAdmin(e); v.render(); await v.tallennetut();
     expect(e.alue()._s.innerHTML).toContain('1 seuraa'); expect(e.alue()._s.innerHTML).not.toContain('laskutusVaihdaTila');   // snapshot ei muokattava
     v.csv(); expect(tiedosto.n).toBe('laskutus_2026-11.csv'); expect(tiedosto.s.charCodeAt(0)).toBe(0xFEFF); expect(tiedosto.s).toContain('Sibbo-Vargarna;YHTEENSÄ');
+    expect(tiedosto.s.split('\n')[0]).toMatch(/^﻿kuukausi;seura;rivi;maksulliset;a_hinta_eur;/);   // CSV v2: oletus = laskurivit
+    v.csvKaikki(); expect(tiedosto.n).toBe('laskutus_2026-11_kaikki.csv'); expect(tiedosto.s.charCodeAt(0)).toBe(0xFEFF); expect(tiedosto.s.split('\n')[0]).toMatch(/;joukkue;tila;vastuuvalmentaja;/);
   });
 });
 
@@ -108,7 +110,7 @@ describe('Admin-kytkentä', () => {
   it('skriptit, valikko, case ja globaalit', () => {
     expect(H).toContain('<script src="lib/tm_laskutus.js"></script><script src="lib/tm_laskutus_admin.js"></script>');
     expect(H).toContain("vaihdaNakyma('laskutus',this)"); expect(H).toContain("case 'laskutus':   _lask().render();");
-    for (const f of ['laskutusTilanneNyt', 'laskutusTallennetut', 'laskutusVaihdaTila', 'laskutusCsv', 'laskutusVarapolku']) expect(H).toContain('window.' + f + ' =');
+    for (const f of ['laskutusTilanneNyt', 'laskutusTallennetut', 'laskutusVaihdaTila', 'laskutusCsv', 'laskutusCsvKaikki', 'laskutusVarapolku']) expect(H).toContain('window.' + f + ' =');
     expect(H.indexOf('lib/tm_joukkue.js')).toBeLessThan(H.indexOf('lib/tm_laskutus.js'));
     expect(H).toContain('kutsu: (n) => functions.httpsCallable(n)'); expect(H).toMatch(/const functions = firebase\.app\(\)\.functions\('europe-west1'\)/);
   });
