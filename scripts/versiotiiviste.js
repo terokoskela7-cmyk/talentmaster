@@ -215,6 +215,10 @@ function laske(juuri) {
       const PV2 = require('./pelaaja_vaihe2.js'), b = PV2.muunna(valmis, { paaskripti: lohkoIrrotetut.map((l) => l.js).join('\n'), lukija: (pol) => { const q = path.join(juuri, pol); return fs.existsSync(q) ? fs.readFileSync(q, 'utf8') : null; } });
       if (b.virhe) virheet.push(sivu + ': ' + b.virhe); else if (b.tiedosto) { valmis = b.html; tiedostot[b.tiedosto.nimi] = b.tiedosto.js; rivi[b.tiedosto.nimi] = b.tiedosto.t; }
     }
+    if (process.env.TM_MASTER_VAIHE2 !== '0' && sivu === 'TalentMaster_Master_v16.html') {   // Master: kaksivaiheinen lataus OLETUKSENA (B2, ei preloadia), ks. scripts/master_vaihe2.js. TM_MASTER_VAIHE2=0 = vain diagnostiikkaan (A-muoto)
+      const MV2 = require('./master_vaihe2.js'), b = MV2.muunna(valmis, { paaskripti: irrotettu ? irrotettu.js : '', lukija: (pol) => { const q = path.join(juuri, pol); return fs.existsSync(q) ? fs.readFileSync(q, 'utf8') : null; } });
+      if (b.virhe) virheet.push(sivu + ': ' + b.virhe); else if (b.tiedosto) { valmis = b.html; tiedostot[b.tiedosto.nimi] = b.tiedosto.js; rivi[b.tiedosto.nimi] = b.tiedosto.t; }
+    }
     raportti.sivut[sivu] = rivi;
     if (irrotettu || alkuIrrotettu || lohkoIrrotetut.length || valmis !== fs.readFileSync(path.join(juuri, sivu), 'utf8')) tiedostot[sivu] = valmis;
   }
