@@ -2,6 +2,8 @@
 
 Tavoite: kylmä avaus puhelimella **< 10 s** (viimeksi 10,7 s; Slow 4G 1,6 Mbit/s + 150 ms + CPU ×4). Menetelmä kuten Pelaajassa (`VAIHE0_PELAAJA_B_PROTOTYYPPI.md` §6): ensin mittaus ja analyysi, sitten vivut yksi kerrallaan.
 
+**Päivitys 8.12.2026:** vipu A (#1381) mitattu A/B:llä (§6b): ilman gapi-estoa vain −0,2 s, gapi estettynä auth −3,8 s ja TTI −1,5 s → M2 on vivun A edellytys (päätösmuistio `VAIHE0_MASTER_M2_PAATOSMUISTIO.md`).
+
 **Päivitys 6.12.2026:** Teron staging-ajo (§5) on nyt tehty — §5 korvaa tämän dokumentin alkuperäiset arviot, ja §6 kirjaa vivun A (kaksivaiheinen lataus) toteutuksen. Alla §1–§4 ovat alkuperäinen (25.11.-data + staattinen luku) analyysi, jätetty sellaisenaan.
 
 **Rehellisyysmerkintä (alkuperäinen).** Tuoretta Master-ajoa `--erittely/--globaalit`-mittareilla EI ole (token ei Clauden hallussa). Luvut alla ovat (a) viimeisin repoon tallennettu Master-puhelinajo `mittaus_tulokset/sivut.json` (25.11.2026, 1 kylmä, talenttivalmentaja, seura 1, `--erittely`) ja (b) STAATTINEN luku nykyisestä mainista (deploy-muotoinen build `versiotiiviste.js`, gzip -9; Masterin koodi `tm_master_main.js` + `lib/*`). Ne antavat suunnan ja vipujen järjestyksen, eivät lopullisia sekunteja. Nykyinen 10,7 s on Teron luku; sitä vastaavaa JSONia ei ole repossa.
@@ -71,8 +73,19 @@ Tavoite: kylmä avaus puhelimella **< 10 s** (viimeksi 10,7 s; Slow 4G 1,6 Mbit/
 
 **Mittaus ennen/jälkeen (Tero, staging; sama komento kuin §4, uusi deploy):** `master_perus.json` (A-jälkeen) vs. `master_perus.json` 6.12. Seurattavat: `ajat.auth_haku[0]` (7,2 → ~4,2 s), `tti_ms`, `kirjautunut`, `ajat.piirrot` (46, ei muutu), `luvut` (ei muutu), ja uudet: `ajat.vaihe2_valmis` (mittari koukuttaa `window.tmVaihe2Lataa`-asettimen → kirjautuu Masterillakin; odotus ≈ 7–7,5 s) ja `TM_VAIHE2_VIRHEET` tyhjä (konsolissa ei `[vaihe2] lataus epäonnistui`). Kriittinen vertailu: `vaihe2_valmis` vs. `kirjautunut` — jos vaihe 2 valmistuu vasta kirjautumisen jälkeen, ero on portin odotus.
 
-## 7. Seuraavat (Teron järjestys 6.12.)
+## 6b. Vipu A mitattu 8.12.2026 (Tero; A/B staging, A = `kuorma` = main ilman vipua, B = `kuorma-b` = vipu A #1381; puhelin, 3 kierrosta × 3 toistoa, talenttivalmentaja)
+| | Ajo 1: ilman estoa (`ab_2026-12-08T19-19-13`) | Ajo 2: B:ssä `--esta-b=apis.google.com` (`ab_2026-12-08T19-42-40`) |
+|---|---|---|
+| Auth alkaa (kylmä) | 7246 → 7053 ms (**−0,19 s**) | 7223 → **3402 ms (−3,82 s)**; kierroksittain −3,81/−3,83/−3,85 |
+| 1. Firestore-luku | 7923 → 7745 (−0,18 s) | 7614 → 5329 (−2,29 s) |
+| TTI (kylmä) | 10040 → 9859 (**−0,18 s**) | 9724 → **8187 ms (−1,54 s)**; −1,67/−1,57/−1,54 |
+| Luvut | 72 = 72 | 72 = 72 |
+| Lämmin TTI | 3092 → 3164 (+0,07, kohinaa) | ei vertailukelpoinen: ajo 2:ssa `reititys: molemmat` (Playwright-reititys molemmissa) ohittaa HTTP-välimuistin → "lämpimät" ≈ kylmät (A 9462, B 8088) |
+
+**Tulkinta.** (1) **Vipu A toimii, mutta compat-Auth syö sen:** ilman estoa auth alkaa edelleen ~7,05 s. Mobiilissa compat-Auth hakee gapin (`apis.google.com`, resolver) ennen ensimmäistä `onAuthStateChanged`ia; vipu A käynnistää authin ~3,4 s:ssa, jolloin gapi-pyyntö kilpailee kaistasta vaiheen 2 482 kt:n kanssa ja valmistuu vasta kun vaihe 2 on lähes haettu → auth ≈ sama kuin ennen. Sama ilmiö kuin Pelaajassa B2:n jälkeen (`VAIHE0_PELAAJA_B_PROTOTYYPPI.md` §6, M2-muistio). (2) **Estoajo on M2:n yläraja:** kun gapi ei ole polulla, auth −3,8 s ja TTI −1,5 s, johdonmukaisesti kaikilla kierroksilla. TTI:n parannus on pienempi kuin authin, koska ensipiirto odottaa vaiheen 2 tavut (§6: tavulattia) — auth 3,4 s → 1. luku 5,3 s → TTI 8,2 s. (3) Ennuste §6:ssa (auth ~4,2 s, TTI 8,7–9,3 s) piti vain ilman gapia; gapin vaikutusta vipuun A ei arvioitu. (4) **Johtopäätös: M2 on nyt vivun A edellytys, ei erillinen −0,6 s:n vipu** → nousee järjestyksessä; päätösmuistio `docs/VAIHE0_MASTER_M2_PAATOSMUISTIO.md`. Valmentajan luvut (§7.1) eivät riipu M2:sta ja voivat edetä rinnakkain.
+
+## 7. Seuraavat (Teron järjestys 6.12.; päivitetty 8.12.)
 1. **Valmentajan luvut** (192 → selvästi < 72): joukkueet vain omat (kysely `valmentajat/jäsenyys`, ei koko kokoelmaa), kertymäkoosteet ja kirjaukset kootusti tai laiskasti (vasta kun näkymä tarvitsee). Oma PR.
 2. **Piirrot:** `_paivitaKaikkiNakymat` kerran per datavaihe (debounce / kokoaminen); 46 → < 10. Oma PR.
 3. **A2** (yllä) — vaiheen 2 kevennys kattavuudella.
-4. **M2 Masterille** (gapi pois; lämmin 8,9 s -jumi + auth −0,6 s): kääreeseen `collectionGroup`, `runTransaction`, `storage`, `startAfter` + Google-popupin resolver → erillinen päätösmuistio (`docs/PAATOS_MASTER_M2.md`).
+4. **M2 Masterille** (gapi pois; lämmin 8,9 s -jumi + vivun A −3,8 s auth / −1,5 s TTI vapautuu, §6b): kääreeseen `collectionGroup`, `runTransaction`, `storage`, `startAfter` + Google-popupin resolver → päätösmuistio `docs/VAIHE0_MASTER_M2_PAATOSMUISTIO.md` (8.12.). Luvut (1) rinnakkain M2:n kanssa.
