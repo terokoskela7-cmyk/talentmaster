@@ -12,7 +12,7 @@ describe('laiskat selaintestit deploy-muodossa', () => {
     expect(LISTA.filter((f) => !existsSync(join(JUURI, f)))).toEqual([]); expect(LISTA.filter((f) => !kaikki.includes(f))).toEqual([]);
   });
   it('jokainen Masterin laiskoja (tmLaiska / data-tm-laiska / data-portit) kuvaava selaintesti on deploy-listalla tai nimenomaisessa poikkeuslistassa', () => {
-    const POIKKEUS = { 'tests/appcheck_laiska_selain.test.js': 'ei Master-sivu (App Check -latauksen laiskuus, oma kuori)', 'tests/l7_appcheck_kausi_selain.test.js': 'App Check -ajoitus; ei käytä laiskoja portteja' };
+    const POIKKEUS = { 'tests/master_vaihe2_selain.test.js': 'ajaa itse vaiheistetun deploy-muodon (deployHtml vaihe2:true) ja pidättää vaiheen 2; ei laiskojen ryhmien deploy/inline-vertailu (se on harnessin A-muoto)', 'tests/appcheck_laiska_selain.test.js': 'ei Master-sivu (App Check -latauksen laiskuus, oma kuori)', 'tests/l7_appcheck_kausi_selain.test.js': 'App Check -ajoitus; ei käytä laiskoja portteja' };
     const laiskat = readdirSync(join(JUURI, 'tests')).filter((f) => /selain\.test\.js$/.test(f)).map((f) => 'tests/' + f)
       .filter((f) => { const s = readFileSync(join(JUURI, f), 'utf8'); return /TalentMaster_Master_v16|kalenteri_sivu/.test(s) && /tmLaiska|laiska/i.test(s); });
     expect(laiskat.length).toBeGreaterThan(2);

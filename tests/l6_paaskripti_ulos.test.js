@@ -31,7 +31,7 @@ describe('irrotaPaaskripti (yksikkö)', () => {
 });
 
 describe('Masterin julkaisu — oikea sivu', () => {
-  const r = VT.laske(JUURI), html = readFileSync(join(JUURI, MASTER), 'utf8');
+  const r = (() => { process.env.TM_MASTER_VAIHE2 = '0'; try { return VT.laske(JUURI); } finally { delete process.env.TM_MASTER_VAIHE2; } })(), html = readFileSync(join(JUURI, MASTER), 'utf8');   // A-muoto: kumoustesti koskee pääskriptin irrotusta + lykkäystä; kaksivaiheinen lataus (oletus) = tests/master_vaihe2*.test.js
   const ulos = r.tiedostot[MASTER], js = r.tiedostot['tm_master_main.js'];
   it('laske ei raportoi virheitä Masterista; irrotettu tiedosto ja sivu syntyvät', () => {
     expect(r.virheet.filter((v) => v.indexOf(MASTER) >= 0 || v.indexOf('tm_master_main') >= 0)).toEqual([]);
