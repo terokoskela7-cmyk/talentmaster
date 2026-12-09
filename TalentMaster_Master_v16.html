@@ -2748,18 +2748,19 @@ window.addEventListener('online', function () {
 let _mJoukkueDocs = [], _mJoukkueDocsSeura = null;
 /* PR A: YKSI joukkueet-luku avausta kohti (ennen: valitsin + _mLataaJoukkueDocs ×2 = 3 × 25). Memo 15 s / seura; poistuu joukkuedokumentin päivityksessä. Hylätty luku ei jää muistiin. */
 let _mJoukkueSnapMuisti = null;
-function _mJoukkueSnap(seuraId) {
-  const m = _mJoukkueSnapMuisti; if (m && m.seura === seuraId && Date.now() - m.t < 15000) return m.p;
-  const p = _db.collection('seurat').doc(seuraId).collection('joukkueet').get(); _mJoukkueSnapMuisti = { seura: seuraId, t: Date.now(), p: p };
+function _mJoukkueSnap(seuraId, omat) {   // omat = [joukkue-id…] → VAIN ne (id-in-kysely, valmentaja: 5 luettua dokumenttia 25:n sijaan); muuten koko kokoelma
+  const avain = seuraId + '|' + (omat ? omat.join(',') : '*'), m = _mJoukkueSnapMuisti; if (m && m.seura === avain && Date.now() - m.t < 15000) return m.p;
+  const kok = _db.collection('seurat').doc(seuraId).collection('joukkueet'), p = omat ? kok.where(firebase.firestore.FieldPath.documentId(), 'in', omat).get() : kok.get(); _mJoukkueSnapMuisti = { seura: avain, t: Date.now(), p: p };
   p.catch(() => { if (_mJoukkueSnapMuisti && _mJoukkueSnapMuisti.p === p) _mJoukkueSnapMuisti = null; });
   return p;
 }
 async function _mLataaJoukkueDocs() {
   if (_mJoukkueDocsSeura === _seuraId && _mJoukkueDocs.length) return _mJoukkueDocs;
-  try { const sn = await _mJoukkueSnap(_seuraId); _mJoukkueDocs = sn.docs.map(d => Object.assign({ id: d.id }, d.data())); _mJoukkueDocsSeura = _seuraId; }
+  try { const omat = _mOmatJoukkueIdt(); let sn = await _mJoukkueSnap(_seuraId, omat); if (omat && (sn.docs.length < omat.length || (_joukkue && !tmEtsiJoukkueDoc(_joukkue, sn.docs.map(d => Object.assign({ id: d.id }, d.data())))))) sn = await _mJoukkueSnap(_seuraId);   /* puuttuva/legacy-tunniste (nimi id:n paikalla) → koko kokoelma kuten ennen */ _mJoukkueDocs = sn.docs.map(d => Object.assign({ id: d.id }, d.data())); _mJoukkueDocsSeura = _seuraId; }
   catch (e) { console.warn('[joukkueet]', e && e.message); _mJoukkueDocs = []; }
   return _mJoukkueDocs;
 }
+function _mOmatJoukkueIdt() {   /* Valmentajan luvut (8.12.): VAIN rooli 'valmentaja' (ei SA/VP/UTJ/talenttivalmentaja/sihteeri/fysiikka…) lukee omat joukkueensa (kayttajat.joukkueet ≤ 30); muut koko kokoelman. */ const d = window._valmentajaData || {}, ids = [...new Set((Array.isArray(d.joukkueet) ? d.joukkueet : []).filter(Boolean).map(String))]; return (!_superAdmin && (window._tmClaimRooli || _rooli) === 'valmentaja' && ids.length && ids.length <= 30) ? ids : null; }
 function _mPJ(p) { return tmPelaajanJoukkueet(p, _mJoukkueDocs.length ? _mJoukkueDocs : null); }   // joukkueiden tunnisteet
 function _mOnJoukkueessa(p, joukkue) { return tmOnJoukkueessa(p, joukkue, _mJoukkueDocs); }   // jäsenyys tunnisteesta; id TAI nimi, kirjainkoosta riippumaton (lib/tm_joukkue.js); ilman docia legacy-nimi
 function _mJNimi(id) { const d = _mJoukkueDocs.find(x => x.id === id); return d ? (d.nimi || id) : id; }
@@ -3713,7 +3714,7 @@ async function _tallennaPrioriteetti() {
   };
   try {
     await _db.collection('seurat').doc(_seuraId).collection('joukkueet').doc(tunniste)
-      .collection('harjoitusprioriteetti').doc('aktiivinen').set(data, { merge: true });
+      .collection('harjoitusprioriteetti').doc('aktiivinen').set(data, { merge: true }); delete _mFokusMuisti[_seuraId + '|' + tunniste];
     toast(masterT('Harjoitusprioriteetti asetettu'));
     _suljePrioriteettiModal();
     _renderTodayFokus();
@@ -3721,14 +3722,13 @@ async function _tallennaPrioriteetti() {
 }
 
 // FOKUS — Tänään-näkymässä, lukee voimassa olevan harjoitusprioriteetin
-async function _renderTodayFokus() {
+const _mFokusMuisti = {}; async function _renderTodayFokus() {
   const el = document.getElementById('todayFokus');
   if (!el) return;
   const tunniste = _joukkueTunniste();
   if (!_seuraId || !tunniste || _demo) { el.style.display = 'none'; return; }
   try {
-    const snap = await _db.collection('seurat').doc(_seuraId).collection('joukkueet').doc(tunniste)
-      .collection('harjoitusprioriteetti').doc('aktiivinen').get();
+    const k = _seuraId + '|' + tunniste, m = _mFokusMuisti[k], snap = await (m && Date.now() - m.t < 60000 ? m.p : (_mFokusMuisti[k] = { t: Date.now(), p: _db.collection('seurat').doc(_seuraId).collection('joukkueet').doc(tunniste).collection('harjoitusprioriteetti').doc('aktiivinen').get().catch(e => { delete _mFokusMuisti[k]; throw e; }) }).p);   // yksi luku per joukkue/60 s (piirto ajaa tämän monesti)
     if (!snap.exists) { el.style.display = 'none'; return; }
     const d = snap.data();
     if (d.voimassa_asti && d.voimassa_asti < new Date().toISOString()) { el.style.display = 'none'; return; }
@@ -4725,7 +4725,7 @@ async function sendReply(){
 ════════════════════════════════════════════════════════════ */
 /* K35-6f: Pulssi — joukkueen ohjattu läsnäolo 4 vk (luetaan pelaajien koosteet); alle 70 % olevat nimet vain valmentajalle (tämä näkymä on henkilökunnan) */
 function _mKertymaPulssi() {
-  const el = document.getElementById('pulseKertyma'); if (!el || _demo || !_seuraId) return; const N = window.TM_HARJOITUSKERTYMA_NAKYMA, ps = (_pelaajatData || []).filter(p => !_joukkue || _mOnJoukkueessa(p, _joukkue));
+  const el = document.getElementById('pulseKertyma'); if (!el || _demo || !_seuraId) return; if (_ws !== 'pulse') { el.innerHTML = ''; return; }   /* laiska: koosteluvut vasta kun Pulssi auki (setWs('pulse') piirtää) */ const N = window.TM_HARJOITUSKERTYMA_NAKYMA, ps = (_pelaajatData || []).filter(p => !_joukkue || _mOnJoukkueessa(p, _joukkue));
   window.TM_HARJOITUSKERTYMA.tmKertymaLueJoukkue(_db, _seuraId, ps.map(p => p.id), Date.now()).then(j => { if (!document.getElementById('hkCss')) { const st = document.createElement('style'); st.id = 'hkCss'; st.textContent = N.tmKertymaCSS(); document.head.appendChild(st); } el.innerHTML = N.tmKertymaPulssiHTML(j, { t: masterT, valmentaja: true, nimet: i => _tmHenkiloNimi(ps[i]) }); });
 }
 function renderPulse(){
@@ -8237,12 +8237,12 @@ async function _mJjRender() {
   const jid0 = _joukkueTunniste();
   if (!jid0) { el.innerHTML = '<div style="font-size:12px;color:var(--ink3);margin-bottom:24px">' + masterT('Valitse joukkue nähdäksesi joukkueen jakson.') + '</div>'; return; }
   if (window._mTeemat === undefined && typeof _mLataaTeemat === 'function') _mLataaTeemat();
-  let data = null, jid = jid0;
+  let data = null, jid = (tmEtsiJoukkueDoc(_joukkue, _mJoukkueDocs) || {}).id || jid0;   // id jo ladatusta joukkuedokumentista (doc-id ≠ nimestä johdettu tunniste → ei koko kokoelman lukua jokaisella piirrolla)
   /* Audit 27 §3 P0 (Kausi: "Joukkuedokumenttia ei ole" vaikka joukkueessa on pelaajia): doc-id EI ole aina nimestä johdettu tunniste ('KPV P13' → kpv_p13, mutta doc voi olla kpv_u13).
      Joukkue ratkaistaan §7.18:n yhdellä säännöllä (tmPelaajanJoukkueet: nimi → kanoninen doc); vasta sitten nimestä johdettu tunniste. */
   try {
     const kok = _db.collection('seurat').doc(_seuraId).collection('joukkueet');
-    const sn = await kok.doc(jid0).get(); data = sn.exists ? Object.assign({ id: jid0 }, sn.data()) : null;   // yleinen polku: nimestä johdettu tunniste on doc-id (ei lisälukua)
+    const sn = await kok.doc(jid).get(); data = sn.exists ? Object.assign({ id: jid }, sn.data()) : null;   // yleinen polku: nimestä johdettu tunniste on doc-id (ei lisälukua)
     if (!data) {   // doc-id ≠ nimestä johdettu tunniste → ratkaise §7.18:n säännöllä (lista on luettavissa vain tässä poikkeustapauksessa)
       try { const all = await kok.get(), docs = all.docs.map(d => ({ id: d.id, nimi: d.data().nimi })), ids = typeof window.tmPelaajanJoukkueet === 'function' ? window.tmPelaajanJoukkueet({ joukkue: _joukkue }, docs) : []; const d0 = ids[0] && all.docs.filter(d => d.id === ids[0])[0]; if (d0) { jid = ids[0]; data = Object.assign({ id: jid }, d0.data()); } }
       catch (e0) { /* lista ei luettavissa → tila selitetään alla */ }

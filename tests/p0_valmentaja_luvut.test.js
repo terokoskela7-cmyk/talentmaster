@@ -55,7 +55,7 @@ describe('4 · Kausi: "Joukkuedokumenttia ei ole" vain kun dokumenttia oikeasti 
     const el = { innerHTML: '' }, luvut = [];
     const liita = (path, c) => (path ? path + '/' + c : c), node = (path) => ({ get: async () => { luvut.push(path); const d = docs[path]; if (d) return { exists: true, id: path.split('/').pop(), data: () => d }; const lista = Object.keys(docs).filter((k) => k.indexOf(path + '/') === 0 && k.slice(path.length + 1).indexOf('/') < 0); return { exists: false, docs: lista.map((k) => ({ id: k.split('/').pop(), data: () => docs[k] })), data: () => undefined }; }, collection: (c) => node(liita(path, c)), doc: (c) => node(liita(path, c)) });
     const J = { tmJoukkuejaksoKortti: (d) => ({ nimi: d.nimi, onJakso: false }), tmJoukkuejaksoKorttiHTML: (k) => '<KORTTI ' + k.nimi + '>', tmJoukkuejaksoSynkkaIlmoitusHTML: () => '' };
-    const ctx = { console, Promise, JSON, Object, Array, String, window: { TM_JOUKKUEJAKSO: J, tmPelaajanJoukkueet: joukkueet.tmPelaajanJoukkueet, _mJjLiput: {} }, document: { getElementById: (id) => (id === 'seasonJoukkuejakso' ? el : null) }, _demo: false, _seuraId: 'kpv', _db: node(''), _joukkue: 'KPV P13', masterT: (x) => x, _mEsc: (s) => String(s), _rooli: 'vp', _superAdmin: false,
+    const ctx = { console, Promise, JSON, Object, Array, String, window: { TM_JOUKKUEJAKSO: J, tmPelaajanJoukkueet: joukkueet.tmPelaajanJoukkueet, _mJjLiput: {} }, document: { getElementById: (id) => (id === 'seasonJoukkuejakso' ? el : null) }, _demo: false, _seuraId: 'kpv', _db: node(''), _joukkue: 'KPV P13', masterT: (x) => x, _mEsc: (s) => String(s), _rooli: 'vp', _superAdmin: false, _mJoukkueDocs: [], tmEtsiJoukkueDoc: require('../lib/tm_joukkue.js').tmEtsiJoukkueDoc,
       _mJjLataaLiput: async () => ({ kentta: true }), _mJjCtx: () => ({}), _mJjSaaMuokata: () => true, _mJaLaske: async () => {}, _mLataaTeemat() {}, kvkProfiilit: null };
     ctx.window._kvkProfiilit = {}; vm.createContext(ctx); vm.runInContext(['_joukkueTunniste', '_mJjVoiLuoda', '_mJjRender'].map((n) => funktio(MA, n)).join('\n'), ctx);
     return { ctx, el, luvut };
@@ -63,6 +63,10 @@ describe('4 · Kausi: "Joukkuedokumenttia ei ole" vain kun dokumenttia oikeasti 
   it('doc kpv_u13 (nimi "KPV P13") löytyy valitulle "KPV P13":lle — kortti piirtyy, ei "luo joukkue ensin"', async () => {
     const y = luo({ 'seurat/kpv/joukkueet/kpv_u13': { nimi: 'KPV P13' } }); await y.ctx._mJjRender();
     expect(y.el.innerHTML).toContain('<KORTTI KPV P13>'); expect(y.el.innerHTML).not.toContain('luo joukkue ensin'); expect(y.ctx.window._mJjDoc.jid).toBe('kpv_u13');
+  });
+  it('valmentajan luvut (8.12.): joukkuedokumentit jo ladattu (_mJoukkueDocs) → yksi suora luku kanonisella id:llä kpv_u13, ei nimestä johdettua kpv_p13:a eikä koko kokoelman listaa', async () => {
+    const y = luo({ 'seurat/kpv/joukkueet/kpv_u13': { nimi: 'KPV P13' } }); y.ctx._mJoukkueDocs = [{ id: 'kpv_u13', nimi: 'KPV P13' }]; await y.ctx._mJjRender();
+    expect(y.el.innerHTML).toContain('<KORTTI KPV P13>'); expect(y.luvut).toEqual(['seurat/kpv/joukkueet/kpv_u13']); expect(y.ctx.window._mJjDoc.jid).toBe('kpv_u13');
   });
   it('yleinen polku: doc-id = nimestä johdettu tunniste → yksi suora luku, ei listaa', async () => {
     const y = luo({ 'seurat/kpv/joukkueet/kpv_p13': { nimi: 'KPV P13' } }); await y.ctx._mJjRender(); expect(y.el.innerHTML).toContain('<KORTTI'); expect(y.luvut).toEqual(['seurat/kpv/joukkueet/kpv_p13']);
