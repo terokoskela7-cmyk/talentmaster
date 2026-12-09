@@ -24,7 +24,7 @@
 
   var PERUSTEET = ['suostumus', 'lista'];
   var OLETUS = Object.freeze({ seuralisenssi_snt: 8000, hinta_pelaaja_snt: 100, joukkuekatto_snt: 2500, laskentaperuste: 'suostumus', lista_alkaen_kk_aktivoinnista: null,
-    maksuton_alle_ika: 10, alv_prosentti: 0, voimassa_alkaen: '2026-11', laskutettava: false, sopimus_alkaen: null });
+    maksuton_alle_ika: 10, alv_prosentti: 0, voimassa_alkaen: '2026-11', laskutettava: false, sopimus_alkaen: null, viitteenne: '' });
   var SNT = ['seuralisenssi_snt', 'hinta_pelaaja_snt', 'joukkuekatto_snt'];
   var KK_RE = /^(\d{4})-(\d{2})$/;
 
@@ -77,7 +77,15 @@
     if (typeof a.alv_prosentti !== 'number' || a.alv_prosentti < 0) return { ok: false, asetukset: a, virhe: 'alv_prosentti virheellinen' };
     if (a.laskutettava !== true && a.laskutettava !== false) return { ok: false, asetukset: a, virhe: 'laskutettava ei ole true/false' };
     if (a.laskutettava && tmLaskutusKkIndeksi(a.sopimus_alkaen) === null) return { ok: false, asetukset: a, virhe: "sopimus_alkaen puuttuu tai ei ole muotoa 'YYYY-MM'" };
+    var vt = tmLaskutusViitteenne(a.viitteenne); if (!vt.ok) return { ok: false, asetukset: a, virhe: vt.virhe }; a.viitteenne = vt.arvo;
     return { ok: true, asetukset: a, virhe: null };
+  }
+  /* viitteenne (Tilipäivä-vienti, PM 8.12.2026): valinnainen merkkijono laskulle, max 70 merkkiä; puuttuva/null = ''. Ei vaikuta laskentaan. */
+  var VIITTEENNE_MAX = 70;
+  function tmLaskutusViitteenne(x) {
+    if (x == null) return { ok: true, arvo: '', virhe: null };
+    if (typeof x !== 'string') return { ok: false, arvo: '', virhe: 'viitteenne ei ole merkkijono' };
+    var v = x.trim(); return v.length > VIITTEENNE_MAX ? { ok: false, arvo: v, virhe: 'viitteenne yli ' + VIITTEENNE_MAX + ' merkkiä' } : { ok: true, arvo: v, virhe: null };
   }
 
   /* lib/tm_suostumus.js tmSuostumusAnnettu — sama ehto, peruttu voittaa (B9; pariteettitesti tests/suostumus_peruminen.test.js). */
@@ -185,20 +193,119 @@
 
   function _eur(snt) { return (snt / 100).toFixed(2).replace('.', ','); }
   function _csv(x) { var s = String(x == null ? '' : x); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
-  /* CSV (; erotin, desimaalipilkku — Excel fi): yksi rivi per joukkue + seuran summarivi. tulokset = [tmLaskutusLaske(...), …], seuraNimet = { sid: nimi } */
-  function tmLaskutusCsv(tulokset, seuraNimet) {
-    var nimet = seuraNimet || {}, rivit = [['kuukausi', 'seura', 'joukkue', 'tila', 'vastuuvalmentaja', 'peruste', 'maksulliset', 'suostumukselliset', 'koko_lista', 'alle_10v', 'ika_puuttuu', 'ilman_suostumusta', 'katto', 'summa_eur', 'alv_pct']];
+  /* Laskun tunnistetiedot (CSV v2, PM 8.12.2026) jokaisen rivin loppuun omina sarakkeina (ei esirivejä → Excel ja koneluku pysyvät ehjinä; toimii myös usean seuran tiedostossa).
+     t = tulos tai snapshot (ajettu, tapa, myohassa). o.esikatselu = { laskettu: Date|ISO } → "Tilanne nyt" -esikatselu, muuten tallennettu snapshot. */
+  var TUNNISTE = ['lahde', 'laskettu', 'tapa', 'myohassa', 'sopimus_alkaen', 'laskentaperuste', 'syntymavuosi_puuttuu_n', 'ilman_valmentajaa_n'];
+  function _iso(x) { var d = x == null ? null : _hetki(x); return d ? d.toISOString() : ''; }
+  function _tunniste(t, o) {
+    var esi = !!(o && o.esikatselu), ip = 0;
+    t.joukkueet.forEach(function (r) { if (r.laskutustila === 'aktiivinen') ip += r.ika_puuttuu || 0; });
+    return [esi ? 'esikatselu (Tilanne nyt)' : 'tallennettu snapshot', _iso(esi ? o.esikatselu.laskettu : t.ajettu), esi ? '' : (t.tapa || ''),
+      esi || typeof t.myohassa !== 'boolean' ? '' : (t.myohassa ? 'kyllä' : 'ei'), t.sopimus_alkaen || '', (t.hinnat && t.hinnat.laskentaperuste) || '', ip, ((t.varoitukset && t.varoitukset.ilman_valmentajaa) || []).length];
+  }
+  function _alv(snt, pct) { return Math.round(snt * (Number(pct) || 0) / 100); }
+  function _rivit(rivit) { return rivit.map(function (r) { return r.map(_csv).join(';'); }).join('\n') + '\n'; }
+  /* LASKURIVIT (oletus, CSV v2): vain aktiiviset joukkueet + SEURALISENSSI + YHTEENSÄ, yksikköhinnat ja alv euroina — laskun rivitys.
+     Aktiivinen joukkue ilman valmentajaa jää riviksi (0 €) huomion kanssa. Laskentaan ei muutoksia: summat suoraan tuloksesta, alv = pyöristetty sentteinä riveittäin.
+     tulokset = [tmLaskutusLaske(...) | snapshot, …], seuraNimet = { sid: nimi }, opts = { kaikki: true → täysi rivitys (tmLaskutusCsvKaikki), esikatselu: { laskettu } } */
+  function tmLaskutusCsv(tulokset, seuraNimet, opts) {
+    var o = opts || {}; if (o.kaikki) return tmLaskutusCsvKaikki(tulokset, seuraNimet, o);
+    var nimet = seuraNimet || {}, rivit = [['kuukausi', 'seura', 'rivi', 'maksulliset', 'a_hinta_eur', 'joukkuekatto_eur', 'katto_kaytossa', 'summa_eur', 'alv_pct', 'alv_eur', 'verollinen_eur', 'huomio'].concat(TUNNISTE)];
     (tulokset || []).forEach(function (t) {
-      var sn = nimet[t.seuraId] || t.seuraId;
-      t.joukkueet.forEach(function (r) { rivit.push([t.kk, sn, r.nimi, r.laskutustila, r.vastuuvalmentaja ? (r.vastuuvalmentaja_sa ? 'kyllä (SA)' : 'kyllä') : 'ei', r.peruste || '', r.maksulliset, r.maksulliset_suostumus, r.maksulliset_lista, r.alle_ika, r.ika_puuttuu, r.ilman_suostumusta, r.katto_kaytossa ? 'kyllä' : 'ei', _eur(r.summa_snt), t.alv_prosentti]); });
-      rivit.push([t.kk, sn, 'SEURALISENSSI', '', '', '', '', '', '', '', '', '', '', _eur(t.seuralisenssi_snt), t.alv_prosentti]);
-      rivit.push([t.kk, sn, 'YHTEENSÄ', '', '', '', '', '', '', '', '', '', '', _eur(t.yhteensa_snt), t.alv_prosentti]);
+      var sn = nimet[t.seuraId] || t.seuraId, h = t.hinnat || {}, pct = t.alv_prosentti, tn = _tunniste(t, o), alvYht = 0;
+      var eiSop = t.laskutettava === false ? 'ei laskuteta (ei sopimusta tai ennen sopimuksen alkua)' : '';
+      function rivi(nimi, maara, ahinta, katto, kattoKaytossa, snt, huomio) {
+        var alv = _alv(snt, pct); alvYht += alv;
+        rivit.push([t.kk, sn, nimi, maara, ahinta, katto, kattoKaytossa, _eur(snt), pct, _eur(alv), _eur(snt + alv), huomio].concat(tn));
+      }
+      t.joukkueet.forEach(function (r) {
+        if (r.laskutustila !== 'aktiivinen') return;
+        rivi(r.nimi, r.maksulliset, _eur(h.hinta_pelaaja_snt || 0), _eur(h.joukkuekatto_snt || 0), r.katto_kaytossa ? 'kyllä' : 'ei', r.summa_snt,
+          r.vastuuvalmentaja ? eiSop : 'ei valmentajaa – 0 €, ratkaise');
+      });
+      rivi('SEURALISENSSI', 1, _eur(h.seuralisenssi_snt || 0), '', '', t.seuralisenssi_snt, eiSop);
+      rivit.push([t.kk, sn, 'YHTEENSÄ', '', '', '', '', _eur(t.yhteensa_snt), pct, _eur(alvYht), _eur(t.yhteensa_snt + alvYht), eiSop].concat(tn));
     });
-    return rivit.map(function (r) { return r.map(_csv).join(';'); }).join('\n') + '\n';
+    return _rivit(rivit);
+  }
+  /* TÄYSI RIVITYS (tausta, nappi "⬇ CSV (kaikki joukkueet)"): yksi rivi per joukkue (myös passiiviset) + seuran summarivit + tunnistetiedot. */
+  function tmLaskutusCsvKaikki(tulokset, seuraNimet, opts) {
+    var o = opts || {}, nimet = seuraNimet || {}, rivit = [['kuukausi', 'seura', 'joukkue', 'tila', 'vastuuvalmentaja', 'peruste', 'maksulliset', 'suostumukselliset', 'koko_lista', 'alle_10v', 'ika_puuttuu', 'ilman_suostumusta', 'katto', 'summa_eur', 'alv_pct'].concat(TUNNISTE)];
+    (tulokset || []).forEach(function (t) {
+      var sn = nimet[t.seuraId] || t.seuraId, tn = _tunniste(t, o);
+      t.joukkueet.forEach(function (r) { rivit.push([t.kk, sn, r.nimi, r.laskutustila, r.vastuuvalmentaja ? (r.vastuuvalmentaja_sa ? 'kyllä (SA)' : 'kyllä') : 'ei', r.peruste || '', r.maksulliset, r.maksulliset_suostumus, r.maksulliset_lista, r.alle_ika, r.ika_puuttuu, r.ilman_suostumusta, r.katto_kaytossa ? 'kyllä' : 'ei', _eur(r.summa_snt), t.alv_prosentti].concat(tn)); });
+      rivit.push([t.kk, sn, 'SEURALISENSSI', '', '', '', '', '', '', '', '', '', '', _eur(t.seuralisenssi_snt), t.alv_prosentti].concat(tn));
+      rivit.push([t.kk, sn, 'YHTEENSÄ', '', '', '', '', '', '', '', '', '', '', _eur(t.yhteensa_snt), t.alv_prosentti].concat(tn));
+    });
+    return _rivit(rivit);
+  }
+
+  /* TILIPÄIVÄ-VIENTI (PM 8.12.2026, .briefit/CODE_BRIEF_LASKUTUS_TILIPAIVA_JSON.md). Muoto 'talentmaster-laskut/1' on SOPIMUS Tilipäivän kanssa — kenttiä ei muuteta ilman PM:ää.
+     Laskentaan ei muutoksia: rivit puretaan tuloksesta/snapshotista ja tarkistetaan Σ(maara × ahinta_snt) === summa_snt === yhteensa_snt; ero → ei tiedostoa.
+     tulokset = [snapshot | tmLaskutusLaske(...)], seuraNimet = { sid: nimi }, opts = { esikatselu: bool (vain yksi seura), viitteet: { sid: viitteenne }, luotu: Date|ISO }
+     → { ok, json (merkkijono, sisennys 2, ei BOM), tiedosto, virheet[], varoitukset[], yhteenveto: { laskuja, summa_snt, lahde } } */
+  var TP_MUOTO = 'talentmaster-laskut/1';
+  function _kkTeksti(kk) { return kk.slice(5, 7) + '/' + kk.slice(0, 4); }
+  /* Kuukauden viimeinen päivä 'YYYY-MM-DD' (kalenteripäivä, ei kellonaikaa → sama Helsingissä ja UTC:ssä) */
+  function tmLaskutusKkViimeinen(kk) {
+    var i = tmLaskutusKkIndeksi(kk); if (i === null) return null;
+    var v = Math.floor(i / 12), k0 = i % 12, pv = new Date(Date.UTC(v, k0 + 1, 0)).getUTCDate();
+    return v + '-' + _kaksi(k0 + 1) + '-' + _kaksi(pv);
+  }
+  /* "Sibbo-Vargarna P10" → "P10"; vain kokonainen etuliite + väli/viiva, ei tyhjäksi */
+  function tmLaskutusJoukkueNimi(nimi, seuraNimi) {
+    var n = String(nimi == null ? '' : nimi).trim(), s = String(seuraNimi == null ? '' : seuraNimi).trim();
+    if (!s || n.length <= s.length || n.slice(0, s.length).toLowerCase() !== s.toLowerCase()) return n;
+    var loput = n.slice(s.length); if (!/^[\s\-–—:]/.test(loput)) return n;
+    loput = loput.replace(/^[\s\-–—:]+/, ''); return loput || n;
+  }
+  function tmLaskutusTilipaivaJson(tulokset, seuraNimet, opts) {
+    var o = opts || {}, nimet = seuraNimet || {}, viitteet = o.viitteet || {}, virheet = [], varoitukset = [], lista = tulokset || [];
+    var esi = o.esikatselu === true, lahde = esi ? 'esikatselu' : 'snapshot';
+    var tyhja = function () { return { ok: false, json: null, tiedosto: null, virheet: virheet, varoitukset: varoitukset, yhteenveto: null }; };
+    if (!lista.length) { virheet.push('Ei vietäviä tuloksia — hae ensin tallennetut tai tilanne nyt'); return tyhja(); }
+    if (esi && lista.length !== 1) { virheet.push('Esikatselusta voi viedä vain yhden seuran'); return tyhja(); }
+    var kk = lista[0].kk;
+    if (tmLaskutusKkIndeksi(kk) === null) { virheet.push('Virheellinen kuukausi: ' + kk); return tyhja(); }
+    if (lista.some(function (t) { return t.kk !== kk; })) { virheet.push('Tuloksissa on useita kuukausia'); return tyhja(); }
+    var kkt = _kkTeksti(kk), laskut = [];
+    lista.forEach(function (t) {
+      var sid = t.seuraId, sn = nimet[sid] || sid, h = t.hinnat || {};
+      if (t.laskutettava !== true) return;
+      var jnimi = {}; (t.joukkueet || []).forEach(function (r) { jnimi[r.id] = r.nimi; });
+      var ilman = (t.varoitukset && t.varoitukset.ilman_valmentajaa) || [];
+      if (ilman.length) { virheet.push(sn + ': aktiivinen joukkue ilman valmentajaa (SA ratkaisee ensin): ' + ilman.map(function (id) { return jnimi[id] || id; }).join(', ')); return; }
+      if (!(t.yhteensa_snt > 0)) return;
+      var ip = 0; (t.joukkueet || []).forEach(function (r) { if (r.laskutustila === 'aktiivinen') ip += r.ika_puuttuu || 0; });
+      if (ip) varoitukset.push(sn + ': syntymävuosi puuttuu ' + ip + ' pelaajalta (laskutetaan)');
+      var vt = tmLaskutusViitteenne(viitteet[sid]); if (!vt.ok) { virheet.push(sn + ': ' + vt.virhe); return; }
+      var rivit = [{ kuvaus: 'TalentMaster seuralisenssi ' + kkt, maara: 1, yksikko: 'kk', ahinta_snt: t.seuralisenssi_snt }], vika = false;
+      (t.joukkueet || []).filter(function (r) { return r.laskutustila === 'aktiivinen' && r.summa_snt > 0; })
+        .sort(function (x, y) { return String(x.nimi).localeCompare(String(y.nimi), 'fi'); })
+        .forEach(function (r) {
+          var nm = tmLaskutusJoukkueNimi(r.nimi, sn), riv = r.katto_kaytossa
+            ? { kuvaus: 'TalentMaster pelaajalisenssit ' + kkt + ', ' + nm + ' (' + r.maksulliset + ' pelaajaa, joukkuekatto)', maara: 1, yksikko: 'joukkue', ahinta_snt: h.joukkuekatto_snt }
+            : { kuvaus: 'TalentMaster pelaajalisenssit ' + kkt + ', ' + nm, maara: r.maksulliset, yksikko: 'pelaaja', ahinta_snt: h.hinta_pelaaja_snt };
+          if (!_kokonais(riv.maara) || !_kokonais(riv.ahinta_snt) || riv.maara * riv.ahinta_snt !== r.summa_snt) { virheet.push(sn + ' / ' + r.nimi + ': rivi ' + riv.maara + ' × ' + riv.ahinta_snt + ' snt ≠ joukkueen summa ' + r.summa_snt + ' snt'); vika = true; }
+          rivit.push(riv);
+        });
+      if (!_kokonais(t.seuralisenssi_snt)) { virheet.push(sn + ': seuralisenssi puuttuu'); vika = true; }
+      var summa = rivit.reduce(function (s, r) { return s + r.maara * r.ahinta_snt; }, 0);
+      if (summa !== t.yhteensa_snt) { virheet.push(sn + ': rivien summa ' + summa + ' snt ≠ snapshotin yhteensä ' + t.yhteensa_snt + ' snt'); vika = true; }
+      if (vika) return;
+      laskut.push({ externalKey: 'talentmaster:' + kk + ':' + sid, seuraId: sid, seuraNimi: sn, suorituspaiva: tmLaskutusKkViimeinen(kk), viitteenne: vt.arvo, muistiinpano: '', rivit: rivit, summa_snt: summa });
+    });
+    if (!virheet.length && !laskut.length) virheet.push('Ei laskutettavia laskuja kuukaudelle ' + kk);
+    if (virheet.length) return tyhja();
+    var luotu = o.luotu != null ? _hetki(o.luotu) : new Date();
+    var data = { muoto: TP_MUOTO, kuukausi: kk, luotu: (luotu || new Date()).toISOString(), lahde: lahde, laskut: laskut };
+    return { ok: true, json: JSON.stringify(data, null, 2) + '\n', tiedosto: 'talentmaster_laskut_' + kk + (esi ? '_' + lista[0].seuraId + '_esikatselu' : '') + '.json', virheet: [], varoitukset: varoitukset,
+      yhteenveto: { laskuja: laskut.length, summa_snt: laskut.reduce(function (s, l) { return s + l.summa_snt; }, 0), lahde: lahde } };
   }
 
   var API = { OLETUS: OLETUS, PERUSTEET: PERUSTEET, tmLaskutusAsetukset: tmLaskutusAsetukset, tmLaskutusKk: tmLaskutusKk, tmLaskutusPaiva: tmLaskutusPaiva, tmLaskutusKkIndeksi: tmLaskutusKkIndeksi,
     tmLaskutusSuostumus: tmLaskutusSuostumus, tmLaskutusPoissa: tmLaskutusPoissa, tmLaskutusIka: tmLaskutusIka, tmLaskutusValmentajat: tmLaskutusValmentajat,
-    tmLaskutusJoukkue: tmLaskutusJoukkue, tmLaskutusPeruste: tmLaskutusPeruste, tmLaskutusLaske: tmLaskutusLaske, tmLaskutusCsv: tmLaskutusCsv };
+    tmLaskutusJoukkue: tmLaskutusJoukkue, tmLaskutusPeruste: tmLaskutusPeruste, tmLaskutusLaske: tmLaskutusLaske, tmLaskutusCsv: tmLaskutusCsv, tmLaskutusCsvKaikki: tmLaskutusCsvKaikki,
+    tmLaskutusViitteenne: tmLaskutusViitteenne, tmLaskutusKkViimeinen: tmLaskutusKkViimeinen, tmLaskutusJoukkueNimi: tmLaskutusJoukkueNimi, tmLaskutusTilipaivaJson: tmLaskutusTilipaivaJson, TP_MUOTO: TP_MUOTO };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else if (root) root.TM_LASKUTUS = API;
 })(typeof window !== 'undefined' ? window : this);
