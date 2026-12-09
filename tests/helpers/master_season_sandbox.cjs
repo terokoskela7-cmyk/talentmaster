@@ -12,7 +12,7 @@ function luo(P, nytMs) {
   const sb = { console: { log() {}, warn() {}, error() {} }, document: doc, Date, Math, JSON, Object, Array, String, Number, Set, Map, isNaN, parseFloat, parseInt, setTimeout: () => 0 };
   sb.window = sb; vm.createContext(sb);
   LIBIT.forEach((f) => { try { vm.runInContext(lue('lib/' + f), sb, { filename: f }); } catch (e) { throw new Error(f + ': ' + e.message); } });
-  Object.assign(sb, { _demo: false, _seuraId: 'x', _pelaajatData: P, masterT: (x) => x, _tmHenkiloNimi: (p) => p.id, _devIkaSp: (p) => ({ ika: p.syntymaVuosi ? new Date(nytMs).getFullYear() - p.syntymaVuosi : null, sp: p.sukupuoli === 'N' ? 'N' : 'M' }), _mSelBtn: () => '', pickPlayer() {}, setWs() {}, toast() {} });
+  Object.assign(sb, { _mPiilossa: () => false, _demo: false, _seuraId: 'x', _pelaajatData: P, masterT: (x) => x, _tmHenkiloNimi: (p) => p.id, _devIkaSp: (p) => ({ ika: p.syntymaVuosi ? new Date(nytMs).getFullYear() - p.syntymaVuosi : null, sp: p.sukupuoli === 'N' ? 'N' : 'M' }), _mSelBtn: () => '', pickPlayer() {}, setWs() {}, toast() {} });
   sb.Date = class extends Date { constructor(...a) { super(...(a.length ? a : [nytMs])); } static now() { return nytMs; } };
   const MA = lue('TalentMaster_Master_v16.html');
   ['_mSeasonLuvut', '_avaaKausiPelaajat = function', 'renderSeason'].forEach((n) => { const a = n.indexOf('=') > 0 ? 'window.' + n : 'function ' + n; vm.runInContext(n === '_avaaKausiPelaajat = function' ? funktio(MA, a) .replace(/^window\./, 'window.') + ';' : funktio(MA, a), sb); });

@@ -61,7 +61,7 @@ describe('D-2 · Master Inbox · valinta.odottaa', () => {
     const k = pura('function _kuunteleVpViestit(');
     expect(k).toContain("data.tyyppi === 'valinta'"); expect(k).toContain("type: 'valinta.odottaa'"); expect(k).toContain("type: 'note.to_coach'");
     const r = pura('function renderInbox('); expect(r).toContain("if (e.type === 'valinta.odottaa') return _mValintaKorttiHTML(e);"); expect(r).toContain("e.type==='valinta.odottaa'||e.type==='injury'");
-    expect(r).toContain('filter(e=>!_inboxNahty(e)).length'); expect(r.match(/_inboxNahty\(/g).length).toBeGreaterThanOrEqual(3);
+    expect(pura('function _inboxBadge(')).toContain('filter(e=>!_inboxNahty(e)).length'); expect(r).toContain('_inboxBadge()'); expect(r.match(/_inboxNahty\(/g).length).toBeGreaterThanOrEqual(2);   // 9.12.: badge omassa funktiossaan (päivittyy myös kun lista ei ole auki)
   });
   it('Master ei kirjoita pelaajadokumenttiin eikä jaksofokukseen tästä kortista (vain viestit-dokin luettu)', () => {
     const koodi = pura('window._mAvaaValintaPelaaja = async function'); expect(koodi).toContain(".collection('viestit')"); expect(koodi).not.toMatch(/collection\('pelaajat'\)|jaksofokus/);

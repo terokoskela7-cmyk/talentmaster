@@ -87,7 +87,7 @@ describe('Master · renderDev ei piirrä vanhaa pelaajanäkymää passiivisesti'
       document: { getElementById: (id) => (id === 'devOtsikko' ? h : el(id)), querySelector: () => v }, masterT: (x) => x, _mJjLataaLiput: () => Promise.resolve({ kehitystyopoyta_v2: o.lippuLuettuArvo === true }),
       _renderPlayerPickerFirestore: () => k.push('lista'), _renderPinfoFirestore: () => k.push('pinfo'), _renderTimeline: (x) => k.push('aikajana:' + (x ? 'p' : 'tyhja')), _renderNarrative: () => k.push('narratiivi'),
       _renderPlayerPicker: () => k.push('demo-lista'), _renderPinfo: () => {}, DEMO: { pelaajat: { teemu: {} } }, _lataaPelaajat: () => {}, _mListaOnRivi: () => false };
-    ctx.window = ctx; vm.createContext(ctx); vm.runInContext(pura(MA, 'function _mKtSivuTieto(') + pura(MA, 'function _mKtSivuPaatos(') + pura(MA, 'function _mDevLista(') + pura(MA, 'function renderDev(') + '\nthis._f={renderDev,_mDevLista};', ctx);
+    ctx._mPiilossa = () => false; ctx.window = ctx; vm.createContext(ctx); vm.runInContext(pura(MA, 'function _mKtSivuTieto(') + pura(MA, 'function _mKtSivuPaatos(') + pura(MA, 'function _mDevLista(') + pura(MA, 'function renderDev(') + '\nthis._f={renderDev,_mDevLista};', ctx);
     return { ctx, k, h, v };
   }
   it('lippu päällä: vain lista, ei pinfo/narratiivi/aikajana-sisältöä; otsikko "Pelaajat"; data-lista asetettu', () => {
