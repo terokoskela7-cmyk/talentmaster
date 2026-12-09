@@ -112,7 +112,8 @@ describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('V-KOTI B · s
         const y = (await bb(sel)).y, joukkue = await bb(p.locator('#nvSide [data-nv="joukkue"]')); expect(y).toBeLessThan(joukkue.y);   // laidan ylälaidassa, valikon yläpuolella
         expect(await p.locator('.sb-seura').isVisible()).toBe(false);   // valitsin nimen tilalle
         if (process.env.TM_KUVAT === '1') { mkdirSync(join(JUURI, 'docs/ui-kuvat/v-koti-b'), { recursive: true }); await p.screenshot({ path: join(JUURI, `docs/ui-kuvat/v-koti-b/valitsin_${koko.width}_dark.png`) }); }
-        await p.evaluate(() => { window.__r = { koti: 0, cal: 0, pulse: 0 }; }); await sel.selectOption('DEMO U14'); await p.waitForFunction(() => window.__r.koti > 0 && window.__r.cal > 0 && window.__r.pulse > 0, null, { timeout: 8000 });
+        await p.evaluate(() => { setWs('koti'); window.__r = { koti: 0, cal: 0, pulse: 0 }; }); await sel.selectOption('DEMO U14'); await p.waitForFunction(() => window.__r.koti > 0 && window.__r.cal > 0, null, { timeout: 8000 });   // 9.12.: piilonäkymä (Joukkue/Tilanne = pulse) piirtyy vasta avattaessa
+        await p.evaluate(() => setWs('pulse')); expect(await p.evaluate(() => window.__r.pulse)).toBeGreaterThan(0);
         expect(await p.evaluate(() => _joukkue)).toBe('DEMO U14'); await sk.close();
       }
     } finally { await selain.close(); }
@@ -150,6 +151,7 @@ describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('V-KOTI B · s
     await avaa(); try {
       const { sk, p } = await kaynnista(selain, { lippu: true, ryhmia: false, valitsin: docs, kokoelmat }, { width: 1280, height: 900 }); await p.waitForSelector('#sa-joukkue-valitsin', { state: 'attached' });
       expect(await p.evaluate(() => Array.from(document.querySelectorAll('#sa-joukkue-valitsin option')).map((o) => o.value + '|' + o.textContent))).toEqual(['|— Kaikki joukkueet —', 'demo_u14|FC Demo U14', 'demo_u15|FC Demo U15']);
+      await p.evaluate(() => setWs('koti'));   // 9.12.: Koti piirtyy vain ollessaan auki
       await p.locator('#sa-joukkue-valitsin').selectOption('demo_u15'); await p.waitForFunction(() => /0\/4(?!\d)/.test(document.getElementById('kotiView').innerText), null, { timeout: 8000 });
       const t = await p.locator('#kotiView').innerText(); expect(t).toMatch(/0\/4(?!\d)/); expect(t).not.toMatch(/lisää pelaajat/i); expect(await p.evaluate(() => _joukkue)).toBe('FC Demo U15');
       await p.locator('#sa-joukkue-valitsin').selectOption('demo_u14'); await p.waitForFunction(() => /0\/2(?!\d)/.test(document.getElementById('kotiView').innerText), null, { timeout: 8000 });
