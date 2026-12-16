@@ -13,12 +13,13 @@ const require = createRequire(import.meta.url);
 const JUURI = join(dirname(fileURLToPath(import.meta.url)), '..');
 const VERSIO = (/const MODULAR_VERSIO = '([\d.]+)'/.exec(readFileSync(join(JUURI, 'tests/firebase_sdk_versio.test.js'), 'utf8')) || [])[1];
 const HAKEMISTO = join(JUURI, 'vendor', 'firebase', VERSIO);
-const PAKETIT = ['app', 'app-check', 'auth', 'firestore', 'functions'];
+const PAKETIT = ['app', 'app-check', 'auth', 'firestore', 'functions', 'storage'];   // + storage (Master M1m, laiska import())
+const PELAAJAN = PAKETIT.filter((p) => p !== 'storage');   // lib/tm_pelaaja_sdk.js: vaiheen 1 viisi pakettia
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 
 describe('vendor/firebase — modulaarinen SDK omalta originilta', () => {
   const manifesti = JSON.parse(readFileSync(join(HAKEMISTO, 'MANIFEST.json'), 'utf8'));
-  it('hakemisto = MODULAR_VERSIO; täsmälleen viisi pakettia + manifesti + LICENSE', () => {
+  it('hakemisto = MODULAR_VERSIO; täsmälleen kuusi pakettia + manifesti + LICENSE', () => {
     expect(VERSIO).toMatch(/^\d+\.\d+\.\d+$/); expect(manifesti.versio).toBe(VERSIO);
     expect(readdirSync(HAKEMISTO).sort()).toEqual(PAKETIT.map((p) => 'firebase-' + p + '.js').concat('MANIFEST.json', 'LICENSE').sort());
   });
@@ -44,7 +45,7 @@ describe('vendor/firebase — modulaarinen SDK omalta originilta', () => {
     const s = readFileSync(join(JUURI, 'lib/tm_pelaaja_sdk.js'), 'utf8'), tuonnit = [...s.matchAll(/^import[^;]*?from\s*'([^']+)'/gm)].map((m) => m[1]);
     expect(tuonnit.length).toBe(5);
     for (const t of tuonnit) { expect(t).toMatch(new RegExp('^\\.\\./vendor/firebase/' + VERSIO.replace(/\./g, '\\.') + '/firebase-[\\w-]+\\.js$')); expect(existsSync(join(JUURI, 'lib', t)), t).toBe(true); }
-    expect(tuonnit.map((t) => /firebase-([\w-]+)\.js/.exec(t)[1]).sort()).toEqual(PAKETIT.slice().sort());
+    expect(tuonnit.map((t) => /firebase-([\w-]+)\.js/.exec(t)[1]).sort()).toEqual(PELAAJAN.slice().sort());   // Pelaaja ei tuo storagea
     expect(s).not.toMatch(/import[^;]*from\s*'https?:/);
   });
   it('Pelaajan deploy-sivu ei viittaa gstatic-SDK:hon (compat eikä ESM); module-tagi ennallaan', () => {
