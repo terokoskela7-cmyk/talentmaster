@@ -6,6 +6,7 @@ import { existsSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { createRequire } from 'module';
+import { asennaEsmReitti } from './firebase_tynkat.mjs';
 const require = createRequire(import.meta.url);
 export const JUURI = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const SIVU = 'file://' + join(JUURI, 'TalentMaster_Kehitystyopoyta.html');
@@ -61,6 +62,7 @@ export async function kaynnista(selain, opts) {
     if (u.startsWith('file://') || u.startsWith('data:')) return r.continue();
     return r.abort();
   });
+  await asennaEsmReitti(p, STUB(cfg));   // M1.5: modulaarinen reitti (vendor/firebase/<v>/*.js) palvelee SAMAA tynkädataa ja havaintokoukkua kuin compat
   if (opts.vika) await p.addInitScript((v) => { window.__vika = v; }, opts.vika);   // stub: näillä poluilla get() heittää (virhetilojen selaintestit)
   await p.addInitScript((t) => { try { localStorage.setItem('tm-theme', t); } catch (e) { /* ei */ } }, opts.teema);
   await p.goto(SIVU + (opts.hash || ''), { waitUntil: 'load' });
