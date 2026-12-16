@@ -44,7 +44,7 @@ const SIVU_ESM = '<!doctype html><meta charset="utf-8"><base href="file://' + JU
 
 let selain, hak;
 beforeAll(async () => { selain = await selainKaynnista(); hak = mkdtempSync(join(tmpdir(), 'tm-m15-')); }, 30000);
-afterAll(async () => { if (selain) await selain.close(); if (hak) rmSync(hak, { recursive: true, force: true }); });
+afterAll(async () => { if (selain) await selain.close(); if (hak) rmSync(hak, { recursive: true, force: true }); }, 30000);
 
 async function aja(html, esm) {
   const sk = await selain.newContext(), p = await sk.newPage(), virheet = [], pyynnot = [];
