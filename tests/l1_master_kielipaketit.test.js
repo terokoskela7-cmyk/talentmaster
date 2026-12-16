@@ -27,7 +27,7 @@ describe('L1 · Master: sv/en-kielipaketit laiskasti', () => {
     expect(seura.indexOf('await window.tmKieliPaketit.valmiit()')).toBeGreaterThan(-1); expect(seura.indexOf('await window.tmKieliPaketit.valmiit()')).toBeLessThan(seura.indexOf('masterLokalisoi()'));
     const d = HTML.indexOf('async function loginDemo()'), dd = HTML.slice(d, d + 250); expect(dd.indexOf('await window.tmKieliPaketit.valmiit()')).toBeGreaterThan(-1); expect(dd.indexOf('valmiit()')).toBeLessThan(dd.indexOf('_kaynnistaDemoTila()'));
     const v = HTML.indexOf('function masterVaihdaKieli('), fn = HTML.slice(v, v + 800);
-    expect(fn).toContain('window.tmKieliPaketit.vaihda(lang, function () { if (typeof masterLokalisoi'); expect(fn).toContain('setWs(_ws); } });');   // render vain vaihda():n callbackissa
+    expect(fn).toContain('window.tmKieliPaketit.vaihda(lang, function () { if (typeof masterLokalisoi'); expect(fn).toContain('setWs(_wsTavoite()); } });');   // render vain vaihda():n callbackissa
   });
   it('lib: valmiit() ei heitä (epäonnistunut lataus → false, teksti jää fi:ksi); vaihda(): fi synkroninen, sv/en lupauksen jälkeen; ei App Check -kytköstä', () => {
     const L = readFileSync(new URL('../lib/tm_kieli_paketit.js', import.meta.url), 'utf8');
