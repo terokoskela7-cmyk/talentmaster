@@ -59,8 +59,11 @@ describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('Master: valme
       expect(l.kutsut['seurat/*/joukkueet']).toBe(1);
       expect(l.dokit['seurat/*/joukkueet']).toBe(OMAT.length);
       expect(l.kutsut['seurat/*/pelaajat/*/kooste/*'] || 0).toBe(0);
-      expect(l.kutsut['seurat/*/joukkueet/*/harjoitusprioriteetti/*']).toBe(1);
+      expect(l.kutsut['seurat/*/joukkueet/*/harjoitusprioriteetti/*'] || 0).toBe(0);   // 9.12.: Tänään piirtyy vasta avattaessa
       expect(await p.evaluate(() => [...document.querySelectorAll('#valm-joukkue-valitsin option')].map((o) => o.value).sort())).toEqual(OMAT.slice().sort());
+      await p.evaluate(() => setWs('today')); await p.waitForTimeout(600);   // prioriteetti luetaan kerran per joukkue kun Tänään avataan, ei joka piirrolla
+      expect(await p.evaluate(() => window.__pyynnot.filter((x) => /harjoitusprioriteetti/.test(x)).length)).toBe(1);
+      await p.evaluate(() => setWs('season')); await p.waitForTimeout(600);   // joukkuejakso piirtyy kun Kausi avataan
       expect(await p.evaluate(() => document.getElementById('seasonJoukkuejakso').textContent)).toContain('Testijoukkue T0');
       expect(await p.evaluate(() => document.getElementById('seasonJoukkuejakso').textContent)).not.toMatch(/Joukkuedokumenttia ei ole|Pyydä VP:tä/);
       // Joukkuejakson doc-luku käyttää oikeaa doc-id:tä (ei nimestä johdettua testijoukkue_t0)
@@ -98,6 +101,7 @@ describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('Master: valme
       const l = await luvut();
       expect(virheet).toEqual([]);
       expect(l.dokit['seurat/*/joukkueet']).toBe(1 + 25);   // in-kysely (1 osuma) + koko kokoelma
+      await p.evaluate(() => setWs('season')); await p.waitForTimeout(600);
       expect(await p.evaluate(() => document.getElementById('seasonJoukkuejakso').textContent)).toContain('Testijoukkue T0');
     } finally { await sk.close(); }
   }, 60000);

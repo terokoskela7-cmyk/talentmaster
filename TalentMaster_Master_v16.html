@@ -4366,7 +4366,10 @@ function _initials(name){
   return (p[0][0]||'')+(p[1]?p[1][0]:'');
 }
 
+/* Inbox-badge (sivupalkki, työtila, nav) päivittyy aina; lista vain kun Inbox on auki (9.12.). */
+function _inboxBadge(){ const unseenN=_getInboxEvents().filter(e=>!_inboxNahty(e)).length; ['sbInboxBadge','wsInboxBadge'].forEach(id=>{const b=document.getElementById(id);if(b){b.textContent=unseenN;b.style.display=unseenN?'inline-flex':'none';}}); if(window.TM_VALMENTAJA_NAV)window.TM_VALMENTAJA_NAV.tmNavBadge(unseenN); return unseenN; }
 function renderInbox(){
+  const unseenN=_inboxBadge(); if (typeof _ws !== 'undefined' && _ws !== 'inbox') return;
   // Jos oikea käyttäjä mutta ei vielä dataa, näytä latausviesti
   if (!_demo && _seuraId && !_pelaajatData.length) {
     const el = document.getElementById('inboxList');
@@ -4386,13 +4389,6 @@ function renderInbox(){
   // Huomio-kortit (loukkaantuminen / huono fiilis / interventio) ylös Inboxissa
   const _onHuomio=e=>(e.type==='valinta.odottaa'||e.type==='injury'||e.fiilis===1||e.fiilis===2||e.type==='intervention.requested'||(e.payload&&e.payload.priority==='high'));
   if(_inboxFilter!=='seen') evts=evts.slice().sort((a,b)=>{const A=_onHuomio(a),B=_onHuomio(b);if(A!==B)return A?-1:1;return (b.t||0)-(a.t||0);});
-  // badge
-  const unseenN = _getInboxEvents().filter(e=>!_inboxNahty(e)).length;
-  const sbB=document.getElementById('sbInboxBadge');
-  const wsB=document.getElementById('wsInboxBadge');
-  if(sbB){sbB.textContent=unseenN;sbB.style.display=unseenN?'inline-flex':'none';}
-  if(wsB){wsB.textContent=unseenN;wsB.style.display=unseenN?'inline-flex':'none';}
-  if(window.TM_VALMENTAJA_NAV)window.TM_VALMENTAJA_NAV.tmNavBadge(unseenN);
   // "Kuittaa kaikki" -nappi: näkyy vain Inbox-välilehdellä kun näkemättömiä (toissijainen toiminto)
   const kkBtn=document.getElementById('kuittaaKaikkiBtn');
   if(kkBtn){const _show=_inboxFilter!=='seen'&&unseenN>0;kkBtn.style.display=_show?'inline-flex':'none';kkBtn.textContent=masterT('Kuittaa kaikki')+' ('+unseenN+')';}
@@ -5229,14 +5225,16 @@ function _iaNimi(p) { return _tmHenkiloNimi(p); }
    jotka aiemmin puuttuivat valitsin-handlereista). Kukin render guardaa oman elementtinsä ja
    käyttää AINA Firestore-dataa (ei TMBus-demoa) kun !_demo && _seuraId. Yksi kaatuva render ei
    estä muita (try/catch). */
+/* Piirto vain näkyvälle näkymälle (9.12.): piilossa oleva piirtyy kun setWs avaa sen (koti/havainnot/inbox/pulse/testit: setWs piirtää aina; dev/today/season/cal: _mLiat-lippu → _mHuuhdo). _ws määrittelemätön (vm-sandbox) → piirto kuten ennen. */ var _mLiat = {}; function _mPiilossa(v) { if (typeof _ws !== 'undefined' && _ws !== v) { _mLiat[v] = 1; return true; } return false; }
+function _mHuuhdo(v) { const f = { dev: renderDev, today: renderToday, season: renderSeason, cal: renderCal }[v]; if (f && _mLiat[v]) { _mLiat[v] = 0; f(); } }
 function _paivitaKaikkiNakymat() {
   const renderit = [
-    ['koti', renderKoti], ['havainnot', renderHavainnot], ['inbox', renderInbox],
-    ['pulse', renderPulse], ['dev', renderDev], ['today', renderToday], ['coachSelf', renderCoachSelfCard],   // profiilikortti seuraa joukkuevalitsinta (audit 27)
-    ['testit', renderTestit], ['cal', renderCal], ['season', renderSeason]
+    ['koti', renderKoti, 1], ['havainnot', renderHavainnot, 1], ['inbox', renderInbox],
+    ['pulse', renderPulse, 1], ['dev', renderDev], ['today', renderToday], ['coachSelf', renderCoachSelfCard],   // profiilikortti seuraa joukkuevalitsinta (audit 27)
+    ['testit', renderTestit, 1], ['cal', renderCal], ['season', renderSeason]
   ];
   renderit.forEach(function (r) {
-    try { if (typeof r[1] === 'function') r[1](); }
+    try { if (r[2] && typeof _ws !== 'undefined' && _ws !== r[0]) return; if (typeof r[1] === 'function') r[1](); }
     catch (e) { console.warn('[render ' + r[0] + ']', e && e.message); }
   });
 }
@@ -5616,7 +5614,7 @@ function setWs(ws) {
   if (ws === 'havainnot') renderHavainnot();
   if (ws === 'inbox') renderInbox();
   if (ws === 'pulse') renderPulse();
-  if (ws === 'testit') renderTestit();
+  if (ws === 'testit') renderTestit(); _mHuuhdo(ws);
   if (ws === 'kuorma') renderKuorma();
   if (_nv) { window.TM_VALMENTAJA_NAV.tmNavPiirra(ws); if (ws === 'ryhmat') renderRyhmat(); }
   // Scroll top
@@ -5626,7 +5624,7 @@ function setWs(ws) {
 /* ════════════════════════════════════════════════════════════
    TÄNÄÄN
 ════════════════════════════════════════════════════════════ */
-function renderToday() {
+function renderToday() { if (_mPiilossa('today')) return;
   _renderOhjaavaSignaali();   // vaihekohtainen signaali aina ensin
   _renderActions();
   _renderMetrics();
@@ -5858,7 +5856,7 @@ function _mDevLista(on) {
   if (on) v.setAttribute('data-lista', '1'); else v.removeAttribute('data-lista');
   if (h) { const k = h.getAttribute(on ? 'data-i18n-lista' : 'data-i18n-vanha'); h.setAttribute('data-i18n', k); h.textContent = masterT(k); }   // avaimet HTML:stä (otsikon data-i18n-lista / data-i18n-vanha)
 }
-function renderDev(pid, vanha) {
+function renderDev(pid, vanha) { if (pid === undefined && _mPiilossa('dev')) return;
   window._mDevVanha = vanha === true;
   _mDevLista(!vanha && _mKtSivuTieto() !== false);   // vain _ktVanhaAvaa (tietoinen "vanha näkymä") saa piirtää vanhan pelaajanäkymän lipun ollessa päällä
   // KORJAUS: kirjautuneena (ei _demo) Kehitys käyttää AINA Firestore-dataa (_pelaajatData) —
@@ -9563,7 +9561,7 @@ window._avaaKausiPelaajat = function(dim) {
   m.innerHTML=h; document.body.appendChild(m);
 };
 
-function renderSeason() {
+function renderSeason() { if (_mPiilossa('season')) return;
   if (typeof _mJjRender === 'function') _mJjRender();   // J2: joukkueen jakso -kortti (vain liput.kentta)
   // Kirjautuneena: KEHITYSKOKPIT Firestoresta (korvaa kalenterimetronomin)
   if (!_demo && _seuraId) {
@@ -10030,7 +10028,7 @@ function _calEhdotusMuokkaa(idx, e) {
   ala.appendChild(poista); ala.appendChild(tall); ikk.appendChild(yla); ikk.appendChild(runko); ikk.appendChild(ala); modal.appendChild(ikk);
   modal.addEventListener('click', ev => { if (ev.target === modal) modal.remove(); }); _calModalEsc(modal); document.body.appendChild(modal);
 }
-function renderCal() {
+function renderCal() { if (_mPiilossa('cal')) return;
   const today = new Date();
   const dayOfWeek = (today.getDay() + 6) % 7;
   const monday = new Date(today);
