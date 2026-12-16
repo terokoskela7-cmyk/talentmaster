@@ -2,6 +2,7 @@
    Fixture: FC Demon kaltainen (keksityt nimet): joukkue "Demo U13" (demo_u13, 8v8), Palloliiton 6 pohjaa valmennuslinja/viikkopohjat-dokissa; "nyt" = ma 19.10.2026. */
 import fs from 'fs'; import os from 'os'; import path from 'path'; import { createRequire } from 'module';
 import { deployHtml, probeDclHun } from './deploy_muoto.mjs';
+import { PERMISSIIVINEN_JOS_PUUTTUU, tuontikartta } from './firebase_tynkat.mjs';
 const require = createRequire(import.meta.url);
 export const NYT = Date.UTC(2026, 9, 19, 9, 0);
 const ms = (pvm, hhmm) => Date.parse(pvm + 'T' + hhmm + ':00+03:00');
@@ -16,7 +17,7 @@ export const FIXTURE = {
 };
 export function pohjat() { const V = require('../../lib/tm_viikkopohja.js'); return V.tmPalloliitonPohjat(JSON.parse(fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), '../../docs/data/spl_viikkopohjat_2023.json'), 'utf8'))); }
 const kello = 'var __N=' + NYT + ',__D=Date;Date=class extends __D{constructor(...a){super(...(a.length?a:[__N]))}static now(){return __N}};';
-/* opts.deploy: true → Masterin DEPLOY-muoto (pääskripti tiedostona + defer, ks. deploy_muoto.mjs) ja probe ajetaan DOMContentLoadedissa. opts: { dokit:{ 'polku': data } (lisädokumentit mock-Firestoreen), teema, tapahtumat:[...], pelimuoto:'8v8'|null, rooli:'vp'|'valmentaja', pohjat:bool, kutsu:'js', viikko:0 } */
+/* opts.deploy: true → Masterin DEPLOY-muoto (pääskripti tiedostona + defer, ks. deploy_muoto.mjs) ja probe ajetaan DOMContentLoadedissa. opts: { dokit:{ 'polku': data } (lisädokumentit mock-Firestoreen), teema, tapahtumat:[...], pelimuoto:'8v8'|null, rooli:'vp'|'valmentaja', pohjat:bool, kutsu:'js', viikko:0, esm:bool } */
 export function sivu(masterHtml, juuri, opts) {
   opts = Object.assign({ teema: 'dark', kokoelmat: {}, tapahtumat: [], pelimuoto: '8v8', rooli: 'vp', pohjat: true, kutsu: '', viikko: 0 }, opts);
   const probe = kello + '(function(){var out=function(x){var o=document.createElement("pre");o.id="probe-out";o.textContent=x;o.style.display="none";document.body.appendChild(o)};try{'
@@ -34,6 +35,7 @@ export function sivu(masterHtml, juuri, opts) {
   if (opts.deploy === undefined) opts.deploy = process.env.TM_DEPLOY_MUOTO === '1';   // CI: laiska-selaintestit ajetaan myös deploy-muodossa (TM_DEPLOY_MUOTO=1)
   if (opts.deploy) masterHtml = deployHtml(juuri);
   const j = masterHtml.indexOf('<head>') + 6, i = masterHtml.lastIndexOf('</body>'), p = path.join(os.tmpdir(), 'k35_6a_' + Math.random().toString(36).slice(2) + '.html');
-  const ulos = masterHtml.slice(0, j) + '<base href="file://' + juuri + '/">' + masterHtml.slice(j, i) + '<script>' + probe + '</script>' + masterHtml.slice(i);
+  const esmKartta = opts.esm ? '<script type="importmap">' + tuontikartta('file://' + juuri, PERMISSIIVINEN_JOS_PUUTTUU) + '</script>' : '';   // M1.5: opts.esm → vendor/firebase/<v>/*.js ESM-tynkällä
+  const ulos = masterHtml.slice(0, j) + '<base href="file://' + juuri + '/">' + esmKartta + masterHtml.slice(j, i) + '<script>' + probe + '</script>' + masterHtml.slice(i);
   fs.writeFileSync(p, opts.deploy ? probeDclHun(ulos) : ulos); return p;
 }
