@@ -69,6 +69,28 @@ describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('Master: piirr
     } finally { await sk.close(); }
   }, 60000);
 
+  it('odottava setWs (laiskaportti; _ws vanha): näkyvä näkymä = odottavan setWs:n kohde → renderInbox()/_paivitaKaikkiNakymat piirtävät Inboxin; ilman odottavaa piilossa oleva ohitetaan; badge päivittyy aina; kielenvaihto ei ylikirjoita odottavaa navigointia', async () => {
+    const { sk, p, virheet } = await avaa('valmentaja', OMAT);
+    try {
+      const pit = (id) => p.evaluate((i) => document.getElementById(i).innerHTML.length, id);
+      expect(await p.evaluate(() => _ws)).toBe('koti');
+      await p.evaluate(() => { window._mvDokit = [{ id: 'x1', tyyppi: 'klippi', aika: Date.now(), pelaajaId: 'p1', vastaanottajaUid: 'u1', kysymys: 'K', klippityyppi: 'onnistui', kohde: { tyyppi: 'pelaaja' } }]; _paivitaKaikkiNakymat(); renderInbox(); });
+      expect(await pit('inboxList')).toBe(0);   // ei odottavaa: Inbox piilossa → ohitetaan
+      expect(await p.evaluate(() => document.getElementById('wsInboxBadge').textContent)).not.toBe('');   // badge piirtyy silti
+      // simuloi laiskaportin odotus: setWs('inbox') jonossa, _ws vielä 'koti'
+      await p.evaluate(() => { window.__odota = ['inbox']; const o = window.tmLaiska.odottaa; window.__odottaaOrig = o; window.tmLaiska.odottaa = (n) => (n === 'setWs' && window.__odota ? window.__odota : null); });
+      await p.evaluate(() => renderInbox()); expect(await pit('inboxList')).toBeGreaterThan(0);
+      await p.evaluate(() => { document.getElementById('inboxList').innerHTML = ''; _paivitaKaikkiNakymat(); }); expect(await pit('inboxList')).toBeGreaterThan(0);
+      expect(await p.evaluate(() => _wsTavoite())).toBe('inbox');
+      // kielenvaihdon jälkipiirto → setWs(odottava kohde), ei vanhaa _ws:ää
+      const kutsut = await p.evaluate(() => { const o = window.setWs, k = []; window.setWs = (w) => { k.push(w); }; masterVaihdaKieli('fi'); window.setWs = o; return k; });
+      expect(kutsut).toEqual(['inbox']);
+      await p.evaluate(() => { window.__odota = null; window.tmLaiska.odottaa = window.__odottaaOrig; });
+      expect(await p.evaluate(() => _wsTavoite())).toBe('koti');
+      expect(virheet).toEqual([]);
+    } finally { await sk.close(); }
+  }, 60000);
+
   it('talenttivalmentaja: ensipiirrot < 10 ja Kalenteri piirtyy avattaessa', async () => {
     const { sk, p, virheet } = await avaa('talenttivalmentaja', []);
     try {

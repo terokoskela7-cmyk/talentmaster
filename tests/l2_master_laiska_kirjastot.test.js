@@ -64,6 +64,16 @@ describe('L2 · lib/tm_laiska_kirjastot.js', () => {
     expect(kutsut).toEqual([['ws', 'koti'], [1, 2], [3]]);
     root.setWs('dev'); expect(kutsut[3]).toEqual(['ws', 'dev']);   // ladattu → synkroninen
   });
+  it('odottaa(nimi): portin takana odottavan kutsun viimeiset argumentit näkyvät uudelleenpiirrossa ja kunnes alkuperäinen on ajettu; sen jälkeen null (näkyvä näkymä = setWs:n kohde kun _ws on vielä vanha)', async () => {
+    const nahty = []; let ws = 'cal';
+    const { root } = ymparisto({ portit: 'setWs!koti', globaalit: { setWs: (w) => { ws = w; nahty.push(['orig', w, root.tmLaiska.odottaa('setWs') && root.tmLaiska.odottaa('setWs')[0]]); }, _paivitaKaikkiNakymat: () => { nahty.push(['piirto', ws, root.tmLaiska.odottaa('setWs') && root.tmLaiska.odottaa('setWs')[0]]); } } });
+    expect(root.tmLaiska.odottaa('setWs')).toBe(null);
+    root.setWs('inbox'); root.setWs('pulse');
+    expect(Array.from(root.tmLaiska.odottaa('setWs'))).toEqual(['pulse']); expect(ws).toBe('cal');   // _ws (tässä ws) vanha, kohde tiedossa
+    await root.tmLaiska.varmista(); await new Promise((r) => setTimeout(r, 5));
+    expect(nahty).toEqual([['piirto', 'cal', 'pulse'], ['orig', 'inbox', 'pulse'], ['orig', 'pulse', null]]);   // piirrossa kohde näkyy; ajettu kutsu poistuu jonosta ennen alkuperäistä, myöhempi jää kohteeksi
+    expect(root.tmLaiska.odottaa('setWs')).toBe(null);
+  });
   it('epäonnistunut lataus: toimintoa ei suoriteta, ohjetoast, seuraava yritys lataa uudelleen', async () => {
     const kutsut = [], toastit = []; let huono = true;
     const { root } = ymparisto({ portit: 'avaa', epaonnistuu: (s) => huono && s === 'b.js', globaalit: { avaa: () => kutsut.push(1), toast: (m, t) => toastit.push([m, t]) } });

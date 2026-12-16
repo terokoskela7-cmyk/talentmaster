@@ -4369,7 +4369,7 @@ function _initials(name){
 /* Inbox-badge (sivupalkki, työtila, nav) päivittyy aina; lista vain kun Inbox on auki (9.12.). */
 function _inboxBadge(){ const unseenN=_getInboxEvents().filter(e=>!_inboxNahty(e)).length; ['sbInboxBadge','wsInboxBadge'].forEach(id=>{const b=document.getElementById(id);if(b){b.textContent=unseenN;b.style.display=unseenN?'inline-flex':'none';}}); if(window.TM_VALMENTAJA_NAV)window.TM_VALMENTAJA_NAV.tmNavBadge(unseenN); return unseenN; }
 function renderInbox(){
-  const unseenN=_inboxBadge(); if (typeof _ws !== 'undefined' && _ws !== 'inbox') return;
+  const unseenN=_inboxBadge(); if (typeof _ws !== 'undefined' && _wsTavoite() !== 'inbox') return;
   // Jos oikea käyttäjä mutta ei vielä dataa, näytä latausviesti
   if (!_demo && _seuraId && !_pelaajatData.length) {
     const el = document.getElementById('inboxList');
@@ -5225,7 +5225,8 @@ function _iaNimi(p) { return _tmHenkiloNimi(p); }
    jotka aiemmin puuttuivat valitsin-handlereista). Kukin render guardaa oman elementtinsä ja
    käyttää AINA Firestore-dataa (ei TMBus-demoa) kun !_demo && _seuraId. Yksi kaatuva render ei
    estä muita (try/catch). */
-/* Piirto vain näkyvälle näkymälle (9.12.): piilossa oleva piirtyy kun setWs avaa sen (koti/havainnot/inbox/pulse/testit: setWs piirtää aina; dev/today/season/cal: _mLiat-lippu → _mHuuhdo). _ws määrittelemätön (vm-sandbox) → piirto kuten ennen. */ var _mLiat = {}; function _mPiilossa(v) { if (typeof _ws !== 'undefined' && _ws !== v) { _mLiat[v] = 1; return true; } return false; }
+/* Piirto vain näkyvälle näkymälle (9.12.): piilossa oleva piirtyy kun setWs avaa sen (koti/havainnot/inbox/pulse/testit: setWs piirtää aina; dev/today/season/cal: _mLiat-lippu → _mHuuhdo). _ws määrittelemätön (vm-sandbox) → piirto kuten ennen. */ var _mLiat = {}; function _wsTavoite() { try { const o = window.tmLaiska && window.tmLaiska.odottaa && window.tmLaiska.odottaa('setWs'); if (o && o[0]) return o[0]; } catch (e) {} return _ws; }   /* näkyvä näkymä = työtila jonne odottava setWs (laiskaportti) on viemässä, muuten _ws; _ws on vanha kunnes kirjastot ovat latautuneet */
+function _mPiilossa(v) { if (typeof _ws !== 'undefined' && _wsTavoite() !== v) { _mLiat[v] = 1; return true; } return false; }
 function _mHuuhdo(v) { const f = { dev: renderDev, today: renderToday, season: renderSeason, cal: renderCal }[v]; if (f && _mLiat[v]) { _mLiat[v] = 0; f(); } }
 function _paivitaKaikkiNakymat() {
   const renderit = [
@@ -5234,7 +5235,7 @@ function _paivitaKaikkiNakymat() {
     ['testit', renderTestit, 1], ['cal', renderCal], ['season', renderSeason]
   ];
   renderit.forEach(function (r) {
-    try { if (r[2] && typeof _ws !== 'undefined' && _ws !== r[0]) return; if (typeof r[1] === 'function') r[1](); }
+    try { if (r[2] && typeof _ws !== 'undefined' && _wsTavoite() !== r[0]) return; if (typeof r[1] === 'function') r[1](); }
     catch (e) { console.warn('[render ' + r[0] + ']', e && e.message); }
   });
 }
@@ -5586,7 +5587,7 @@ function masterVaihdaKieli(lang) {
   if (typeof tmAsetaKieli === 'function') tmAsetaKieli(lang, true);
   masterPaivitaKielivalitsin();
   window.tmKieliPaketit.vaihda(lang, function () { if (typeof masterLokalisoi === 'function') masterLokalisoi();   // L1: sv/en → render vasta pakettien latauksen jälkeen; fi synkroninen
-  if (typeof _ws !== 'undefined' && _ws) { _setDate(); if (window._mGreetNimi != null) _setGreet(window._mGreetNimi); try { _paivitaKaikkiNakymat(); } catch (e) {} setWs(_ws); } });   // V-KOTI sv: KAIKKI jo piirretyt näkymä
+  if (typeof _ws !== 'undefined' && _ws) { _setDate(); if (window._mGreetNimi != null) _setGreet(window._mGreetNimi); try { _paivitaKaikkiNakymat(); } catch (e) {} setWs(_wsTavoite()); } });   // V-KOTI sv: KAIKKI jo piirretyt näkymä
 }
 function masterPaivitaKielivalitsin() {
   var k = (typeof tmNykyinenKieli === 'function') ? tmNykyinenKieli() : 'fi';
