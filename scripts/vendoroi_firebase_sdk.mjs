@@ -1,5 +1,5 @@
 /* Firebase modulaarinen SDK omalle originille (Pelaaja M2, PR "SDK omalta Hostingilta").
-   Hakee gstatic-ESM-tiedostot (app, app-check, auth, firestore, functions) ja kirjoittaa ne `vendor/firebase/<versio>/`:
+   Hakee gstatic-ESM-tiedostot (app, app-check, auth, firestore, functions, storage) ja kirjoittaa ne `vendor/firebase/<versio>/`:
      · `from"https://www.gstatic.com/firebasejs/<v>/firebase-app.js"` → `from"./firebase-app.js"` (muuten jokainen paketti toisi gstaticista OMAN app-instanssinsa → kaksi appia + gstatic-pyynnöt säilyvät)
      · `//# sourceMappingURL=…` -rivit pois (map-tiedostoja ei vendoroida → turha 404 devtoolsissa)
    `MANIFEST.json`: upstream-tiiviste (gstaticin alkuperäinen) + vendoroidun tiedoston tiiviste. Testi `tests/vendor_firebase_sdk.test.js` vartioi vendoroitua puolta; tämä skripti upstream-puolta.
@@ -11,7 +11,7 @@ import { join, dirname } from 'path';
 import { createHash } from 'crypto';
 import { fileURLToPath } from 'url';
 const JUURI = join(dirname(fileURLToPath(import.meta.url)), '..');
-export const PAKETIT = ['app', 'app-check', 'auth', 'firestore', 'functions'];
+export const PAKETIT = ['app', 'app-check', 'auth', 'firestore', 'functions', 'storage'];   // storage: Master M1m (laiska import(), ei Pelaajan eikä vaiheen 1 tavuissa)
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 const args = process.argv.slice(2), tarkista = args.includes('--tarkista'), versio = args.find((a) => /^\d+\.\d+\.\d+$/.test(a)) || '10.12.0';
 const LISENSSI_URL = 'https://raw.githubusercontent.com/firebase/firebase-js-sdk/firebase%40' + versio + '/LICENSE';

@@ -121,7 +121,7 @@ describe('tmFirestoreKaare — compat-muoto modulaarisen päällä', () => {
   });
   it('tukematon kutsu heittää näkyvästi (TypeError), ei hiljaista undefinediä; tuntematon SDK-funktio → selvä virhe', () => {
     const { db } = luo();
-    expect(() => db.collection('x').startAfter(1)).toThrow(TypeError); expect(() => db.runTransaction(() => {})).toThrow(TypeError);
+    expect(() => db.collection('x').endBefore(1)).toThrow(TypeError); expect(() => db.enablePersistence()).toThrow(TypeError);   // M1m: startAfter + runTransaction tuettu (tm_firestore_kaare_m1m.test.js) → tukematon esimerkki vaihdettu
     expect(() => db.collection('x').doc('y').withConverter()).toThrow(TypeError);
     const sdk = tynkaSdk(); delete sdk.getDocFromCache;
     expect(() => K.tmFirestoreKaare(sdk, {}).db.collection('x').doc('y').get({ source: 'cache' })).toThrow(/puuttuu getDoc/);
