@@ -112,3 +112,25 @@ describe('YAML-rakenne (ilman yaml-kirjastoa: rivipohjainen)', () => {
     expect(JSON.parse(readFileSync(new URL('../firebase.json', import.meta.url), 'utf8')).hosting.ignore).toContain('docs/ui-kuvat/**');
   });
 });
+
+/* 16.12.2026: action-hosting-deploy haki firebase-tools@latestin (16.0.0, Node >=22) Node 20 -jobissa → deploy kaatui. */
+describe('deploy-hosting.yml · firebase-tools-lukitus', () => {
+  const s = lue('deploy-hosting.yml');
+  const lock = JSON.parse(readFileSync(join(juuri, 'package-lock.json'), 'utf8'));
+  const versio = lock.packages['node_modules/firebase-tools'].version;
+  const jobit = s.slice(s.indexOf('\njobs:')).split(/\n {2}(?=[a-z-]+:\n {4}(?:runs-on|needs))/).slice(1);
+  it('jobeja on kaksi ja jokaisella Node >= 22', () => {
+    expect(jobit.length).toBe(2);
+    for (const j of jobit) {
+      const m = j.match(/node-version:\s*(\d+)/);
+      expect(m, 'node-version puuttuu').toBeTruthy();
+      expect(Number(m[1])).toBeGreaterThanOrEqual(22);
+    }
+  });
+  it('jokainen action-hosting-deploy-askel lukitsee firebaseToolsVersionin lukkotiedoston versioon', () => {
+    const askeleet = s.split(/- (?:id: \w+\n\s+)?uses: FirebaseExtended\/action-hosting-deploy@/).length - 1;
+    expect(askeleet).toBe(2);
+    const lukot = [...s.matchAll(/firebaseToolsVersion:\s*(\S+)/g)].map((m) => m[1]);
+    expect(lukot).toEqual([versio, versio]);
+  });
+});

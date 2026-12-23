@@ -23,6 +23,10 @@ concurrency:
   group: "hosting"
   cancel-in-progress: true
 
+# firebase-tools LUKITTU (16.12.2026): action-hosting-deploy hakee oletuksena `latest`. firebase-tools 16.0.0 (julkaistu
+# 16.12.2026) vaatii Node >=22 → Node 20 -ajossa deploy kaatui (#1389, #1390) ja Hosting jäi #1388:n tasolle. Siksi
+# `firebaseToolsVersion` = package-lock.jsonin versio (nosta samalla kun lukkoa nostetaan) ja Node 22. Vartija:
+# tests/hosting_deploy_workflow.test.js.
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -30,7 +34,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 22
       # QG-2: ?v = sisällön tiiviste ja SW-cachenimet lasketaan tässä (repossa ei käsinumeroita). Sama komento kuin
       # deploy-pages.yml:ssä → sama tiiviste samasta sisällöstä. Epäonnistuminen kaataa deployn: ei julkaisua ilman tiivistettä.
       - name: Versiotiivisteet
@@ -44,6 +48,7 @@ jobs:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_HOSTING }}
           projectId: talentmaster-pilot
           channelId: live
+          firebaseToolsVersion: 15.19.1
 
   # QG-3 · savutesti-kanava (.briefit/QG3_SAVUTESTI_VAIHE0.md S2 A): SAMA build myös esikatselukanavalle `savutesti`
   # (talentmaster-pilot--savutesti-<tiiviste>.web.app). Tuotantobackend (Firestore, Functions, Rules, liput) ja täsmälleen sama
@@ -58,7 +63,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 22
       - name: Versiotiivisteet
         run: node scripts/versiotiiviste.js --kirjoita
       - id: savu
@@ -68,6 +73,7 @@ jobs:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_HOSTING }}
           projectId: talentmaster-pilot
           channelId: savutesti
+          firebaseToolsVersion: 15.19.1
           expires: 30d
       - name: Kanavan URL artefaktiin
         env:
