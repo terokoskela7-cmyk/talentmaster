@@ -11,6 +11,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import { pathToFileURL } from 'url';
 import { createRequire } from 'module';
+import { PERMISSIIVINEN, asennaEsmReitti } from './firebase_tynkat.mjs';
 const require = createRequire(import.meta.url);
 
 export const CHROME = [process.env.TM_CHROME_PATH, process.env.CHROME_BIN, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser']
@@ -19,7 +20,7 @@ export const CHROME = [process.env.TM_CHROME_PATH, process.env.CHROME_BIN, '/App
    satojen rinnakkaisten testien kuormassa (ks. tests/chrome_testit_ci_vartija.test.js). */
 export const CHROME_KAYTOSSA = !!CHROME && process.env.TM_CHROME_TESTS !== '0';
 
-const FIREBASE_TYNKA = 'window.__mk=function(){var f=function(){return window.__mk()};return new Proxy(f,{get:function(t,p){if(p==="then")return undefined;if(p===Symbol.toPrimitive)return function(){return ""};if(p==="toString")return function(){return ""};return window.__mk()},apply:function(){return window.__mk()}})};window.firebase=window.__mk();';
+const FIREBASE_TYNKA = PERMISSIIVINEN;   // M1.5: yksi kopio firebase_tynkat.mjs:ssä
 
 export async function kaynnistaSelain() {
   const { chromium } = require('playwright-core');
@@ -39,6 +40,7 @@ export async function avaaSivu(selain, kohde, { viewport = { width: 800, height:
     if (/\.js(\?|$)/.test(u)) return r.fulfill({ contentType: 'application/javascript', body: '' });
     return r.fulfill({ status: 204, body: '' });
   });
+  await asennaEsmReitti(p, FIREBASE_TYNKA);   // M1.5: vendor/firebase/<v>/*.js (modulaarinen reitti) → sama salliva tynkä
   let url = kohde.tiedosto ? pathToFileURL(kohde.tiedosto).href : null;
   if (kohde.html != null) { hak = mkdtempSync(join(tmpdir(), 'tm-chrome-ajo-')); const f = join(hak, 'sivu.html'); writeFileSync(f, kohde.html); url = pathToFileURL(f).href; }
   const sulje = async () => { await sk.close().catch(() => {}); if (hak) rmSync(hak, { recursive: true, force: true }); };
