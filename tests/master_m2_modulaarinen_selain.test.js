@@ -218,6 +218,10 @@ describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('Master M2m ·
       await compat.evaluate(() => window.__kirjaudu());
       await compat.waitForFunction((u) => window.__tila.uid === u, UID, { timeout: 20000 });
       await m.p.waitForFunction((u) => _auth.currentUser && _auth.currentUser.uid === u, UID, { timeout: 20000 });
+      /* Master on kirjautuessaan pakottanut tokenin uusinnan (getIdToken(true), CLAUDE.md §7.2) → securetoken/lookup-vastaus kirjoittaa käyttäjän IndexedDB:hen. Jos compatin uloskirjaus osuu ENNEN tuota kirjoitusta, Master kirjoittaa käyttäjän takaisin ja compat kirjautuu uudelleen
+         (CI-kuormassa todettu: compat tila uid säilyi, IDB:ssä käyttäjä). Odotetaan että Masterin auth-liikenne on tauonnut ennen uloskirjausta → testi mittaa synkkaa, ei kilpaa. */
+      { let n0 = -1, vakaa = 0; const authLiikenne = () => m.pyynnot.filter((u) => /securetoken|identitytoolkit/.test(u)).length;
+        for (let i = 0; i < 60 && vakaa < 6; i++) { await m.p.waitForTimeout(250); const n = authLiikenne(); vakaa = n === n0 ? vakaa + 1 : 0; n0 = n; } }
       /* compat → Master: uloskirjaus compatissa → Master näkee currentUser=null (onAuthStateChanged(null)) */
       await compat.evaluate(() => window.__ulos());
       await m.p.waitForFunction(() => _auth.currentUser === null, null, { timeout: 20000 });   // SDK-taso (IndexedDB-synkka). UI-tilaa ei vahdita: kesken oleva async kirjautuneen haara (Firestore katkaistu) voi piilottaa login-ruudun myöhemmin → kisa pre-existing, ei M2m:n piirre
