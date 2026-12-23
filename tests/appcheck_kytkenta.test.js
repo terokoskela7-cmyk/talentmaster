@@ -23,7 +23,7 @@ const A2_SIIRRETYT = ['TalentMaster_VP_v22.html', 'TalentMaster_Testaus.html', '
 
 const MODULAR = ['tm_videopankki_admin.html', 'TM_LiikehallintaMatrix_v2.html'];
 /* M2 (1.12.2026): Pelaaja_v7 modulaarisena compat-muotoisen adapterin takana — aktivointi tmAppCheckAktivoiMod():lla (lib/tm_appcheck.js), ei omaa initializeAppCheck-kutsua sivulla. Vanhempi_v2 siirtyy M3:ssa. */
-const MODULAR_KAARE = ['TalentMaster_Pelaaja_v7.html'];
+const MODULAR_KAARE = ['TalentMaster_Pelaaja_v7.html', 'TalentMaster_Master_v16.html'];   // M2m (23.12.2026): Master_v16 → alustus lib/tm_master_alusta.js (tmMasterAlusta)
 
 function juurenHtml() {
   return readdirSync(juuri)
@@ -48,10 +48,10 @@ describe('kohdejoukko (johdettu datasta, ei kovakoodattu)', () => {
   /* 20 compat (2026-10): TalentMaster_IDP_Kortti_v4.html arkistoitu (korvattu VP_v25:n työpöydällä + Masterin IDP-kortilla). */
   /* 19 compat (2026-10): TalentMaster_UTJ_v1.html arkistoitu (docs/UTJ_TALTEEN.md). */
   /* 21 compat (2026-10): TalentMaster_Kehitystyopoyta.html (kierros B · B7) — uusi appi, App Check kytketty 10.7.1:llä. */
-  it('23 elävää appia = 20 compat + 2 modular + 1 modulaarinen adapterilla (Pelaaja, M2)', () => {
-    expect(compat.length, 'compat-appeja').toBe(20);
+  it('23 elävää appia = 19 compat + 2 modular + 2 modulaarista adapterilla (Pelaaja M2, Master M2m)', () => {
+    expect(compat.length, 'compat-appeja').toBe(19);
     expect(scope.filter((n) => MODULAR.includes(n)).length, 'modular-appeja').toBe(2);
-    expect(scope.filter((n) => MODULAR_KAARE.includes(n)).length, 'modulaarisia adapterilla').toBe(1);
+    expect(scope.filter((n) => MODULAR_KAARE.includes(n)).length, 'modulaarisia adapterilla').toBe(2);
     expect(scope.length).toBe(23);
     expect(compat, 'Kehitystyöpöytä-sivu kuuluu joukkoon').toContain('TalentMaster_Kehitystyopoyta.html');
     expect(compat, 'kenttätyökalu kuuluu joukkoon').toContain('TalentMaster_Pelihavainto_Kentta.html');
@@ -122,6 +122,29 @@ describe('modulaarinen adapterilla (Pelaaja, M2)', () => {
   it('sivu ei kutsu initializeAppCheck suoraan eikä sisällä site keytä (yksi totuus: tm_appcheck.js)', () => {
     expect(lue(n)).not.toContain('initializeAppCheck(');
     expect(lue(n)).not.toContain(SITE_KEY);
+  });
+});
+
+describe('modulaarinen adapterilla (Master, M2m)', () => {
+  const n = 'TalentMaster_Master_v16.html', al = () => lue('lib/tm_master_alusta.js');
+  it('SDK-moduuli 10.12.0 omalta originilta (app/app-check/auth/firestore/functions), compat-SDK pois, tm_appcheck ennen moduulia', () => {
+    const s = lue(n);
+    for (const m of ['app', 'app-check', 'auth', 'firestore', 'functions']) expect(s, m).toMatch(new RegExp('vendor/firebase/10\\.12\\.0/firebase-' + m + '\\.js'));
+    expect(s, 'compat-SDK pois').not.toMatch(/firebase-[\w-]+-compat\.js/);
+    expect(s.indexOf('lib/tm_appcheck.js')).toBeLessThan(s.indexOf('<script type="module" src="lib/tm_master_sdk.js">'));
+    expect(s.indexOf('lib/tm_master_alusta.js')).toBeLessThan(s.indexOf('<script type="module" src="lib/tm_master_sdk.js">'));
+  });
+  it('tmMasterAlusta: oletusappi (ei nimeä) → tmAppCheckAktivoiMod → initializeAuth/getFirestore/tmFunktiotKaare (§38 järjestys)', () => {
+    const f = al().slice(al().indexOf('function tmMasterAlusta('));
+    const iInit = f.indexOf('X.initializeApp(cfg)'), iAc = f.indexOf('w.tmAppCheckAktivoiMod)(X, app)');
+    expect(iInit).toBeGreaterThan(-1); expect(iAc).toBeGreaterThan(iInit);
+    for (const k of ['X.initializeAuth(', 'getFirestore(', 'K.tmFunktiotKaare(']) expect(f.indexOf(k), k).toBeGreaterThan(iAc);
+  });
+  it('sivu ei kutsu initializeAppCheck/tmAppCheckAktivoi suoraan eikä sisällä site keytä; initializeAuth ILMAN popupRedirectResolveria', () => {
+    expect(lue(n)).not.toContain('initializeAppCheck(');
+    expect(lue(n)).not.toMatch(/tmAppCheckAktivoi\(/);
+    expect(lue(n)).not.toContain(SITE_KEY);
+    expect(al()).toMatch(/initializeAuth\(app, \{ persistence: X\.persistence \}\)/);
   });
 });
 

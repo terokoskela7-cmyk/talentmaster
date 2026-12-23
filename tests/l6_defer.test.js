@@ -55,17 +55,20 @@ describe('Masterin deploy-muoto', () => {
     expect(Math.max(...inl.map((x) => x.length))).toBeLessThan(1500);
     for (const x of inl) expect(x).not.toMatch(/\b(masterT|tmAppCheckAktivoi|firebase\.(auth|firestore)|TM_[A-Z_]+\.)\b/);
   });
-  it('JÄRJESTYS: alku-tiedosto ennen tm_kaavio_ui.js:ää ja tm-bus.js:ää; Sentry-asetus ennen tm_sentry.js:ää; pääskripti viimeisenä; SDK:t app → app-check → auth', () => {
+  it('JÄRJESTYS: alku-tiedosto ennen tm_kaavio_ui.js:ää ja tm-bus.js:ää; Sentry-asetus ennen tm_sentry.js:ää; pääskripti viimeisenä; SDK = yksi moduuli (M2m) dokumenttijärjestyksessä ennen pääskriptiä, kääre+alustus ennen moduulia', () => {
     const jarj = tagit.filter(src).map(src).map((s) => s.replace(/\?.*/, '')), i = (nimi) => jarj.findIndex((s) => s.endsWith(nimi));
     expect(i('tm_master_alku.js')).toBeGreaterThanOrEqual(0); expect(i('tm_master_alku.js')).toBeLessThan(i('lib/tm_kaavio_ui.js')); expect(i('tm_master_alku.js')).toBeLessThan(i('tm-bus.js'));
     expect(i('tm_master_main.js')).toBe(jarj.length - 1);
-    expect(i('firebase-app-compat.js')).toBeLessThan(i('firebase-app-check-compat.js')); expect(i('firebase-app-check-compat.js')).toBeLessThan(i('firebase-auth-compat.js'));
-    expect(i('lib/tm_appcheck.js')).toBeLessThan(i('tm_master_main.js')); expect(i('tm_sentry.js')).toBeLessThan(i('firebase-app-compat.js'));
+    expect(jarj.filter((s) => /gstatic\.com\/firebasejs/.test(s))).toEqual([]);   // compat-SDK pois (M2m)
+    expect(i('lib/tm_appcheck.js')).toBeLessThan(i('lib/tm_master_sdk.js')); expect(i('lib/tm_firestore_kaare.js')).toBeLessThan(i('lib/tm_master_sdk.js')); expect(i('lib/tm_master_alusta.js')).toBeLessThan(i('lib/tm_master_sdk.js'));
+    expect(i('lib/tm_master_sdk.js')).toBeLessThan(i('tm_master_main.js')); expect(i('tm_sentry.js')).toBeLessThan(i('lib/tm_master_sdk.js'));
     expect(ulos.indexOf('window.TM_SENTRY={app:')).toBeLessThan(ulos.indexOf('<script src="tm_sentry.js'));
   });
-  it('APP CHECK -JÄRJESTYS pääskriptissä: initializeApp → tmAppCheckAktivoi() → vasta sitten ensimmäinen Firestore/Functions/Storage-kutsu', () => {
-    const a = main.indexOf('firebase.initializeApp('), b = main.indexOf('tmAppCheckAktivoi()'), c = Math.min(...['firebase.firestore()', 'functions(', 'firebase.storage()'].map((k) => { const x = main.indexOf(k); return x < 0 ? Infinity : x; }));
-    expect(a).toBeGreaterThanOrEqual(0); expect(b).toBeGreaterThan(a); expect(c).toBeGreaterThan(b);
+  it('APP CHECK -JÄRJESTYS (M2m): pääskripti alustaa vain _mAlustaFirebase():ssa (tmMasterAlusta: initializeApp → tmAppCheckAktivoiMod → Auth/Firestore/Functions, ks. appcheck_kytkenta) — ei ylätason firebase-kutsuja ennen sitä', () => {
+    const a = main.indexOf('function _mAlustaFirebase()'), kutsu = main.indexOf('tmMasterAlusta(_FB)');
+    expect(a).toBeGreaterThanOrEqual(0); expect(kutsu).toBeGreaterThan(a);
+    const ennen = main.slice(0, a).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    expect(ennen).not.toMatch(/firebase\.(initializeApp|auth\(|firestore\(|storage\()/);   // alustus ei ole ylätasolla (repomuoto: moduuli ajetaan vasta pääskriptin jälkeen)
   });
   it('kirjautumisnapit: tynkä + luokka kunnes pääskripti ajaa; pääskripti vapauttaa heti \'use strict\' -rivin jälkeen (tasan kerran); oikeat funktiot määritellään pääskriptissä', () => {
     expect(main.startsWith("'use strict';\ndocument.documentElement.classList.remove('" + M.luokka + "');")).toBe(true); expect(main.split("classList.remove('" + M.luokka + "')")).toHaveLength(2);

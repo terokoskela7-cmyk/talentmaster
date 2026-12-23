@@ -44,19 +44,15 @@ html.tm-upotettu #_kvCanvas svg{width:100%!important;height:auto!important}   /*
 <script>window.TM_SENTRY={app:'master'};</script>
 <script src="https://browser.sentry-cdn.com/10.58.0/bundle.min.js" integrity="sha384-rtfUMq82bneIHVOpL/60roC5pIJ9kDO15w13yGEBKZSJp3aIbrOAhimB61EwPClB" crossorigin="anonymous"></script>
 <script src="tm_sentry.js"></script>
-<!-- Firebase v9 compat -->
-<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-check-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-firestore-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-functions-compat.js"></script>   <!-- K35-7b: callable luoKalenteriTilaus/peruKalenteriTilaus/haeKalenteriTilausTila -->
-<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-storage-compat.js"></script>
 <script src="lib/tm_kalenteri_tilaus_ui.js"></script>   <!-- K35-7b: "Lisää kalenteriini" -->
 <script src="lib/tm_kalenteri_lataus.js"></script>   <!-- K35-10: rajattu kalenterilataus (−2…+6 vk, laajenee selatessa/kuukausi/täyttö; monipäiväiset erikseen) -->
 <script src="lib/tm_viikko.js"></script>   <!-- YKSI ISO 8601 -viikkolasku (audit 27, D140) -->
 <script src="lib/tm_koti_luvut.js"></script>   <!-- P0-luvut: avoimetTestit (yksi määritelmä), kattavuus (D125) — audit 27 -->
 <script src="lib/tm_pvm.js"></script><script src="lib/tm_paiva_otsikko.js"></script>   <!-- Kodin päiväys fi/sv -->   <!-- tmPaivaIso: paikallinen päivä ("tänään" ≠ UTC-päivä klo 0–3) -->
 <script src="lib/tm_appcheck.js"></script>
+<!-- Firebase 10.12.0 modulaarisena omalta originilta (M2m; ei gapia käynnistyksessä): kääre + alustus (klassiset) ENNEN SDK-moduulia; moduuli on dokumenttijärjestyksessä ennen pääskriptiä (deploy), repomuodossa pääskripti odottaa DOMContentLoadedia (_mAlustaFirebase) -->
+<script src="lib/tm_firestore_kaare.js"></script><script src="lib/tm_master_alusta.js"></script>
+<script type="module" src="lib/tm_master_sdk.js"></script>
 <script src="lib/tm_istunto.js"></script>   <!-- istuntoturva: väärä rooli → viesti + "Kirjaudu ulos", ei automaattista signOut():ia -->
 <script src="lib/tm_kal_muistiinpano.js"></script>   <!-- tietosuoja: muistiinpano staff-only-alikokoelmaan -->
 <script src="lib/tm_ryhmat.js"></script>   <!-- R1: ryhmät (kalenteri Kenelle, kokoonpano, näkyvyys) -->
@@ -2187,10 +2183,7 @@ const _FB = {
   messagingSenderId:'872561784446',
   appId:'1:872561784446:web:05c4c7996dfd46ddd14a2f'
 };
-firebase.initializeApp(_FB);
-tmAppCheckAktivoi();   // App Check heti initin jälkeen, ennen 1. backend-kutsua
-const _auth = firebase.auth();
-const _db   = firebase.firestore();
+let _auth, _db;   // M2m: alustetaan _mAlustaFirebase():ssa (lib/tm_master_alusta.js), ei ylätasolla
 
 /* ════════════════════════════════════════════════════════════
    TILA
@@ -2374,6 +2367,7 @@ const DEMO = {
 ════════════════════════════════════════════════════════════ */
 // onAuthStateChanged kutsutaan aina kun auth-tila muuttuu
 // _kirjautuminenKesken-lippu koskee VAIN login()-funktiota, ei tätä
+function _mAlustaFirebase() { try { const r = TM_MASTER_ALUSTA.tmMasterAlusta(_FB); _auth = r.auth; _db = r.db; } catch (e) { console.error('[Master] Firebase-alustus epäonnistui', e); _naytaLogin(); return; }   // oletusappi + App Check + Auth (ei gapia) + Firestore + Functions + window.firebase-shimmi
 _auth.onAuthStateChanged(async user => { await window.tmKieliPaketit.valmiit(); if (user && !user.isAnonymous && TM_ISTUNTO.tmKayttajaVaihtui(user.uid)) return;   // L1: sv/en-sanakirjat ENNEN renderiä · käyttäjä vaihtui samassa välilehdessä → sivun uudelleenlataus (lib/tm_istunto.js)
   if (user && !user.isAnonymous) {
     // Kirjautunut käyttäjä — aina lataa, riippumatta _kirjautuminenKesken
@@ -2401,13 +2395,14 @@ _auth.onAuthStateChanged(async user => { await window.tmKieliPaketit.valmiit(); 
   } else {
     // Ei kirjautunut
     _kirjautuminenKesken = false;
-    _naytaLogin();
+    if (TM_MASTER_ALUSTA.tmMasterRedirectKesken()) TM_MASTER_ALUSTA.tmMasterKirjautumaton(_auth, _naytaLogin); else _naytaLogin();   // redirect-paluussa odotus (ei login-välähdystä)
     // Sama kuin yllä: login-chrome on data-i18n-tagattua → ilman pyyhkäisyä se näkyy fi:nä
     // vaikka käyttäjä olisi valinnut sv:n aiemmin (valinta säilyy localStoragessa).
     if (typeof masterLokalisoi === 'function') masterLokalisoi();
     if (typeof masterPaivitaKielivalitsin === 'function') masterPaivitaKielivalitsin();
   }
-});
+}); }
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', _mAlustaFirebase); else _mAlustaFirebase();   // repo: inline-pääskripti ennen moduulia → DCL; deploy: defer-pääskripti moduulin jälkeen → heti
 
 // Kirjautumisen timeout-varmistus (8 sekuntia)
 // Jos onAuthStateChanged ei ole ajanut eikä mitään näy → pakota login
@@ -2431,6 +2426,7 @@ function _naytaLogin() {
   if (window.TM_KT_TAULU && window.TM_KT_SIVU) window.TM_KT_TAULU.tmKtTauluMasterEiIstuntoa({ win: window, parametrit: window.TM_KT_SIVU.tmKtTauluParametrit });   // K1b: upotettu taulu ei saanut istuntoa → isäntä kertoo (ei lomaketta iframeen)
   document.getElementById('sLogin').classList.remove('hidden');
   document.getElementById('sDash').classList.add('hidden');
+  if (_auth) TM_MASTER_ALUSTA.tmMasterEsilammita(_auth);   // gapi + iframe taustalla vasta login-ruudussa (popup ei vanhene klikkaukseen), redirect-paluu
 }
 
 // Näytä selkeä virheviesti login-näkymässä (esim. vanhentunut istunto / puuttuva claim)
@@ -2494,7 +2490,7 @@ async function kirjauduGooglella() {
       // Popup blokkaantui — kokeile redirect-metodia
       const provider2 = new firebase.auth.GoogleAuthProvider();
       provider2.setCustomParameters({ prompt: 'select_account' });
-      await firebase.auth().signInWithRedirect(provider2);
+      TM_MASTER_ALUSTA.tmMasterRedirectAseta(); await firebase.auth().signInWithRedirect(provider2);
       return;
     }
     if (err) err.textContent = masterT('Google-kirjautuminen epäonnistui: ') + (e.message || e.code);

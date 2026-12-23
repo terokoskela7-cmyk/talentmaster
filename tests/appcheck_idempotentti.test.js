@@ -59,7 +59,9 @@ describe('staattinen: jokaisella sivulla yksi lataus ja yksi aktivointikutsu (ei
   }
   it('Master: kutsu vain pääskriptissä, ei kopiona toisessa tiedostossa (L6: pääskripti irrotetaan deployssa — kutsu lähtee mukana, ei monistu)', () => {
     const html = readFileSync(join(ROOT, 'TalentMaster_Master_v16.html'), 'utf8');
-    expect((html.match(/tmAppCheckAktivoi\(\)/g) || []).length).toBe(1);
+    expect((html.match(/tmAppCheckAktivoi\(\)/g) || []).length, 'M2m: Master ei kutsu compat-aktivointia suoraan').toBe(0);
+    expect((html.match(/tmMasterAlusta\(_FB\)/g) || []).length, 'M2m: App Check aktivoituu tmMasterAlusta():ssa (lib/tm_master_alusta.js → tmAppCheckAktivoiMod), kerran').toBe(1);
+    expect((readFileSync(join(ROOT, 'lib/tm_master_alusta.js'), 'utf8').match(/tmAppCheckAktivoiMod\)\(X, app\)/g) || []).length).toBe(1);
     for (const f of readdirSync(join(ROOT, 'lib')).filter((x) => x.endsWith('.js') && x !== 'tm_appcheck.js')) expect(readFileSync(join(ROOT, 'lib', f), 'utf8'), f).not.toMatch(/tmAppCheckAktivoi\(/);
   });
 });

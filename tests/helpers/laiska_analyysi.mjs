@@ -13,6 +13,7 @@ export function skriptit(html) {
   const out = []; let m;
   const re = /<script\b([^>]*)>([\s\S]*?)<\/script>/g;
   while ((m = re.exec(html))) {
+    if (/\btype="module"/.test(m[1])) continue;   // M2m: ESM-moduuli (lib/tm_master_sdk.js) ei ole klassinen skripti eikä käytä laiskoja globaaleja
     const attr = m[1], src = (/\bsrc="([^"?]+)/.exec(attr) || [])[1] || null;
     out.push({ attr, src, koodi: m[2], laiska: /data-tm-laiska/.test(attr), ryhma: (/data-tm-ryhma="([^"]*)"/.exec(attr) || [, ''])[1], myos: ((/data-tm-myos="([^"]*)"/.exec(attr) || [, ''])[1] || '').split(',').filter(Boolean), kielipaketti: /data-tm-kielipaketti/.test(attr), pohja: html.slice(0, m.index).split('\n').length });
   }

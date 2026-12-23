@@ -13,6 +13,7 @@ const SIVU = 'TalentMaster_Master_v16.html', MV2 = require('../scripts/master_va
 const laske = (vaihe2) => { const v = process.env.TM_MASTER_VAIHE2; if (vaihe2) delete process.env.TM_MASTER_VAIHE2; else process.env.TM_MASTER_VAIHE2 = '0'; try { return require('../scripts/versiotiiviste.js').laske(JUURI); } finally { if (v === undefined) delete process.env.TM_MASTER_VAIHE2; else process.env.TM_MASTER_VAIHE2 = v; } };
 const srcit = (h) => [...h.matchAll(/<script\b([^>]*)\bsrc="([^"]+)"([^>]*)>/g)].filter((m) => !/type="text\/plain"/.test(m[1] + m[3])).map((m) => m[2].replace(/\?.*/, ''));
 const A = laske(false), B = laske(true), a = A.tiedostot[SIVU], b = B.tiedostot[SIVU];
+const MOD = 'lib/tm_master_sdk.js';   // M2m: SDK = yksi type=module-tagi (ei defer → ei siirry vaiheeseen 2, pysyy vaiheessa 1 dokumenttijärjestyksessä ennen pääskriptiä)
 const polut = (h) => srcit(h).filter((s) => !/^https?:/.test(s));
 
 describe('Master kaksivaiheinen lataus (staattinen)', () => {
@@ -21,16 +22,18 @@ describe('Master kaksivaiheinen lataus (staattinen)', () => {
     expect(B.tiedostot['tm_master_vaihe2.js']).toBeTruthy(); expect(B.raportti.sivut[SIVU]['tm_master_vaihe2.js']).toMatch(/^[0-9a-f]{8}$/); expect(b).toMatch(/tm_master_vaihe2\.js\?v=[0-9a-f]{8}" defer/);
     expect(A.tiedostot['tm_master_vaihe2.js']).toBeUndefined(); expect(a).not.toContain('tm_master_vaihe2'); expect(polut(a).filter((s) => /^lib\//.test(s)).length).toBeGreaterThan(100);
   });
-  it('vaihe 1 = Sentry, tm_sentry, 6 SDK-tagia (compat), VAIHE1_LIB, alku, pääskripti, vaihe 2 -lataaja; muut kirjastot eivät ole <script>-tageina; lataaja heti pääskriptin jälkeen', () => {
-    const odotus = srcit(a).filter((s) => /^https?:/.test(s) || /^tm_(sentry|master_alku|master_main)\.js$/.test(s) || MV2.VAIHE1_LIB.indexOf(s) >= 0).concat('tm_master_vaihe2.js');
+  it('vaihe 1 = Sentry, tm_sentry, SDK-moduuli (M2m, ei compat-tageja), VAIHE1_LIB, alku, pääskripti, vaihe 2 -lataaja; muut kirjastot eivät ole <script>-tageina; lataaja heti pääskriptin jälkeen', () => {
+    const odotus = srcit(a).filter((s) => /^https?:/.test(s) || /^tm_(sentry|master_alku|master_main)\.js$/.test(s) || s === MOD || MV2.VAIHE1_LIB.indexOf(s) >= 0).concat('tm_master_vaihe2.js');
     expect(srcit(b)).toEqual(odotus);
-    expect(srcit(b).filter((s) => /gstatic/.test(s)).length).toBe(6);   // SDK ennallaan (compat; gapi/M2 = oma päätösmuistio)
+    expect(srcit(b).filter((s) => /gstatic/.test(s)).length).toBe(0);   // M2m: compat-SDK pois (gapi ei käynnistyksessä)
+    expect(srcit(b).filter((s) => s === MOD).length).toBe(1); expect(srcit(b).indexOf(MOD)).toBeLessThan(srcit(b).indexOf('tm_master_main.js'));   // moduuli ennen pääskriptiä → deploy-muodossa __tmFbSdk valmis kun _mAlustaFirebase ajetaan
+    expect(b).toContain('<script type="module" src="lib/tm_master_sdk.js?v=');
     const l = srcit(b); expect(l[l.length - 1]).toBe('tm_master_vaihe2.js'); expect(l[l.length - 2]).toBe('tm_master_main.js');
-    expect(srcit(b).filter((s) => /^lib\//.test(s)).sort()).toEqual(MV2.VAIHE1_LIB.slice().sort());
+    expect(srcit(b).filter((s) => /^lib\//.test(s)).sort()).toEqual(MV2.VAIHE1_LIB.concat(MOD).sort());
   });
   it('vaihe 2 -lista = A:n paikalliset lib/tm-bus-skriptit miinus vaihe 1 — samassa järjestyksessä; yli 100 tiedostoa', () => {
     const v2 = B.tiedostot['tm_master_vaihe2.js'], SRC = JSON.parse(/var SRC = (\[.*?\]), PALAUTA/.exec(v2)[1]).map((s) => s.replace(/\?.*/, ''));
-    const odotus = srcit(a).filter((s) => /^lib\//.test(s) && MV2.VAIHE1_LIB.indexOf(s) < 0).concat(srcit(a).filter((s) => s === 'tm-bus.js'));
+    const odotus = srcit(a).filter((s) => /^lib\//.test(s) && MV2.VAIHE1_LIB.indexOf(s) < 0 && s !== MOD).concat(srcit(a).filter((s) => s === 'tm-bus.js'));
     expect(SRC.slice().sort()).toEqual(odotus.slice().sort()); expect(SRC.length).toBeGreaterThan(100);
     const jarj = (xs) => xs.filter((s) => /^lib\//.test(s)); expect(jarj(SRC)).toEqual(jarj(odotus));   // lib-järjestys = A:n
   });
@@ -56,10 +59,10 @@ describe('Master kaksivaiheinen lataus (staattinen)', () => {
 describe('Master vaiheistus: lataushetken riippuvuudet (staattinen ylätasoanalyysi)', () => {
   const main = B.tiedostot['tm_master_main.js'], dep = LR.riippuvuudet(LR.lueTiedostot(JUURI, 'tm_master_main.js', main));
   const SALLITUT_KIELIPAKETIT = ['lib/tm_master_i18n.js', 'lib/tm_lang_sv.js', 'lib/tm_lang_en.js'];   // text/plain-kielipaketit (tmKieliPaketit.valmiit() ennen renderiä; ei vaihe 2)
-  it('pääskripti lukee LATAUKSESSA vain vaiheen 1 kirjastoja (TM_KEHITYSTYOPOYTA, TM_NAYTTO_LOHKOT, tmReflektio, tmAppCheckAktivoi) — uusi ylätason viittaus vaiheen 2 libiin kaataa tämän', () => {
+  it('pääskripti lukee LATAUKSESSA vain vaiheen 1 kirjastoja (TM_KEHITYSTYOPOYTA, TM_NAYTTO_LOHKOT, tmReflektio; tmAppCheckAktivoi poistui M2m:ssä — App Check aktivoidaan tmMasterAlusta:ssa) — uusi ylätason viittaus vaiheen 2 libiin kaataa tämän', () => {
     const tiedostot = Object.keys(dep['tm_master_main.js']).filter((f) => SALLITUT_KIELIPAKETIT.indexOf(f) < 0).sort();
     expect(tiedostot.filter((f) => MV2.VAIHE1_LIB.indexOf(f) < 0), 'vaiheen 2 kirjasto luettu pääskriptin latauksessa → siirrä VAIHE1_LIB:iin tai muuta pääskriptiä').toEqual([]);
-    expect(tiedostot).toEqual(['lib/tm_appcheck.js', 'lib/tm_kehitystyopoyta.js', 'lib/tm_naytto_lohkot.js', 'lib/tm_reflektio.js']);
+    expect(tiedostot).toEqual(['lib/tm_kehitystyopoyta.js', 'lib/tm_naytto_lohkot.js', 'lib/tm_reflektio.js']);
   });
   it('vaiheen 1 kirjastot eivät lue latauksessa vaiheen 2 kirjastoja (kielipaketit sallittu)', () => {
     for (const f of MV2.VAIHE1_LIB) {

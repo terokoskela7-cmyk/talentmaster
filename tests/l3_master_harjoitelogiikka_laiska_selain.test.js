@@ -14,7 +14,7 @@ async function avaa(selain) {
   const sk = await selain.newContext({ viewport: { width: 390, height: 800 } }), p = await sk.newPage(), haetut = [], virheet = [];
   p.on('request', (r) => { if (/\/harjoitelogiikka_v4\.js/.test(r.url())) haetut.push(r.url()); });
   p.on('pageerror', (e) => virheet.push(e.message));
-  await p.goto('file://' + sivu(MASTER, JUURI, { kutsu: '' })); await p.waitForSelector('#probe-out', { state: 'attached' });
+  await p.goto('file://' + sivu(MASTER, JUURI, { kutsu: '', ilmanBoot: true })); await p.waitForSelector('#probe-out', { state: 'attached' });
   return { sk, p, haetut, virheet };
 }
 describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('L3 · Master harjoitelogiikka laiskasti (selain)', () => {

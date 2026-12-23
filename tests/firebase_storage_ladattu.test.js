@@ -16,7 +16,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { execSync } from 'child_process';
-import { readFileSync } from 'fs';
+import { readFileSync, existsSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 
@@ -41,10 +41,24 @@ function aaniApit() {
   });
 }
 
+/* M2m (23.12.2026): Master on modulaarinen — Storage = laiska kääre (tmStorageKaare, import() vasta äänen tallennuksessa/poistossa), ei compat-tagia. */
+const MODULAARISET = ['TalentMaster_Master_v16.html'];
 const sdkVersio = (s, moduuli) => {
   const m = new RegExp('firebasejs/([0-9][0-9.]*)/firebase-' + moduuli + '-compat\\.js').exec(s);
   return m ? m[1] : null;
 };
+
+describe('Storage-SDK · modulaarinen Master (M2m)', () => {
+  it('Master: tmStorageKaare liitetty shimmiin, kääre ja alustus ladataan, vendoroitu firebase-storage.js 10.12.0 on olemassa ja laiska import osoittaa siihen', () => {
+    const s = lue('TalentMaster_Master_v16.html');
+    expect(s).toContain('<script src="lib/tm_firestore_kaare.js">'); expect(s).toContain('<script src="lib/tm_master_alusta.js">');
+    expect(lue('lib/tm_master_alusta.js')).toMatch(/storage: K\.tmStorageKaare\(app/);
+    expect(existsSync(join(juuri, 'vendor/firebase/10.12.0/firebase-storage.js'))).toBe(true);
+    expect(lue('lib/tm_firestore_kaare.js')).toContain("'../vendor/firebase/10.12.0/firebase-storage.js'");
+    expect(s, 'Storage ei kuulu vaiheen 1 SDK-moduuliin (laiska)').not.toMatch(/firebase-storage\.js/);
+    expect(lue('lib/tm_master_sdk.js')).not.toMatch(/firebase-storage/);
+  });
+});
 
 describe('Storage-SDK · ääntä lataava appi lataa sen', () => {
   it('EI VACUOUS: nauhoitin kutsuu firebase.storage():a ja appeja löytyy', () => {
@@ -57,7 +71,7 @@ describe('Storage-SDK · ääntä lataava appi lataa sen', () => {
   });
 
   it('jokainen nauhoittimen lataava appi lataa myös firebase-storage-compat', () => {
-    const puuttuu = aaniApit().filter((f) => !/firebase-storage-compat\.js/.test(lue(f)));
+    const puuttuu = aaniApit().filter((f) => !MODULAARISET.includes(f) && !/firebase-storage-compat\.js/.test(lue(f)));
     expect(
       puuttuu,
       'nämä lataavat tm_aanin muttei Storage-SDK:ta → "firebase.storage is not a function" '
@@ -67,7 +81,7 @@ describe('Storage-SDK · ääntä lataava appi lataa sen', () => {
 
   it('storage-compat on SAMASSA SDK-versiossa kuin apin app-compat (§38: ei sekaversiota)', () => {
     const virheet = [];
-    for (const f of aaniApit()) {
+    for (const f of aaniApit().filter((x) => !MODULAARISET.includes(x))) {
       const s = lue(f);
       const app = sdkVersio(s, 'app');
       const storage = sdkVersio(s, 'storage');
@@ -80,9 +94,9 @@ describe('Storage-SDK · ääntä lataava appi lataa sen', () => {
   it('EI VACUOUS: versionpoimija toimii eikä palauta samaa kaikelle', () => {
     /* Jos sdkVersio osuisi väärin (tai aina samaan), yllä oleva pariteettiportti
        olisi tyhjä lupaus. Master ja VP ovat eri versioissa — se on tässä hyvä asia. */
-    const mv = sdkVersio(lue('TalentMaster_Master_v16.html'), 'app');
+    const mv = sdkVersio(lue('TalentMaster_Admin.html'), 'app');
     const vv = sdkVersio(lue('TalentMaster_VP_v25.html'), 'app');
-    expect(mv, 'Masterin app-versio').toMatch(/^\d+\.\d+/);
+    expect(mv, 'Adminin app-versio').toMatch(/^\d+\.\d+/);
     expect(vv, 'VP:n app-versio').toMatch(/^\d+\.\d+/);
     expect(mv, 'appit ovat tarkoituksella eri SDK-versioissa (§38)').not.toBe(vv);
   });

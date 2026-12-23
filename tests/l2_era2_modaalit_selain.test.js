@@ -16,7 +16,7 @@ async function avaa(selain) {
   const sk = await selain.newContext({ viewport: { width: 390, height: 800 } }), p = await sk.newPage(), haetut = [], virheet = [];
   p.on('request', (r) => { const m = /\/lib\/([A-Za-z0-9_-]+\.js)/.exec(r.url()); if (m && ERA.indexOf(m[1]) >= 0) haetut.push(m[1]); });
   p.on('pageerror', (e) => virheet.push(e.message));
-  await p.goto('file://' + sivu(MASTER, JUURI, { kutsu: '' })); await p.waitForSelector('#probe-out', { state: 'attached' });
+  await p.goto('file://' + sivu(MASTER, JUURI, { kutsu: '', ilmanBoot: true })); await p.waitForSelector('#probe-out', { state: 'attached' });
   return { sk, p, haetut, virheet };
 }
 describe('L2 Erä 2 · staattiset', () => {

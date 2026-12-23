@@ -23,6 +23,7 @@ export function deployHtml(juuri, sivuTiedosto = 'TalentMaster_Master_v16.html',
 /** harnessin probe-skripti on viimeinen inline-skripti → DOMContentLoadediin (deferatut skriptit on silloin ajettu; inline-muodossa sama hetki). */
 export function probeDclHun(html) {
   const i = html.lastIndexOf('<script>'), j = html.lastIndexOf('</script>');
+  if (html.slice(i + 8, j).startsWith('document.addEventListener("DOMContentLoaded"')) return html;   // M2m: kalenteri_sivu.sivu() kääri probe:n jo DCL:ään (Master alustaa Firebasen DCL:ssä) → idempotentti
   return html.slice(0, i) + '<script>document.addEventListener("DOMContentLoaded",function(){' + html.slice(i + 8, j) + '});</script>' + html.slice(j + 9);
 }
 

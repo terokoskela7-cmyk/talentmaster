@@ -94,7 +94,7 @@ describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('M1.5 · testi
     const ilman = readFileSync(perheSivu(html, JUURI, 'return 1'), 'utf8'), kanssa = readFileSync(perheSivu(html, JUURI, 'return 1', { esm: true }), 'utf8');
     expect(ilman).not.toContain('importmap'); expect(kanssa).toContain('type="importmap"'); expect(kanssa).toContain(VENDOR + 'firebase-firestore.js');
     const m = readFileSync(join(JUURI, 'TalentMaster_Master_v16.html'), 'utf8');
-    expect(readFileSync(kalenteriSivu(m, JUURI, { deploy: false }), 'utf8')).not.toContain('importmap');
+    expect(readFileSync(kalenteriSivu(m, JUURI, { deploy: false }), 'utf8')).not.toContain('importmap');   // M2m: ilman opts.esm Master käyttää oikeaa vendor-SDK:ta levyltä
     expect(readFileSync(kalenteriSivu(m, JUURI, { deploy: false, esm: true }), 'utf8')).toContain(VENDOR + 'firebase-functions.js');
     const sk = await selain.newContext(), p = await sk.newPage();
     try {

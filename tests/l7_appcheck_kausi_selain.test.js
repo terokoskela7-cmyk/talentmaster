@@ -24,9 +24,11 @@ describe('L7 · App Check kerran — deploy-puun rakenne (staattinen)', () => {
     expect(m.length).toBe(1);
     expect(html.indexOf('lib/tm_appcheck.js')).toBeLessThan(html.indexOf('tm_master_main.js'));
   });
-  it('Master-deploy: tmAppCheckAktivoi() kutsutaan täsmälleen kerran (pääskriptissä; ei alku-tiedostossa eikä HTML:n inline-lohkoissa)', () => {
+  it('Master-deploy (M2m): App Check aktivoidaan täsmälleen kerran — tmMasterAlusta (lib/tm_master_alusta.js, tmAppCheckAktivoiMod); ei suoria aktivointikutsuja pääskriptissä, alku-tiedostossa eikä HTML:n inline-lohkoissa', () => {
     const kutsu = /tmAppCheckAktivoi\s*\(/g;
-    expect((T['tm_master_main.js'].match(kutsu) || []).length).toBe(1);
+    expect((readFileSync(join(JUURI, 'lib/tm_master_alusta.js'), 'utf8').match(/tmAppCheckAktivoiMod\)\(X, app\)/g) || []).length).toBe(1);
+    expect((T['tm_master_main.js'].match(/tmMasterAlusta\(_FB\)/g) || []).length).toBe(1);
+    expect((T['tm_master_main.js'].match(kutsu) || []).length).toBe(0);
     expect((T['tm_master_alku.js'].match(kutsu) || []).length).toBe(0);
     expect((html.match(kutsu) || []).length).toBe(0);
     expect(skriptit.length).toBe(2);
@@ -60,7 +62,7 @@ describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('L7 · Kausi e
     try {
       const sk = await selain.newContext({ viewport: { width: 1200, height: 800 } }), p = await sk.newPage(), varoitukset = [];
       p.on('console', (m) => { if (/\[render season\]|laskeTaso3Osuus/.test(m.text())) varoitukset.push(m.text()); });
-      await p.goto('file://' + sivu(MASTER, JUURI, { kutsu: '' })); await p.waitForSelector('#probe-out', { state: 'attached' }); await p.waitForTimeout(500);
+      await p.goto('file://' + sivu(MASTER, JUURI, { kutsu: '', ilmanBoot: true })); await p.waitForSelector('#probe-out', { state: 'attached' }); await p.waitForTimeout(500);
       expect(await p.evaluate(() => typeof laskeTaso3Osuus)).toBe('undefined');
       const ennen = await p.evaluate(() => { _paivitaKaikkiNakymat(); return document.getElementById('seasonSub').textContent; });
       expect(varoitukset).toEqual([]); expect(ennen).toBe('Kausi 25/26');   // ei osittaista piirtoa

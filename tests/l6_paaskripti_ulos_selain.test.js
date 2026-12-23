@@ -16,6 +16,7 @@ const CHROME = [process.env.TM_CHROME_PATH, '/Applications/Google Chrome.app/Con
 /** harness kirjoittaa probe-skriptin viimeiseksi inline-skriptiksi → kääri DOMContentLoadediin (deferred-pääskripti on silloin jo ajettu). */
 function probeDclHun(polku) {
   let h = readFileSync(polku, 'utf8'); const i = h.lastIndexOf('<script>'), j = h.lastIndexOf('</script>');
+  if (h.slice(i + 8, j).startsWith('document.addEventListener("DOMContentLoaded"')) return polku;   // M2m: sivu() kääri probe:n jo DCL:ään (Master alustaa Firebasen DCL:ssä); sisäkkäinen DCL-kuuntelija ei ajaisi
   h = h.slice(0, i) + '<script>document.addEventListener("DOMContentLoaded",function(){' + h.slice(i + 8, j) + '});</script>' + h.slice(j + 9); writeFileSync(polku, h); return polku;
 }
 async function aja(selain, polku) {

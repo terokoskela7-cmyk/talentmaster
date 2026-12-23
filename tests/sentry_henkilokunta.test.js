@@ -36,7 +36,7 @@ describe('henkilökunnan näkymät lataavat Sentryn', () => {
     const iApp = s.indexOf(`window.TM_SENTRY={app:'${app}'}`);
     const iBundle = s.indexOf(BUNDLE);
     const iSkripti = s.indexOf('src="tm_sentry.js"');
-    const iFirebase = s.indexOf('firebase-app-compat.js');
+    const iCompat = s.indexOf('firebase-app-compat.js'), iFirebase = iCompat >= 0 ? iCompat : s.indexOf('lib/tm_master_sdk.js');   // M2m: Master = modulaarinen SDK (lib/tm_master_sdk.js)
     expect(iApp, 'TM_SENTRY.app puuttuu').toBeGreaterThan(-1);
     expect(iBundle, 'bundle puuttuu').toBeGreaterThan(iApp);
     expect(iSkripti, 'tm_sentry.js puuttuu').toBeGreaterThan(iBundle);
