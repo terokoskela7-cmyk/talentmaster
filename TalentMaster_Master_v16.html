@@ -2367,7 +2367,7 @@ const DEMO = {
 ════════════════════════════════════════════════════════════ */
 // onAuthStateChanged kutsutaan aina kun auth-tila muuttuu
 // _kirjautuminenKesken-lippu koskee VAIN login()-funktiota, ei tätä
-function _mAlustaFirebase() { try { const r = TM_MASTER_ALUSTA.tmMasterAlusta(_FB); _auth = r.auth; _db = r.db; } catch (e) { console.error('[Master] Firebase-alustus epäonnistui', e); _naytaLogin(); return; }   // oletusappi + App Check + Auth (ei gapia) + Firestore + Functions + window.firebase-shimmi
+function _mAlustaFirebase() { try { const r = TM_MASTER_ALUSTA.tmMasterAlusta(_FB); _auth = r.auth; _db = r.db; } catch (e) { console.error('[Master] Firebase-alustus epäonnistui', e); _naytaLogin(); _authPuuttuu(); return; }   // oletusappi + App Check + Auth (ei gapia) + Firestore + Functions + window.firebase-shimmi
 _auth.onAuthStateChanged(async user => { await window.tmKieliPaketit.valmiit(); if (user && !user.isAnonymous && TM_ISTUNTO.tmKayttajaVaihtui(user.uid)) return;   // L1: sv/en-sanakirjat ENNEN renderiä · käyttäjä vaihtui samassa välilehdessä → sivun uudelleenlataus (lib/tm_istunto.js)
   if (user && !user.isAnonymous) {
     // Kirjautunut käyttäjä — aina lataa, riippumatta _kirjautuminenKesken
@@ -2442,8 +2442,12 @@ function _naytaDash() {
   document.getElementById('sDash').classList.remove('hidden');
 }
 
+/* M2m: SDK/alustus ei latautunut → _auth puuttuu: näytä lataus-/verkkovirhe (ei "virheellinen salasana") ja estä kirjautumispolut. */
+function _authPuuttuu() { if (_auth) return false; const e = document.getElementById('lErr'); if (e) e.textContent = masterT('Kirjautumisen alustus epäonnistui — tarkista verkkoyhteys ja päivitä sivu'); return true; }
+
 // Self-service salasanan palautus login-sivulta (olemassa oleva sendPasswordResetEmail; ei uutta logiikkaa).
 window._unohditSalasana = function () {
+  if (_authPuuttuu()) return;
   var _el = document.getElementById('lEmail');
   var _email = ((_el && _el.value) || '').trim();
   if (!_email) { if (typeof toast === 'function') toast(masterT('Syötä ensin sähköpostiosoite kenttään'), 'error'); return; }
@@ -2455,7 +2459,7 @@ window._unohditSalasana = function () {
 };
 
 async function login() {
-  if (_kirjautuminenKesken) return;
+  if (_kirjautuminenKesken || _authPuuttuu()) return;
   _kirjautuminenKesken = true;
   const email = document.getElementById('lEmail').value.trim();
   const pass  = document.getElementById('lPass').value;
@@ -2473,7 +2477,7 @@ async function login() {
 
 // Google Sign-In — toimii SA:lle ja kenelle tahansa Google-providerina
 async function kirjauduGooglella() {
-  if (_kirjautuminenKesken) return;
+  if (_kirjautuminenKesken || _authPuuttuu()) return;
   _kirjautuminenKesken = true;
   const err = document.getElementById('lErr');
   if (err) err.textContent = '';

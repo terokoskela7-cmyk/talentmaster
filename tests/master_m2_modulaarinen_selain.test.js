@@ -4,6 +4,8 @@
       (a) mobiili-UA, kirjautunut kylmä avaus: 0 pyyntöä apis.google.com / __/auth/iframe; SDK omalta originilta; Storage EI latautunut (laiska)
       (b) login-ruutu: gapi ladataan taustalla (esilämmitys) — vasta login-ruudussa
       (c) RINNAKKAISET SOVELLUKSET: compat-sivu (9.22.1, [DEFAULT]; VP/Seura/Admin-muoto) ja Master (modulaarinen) samassa kontekstissa → sama uid; uloskirjaus Masterissa → compat näkee sen, ja päinvastoin (IndexedDB-synkka)
+      (e) esilämmitys + popup = YKSI resolveri-instanssi: __/auth/iframe avataan kerran, ei uudelleen klikkauksessa
+      (f) SDK ei lataudu → login-ruutu näyttää latausvirheen, ei salasanavirhettä
       (d) vanha Master-build (compat 9.22.1, [DEFAULT]) kirjautunut → uusi build avautuu kirjautuneena
       EI Auth-emulaattoria: identitytoolkit/securetoken-tynkä riittää, koska SDK ei tarkista JWT:n allekirjoitusta (sama menetelmä kuin pelaaja_m2_modulaarinen_selain.test.js).
    B) MUISTISTUBI (kt_sivu STUB + vendor-ESM-tynkä, M1.5-harness): (b) popup kutsuu resolverin, popup-blocked → redirect + lippu, redirect-paluu käsitellään (ei login-välähdystä); (e) demo, sv-kielenvaihto, Storage-polku (put/getDownloadURL/delete), Storage-latausvirhe.
@@ -130,6 +132,57 @@ describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('Master M2m ·
       await m.p.waitForFunction(() => true); await m.p.waitForTimeout(2500);
       expect(m.pyynnot.some((u) => /apis\.google\.com\/js\/api\.js/.test(u)), 'esilämmitys lataa gapin kun login-ruutu on näkyvissä (popup ei vanhene klikkaukseen)').toBe(true);
       expect(await MASTER_UID(m.p)).toBeNull();
+      await sk.close();
+    } finally { await selain.close(); }
+  }, 90000);
+
+  it('(e) esilämmitys ja popup jakavat YHDEN resolveri-instanssin: __/auth/iframe avataan täsmälleen kerran koko polulla (0 uutta klikkauksen jälkeen) ja window.open kutsutaan', async () => {
+    /* SDK (vendor 10.12.0): signInWithPopup → _withDefaultResolver → _getInstance(luokka) = oma välimuisti-instanssi LUOKKAA kohti; eventManagers/iframes ovat instanssikohtaisia. Esilämmitys, joka lämmittää toisen instanssin kuin popup,
+       jättää klikkaukselle uuden __/auth/iframe-avauksen (initAndGetManager → _openIframe) ENNEN window.openia → iOS Safarin käyttäjäele voi vanhentua. Oikea _openIframe vaatii gapi.iframes-oliot (ei tynkättävissä uskottavasti), joten
+       laskuri on SDK:n OMASSA resolveriluokassa: prototype.initAndGetManager on _openIframen ainoa kutsuja (1 kutsu = 1 iframe-avaus); se korvataan tynkällä, joka laskee kutsut ja palauttaa toimivan eventManager-tynkän (SDK:n omat _initialize/_openPopup/PopupOperation ajetaan oikeina). */
+    const selain = await kaynnista();
+    try {
+      const sk = await konteksti(selain, true), p = await sk.newPage(), pyynnot = [];
+      await backend(p, 'u-master-e', pyynnot);
+      await p.addInitScript(() => {
+        window.__iframeAvaukset = 0; window.__popupit = [];
+        let sdk; Object.defineProperty(window, '__tmFbSdk', { configurable: true, get: () => sdk, set: (v) => {
+          sdk = v; const R = v && v.browserPopupRedirectResolver;
+          if (R && R.prototype) R.prototype.initAndGetManager = async function (auth) { window.__iframeAvaukset++; const m = { registerConsumer() {}, unregisterConsumer() {} }; await null; /* _initialize kirjoittaa {promise} synkronisesti kutsun jälkeen; manager asetetaan sen jälkeen kuten oikeassa */ this.eventManagers[auth._key()] = { manager: m }; this.iframes[auth._key()] = { send() {} }; return m; };
+        } });
+        window.open = function (u) { window.__popupit.push(String(u)); return { closed: false, focus() {}, close() {} }; };
+      });
+      await p.goto(ORIGIN + '/TalentMaster_Master_v16.html', { waitUntil: 'load', timeout: 40000 });
+      await p.waitForFunction(() => !document.getElementById('sLogin').classList.contains('hidden'), null, { timeout: 20000 });
+      await p.waitForFunction(() => window.__iframeAvaukset >= 1, null, { timeout: 10000 });   // esilämmitys valmis
+      expect(await p.evaluate(() => window.__iframeAvaukset), 'esilämmitys avaa iframen kerran').toBe(1);
+      p.evaluate(() => { window.__popupVirhe = null; const f = firebase.auth().signInWithPopup; firebase.auth().signInWithPopup = function () { return f.apply(this, arguments).catch((e) => { window.__popupVirhe = e && (e.code || e.message); throw e; }); }; return kirjauduGooglella(); }).catch(() => {});   // popup jää odottamaan oikeaa Googlea; testi ei odota sen valmistumista
+      await p.waitForFunction(() => window.__popupit.length >= 1, null, { timeout: 15000 }).catch(async (e) => { throw new Error('window.open ei kutsuttu; iframe-avauksia ' + (await p.evaluate(() => window.__iframeAvaukset)) + '; popup-virhe: ' + (await p.evaluate(() => String(window.__popupVirhe)))); });
+      expect(await p.evaluate(() => window.__popupit.length), 'window.open kutsuttu').toBe(1);
+      expect(await p.evaluate(() => window.__iframeAvaukset), 'klikkaus ei avaa __/auth/iframea uudelleen (sama instanssi kuin esilämmityksessä)').toBe(1);
+      await sk.close();
+    } finally { await selain.close(); }
+  }, 90000);
+
+  it('(f) SDK-moduuli ei lataudu (vendor-pyyntö epäonnistuu): login-ruutu näyttää lataus-/verkkovirheen, EI "virheellinen salasana"; login(), kirjauduGooglella() ja _unohditSalasana() eivät yritä ilman _auth:ia', async () => {
+    const selain = await kaynnista();
+    try {
+      const sk = await konteksti(selain, false), p = await sk.newPage(), virheet = [];
+      p.on('pageerror', (e) => virheet.push(String(e && e.message)));
+      await backend(p, 'u-master-f', null);
+      await p.route(/\/vendor\/firebase\/10\.12\.0\/firebase-auth\.js/, (r) => r.abort());   // SDK:n auth-paketti ei lataudu → moduuliketju kaatuu → window.__tmFbSdk puuttuu
+      await p.goto(ORIGIN + '/TalentMaster_Master_v16.html', { waitUntil: 'load', timeout: 40000 });
+      await p.waitForFunction(() => !document.getElementById('sLogin').classList.contains('hidden'), null, { timeout: 20000 });
+      const VIRHE = 'Kirjautumisen alustus epäonnistui — tarkista verkkoyhteys ja päivitä sivu', err = () => p.evaluate(() => document.getElementById('lErr').textContent);
+      expect(await p.evaluate(() => typeof _auth), 'alustus epäonnistui').toBe('undefined');
+      expect(await err(), 'login-ruutu kertoo latausvirheestä heti').toBe(VIRHE);
+      await p.evaluate(() => { document.getElementById('lEmail').value = 'testi@example.test'; document.getElementById('lPass').value = 'salasana-keksitty'; document.getElementById('lErr').textContent = ''; return login(); });
+      expect(await err(), 'login(): ei salasanavirhettä').toBe(VIRHE);
+      await p.evaluate(() => { document.getElementById('lErr').textContent = ''; return kirjauduGooglella(); });
+      expect(await err(), 'kirjauduGooglella(): ei "Google-kirjautuminen epäonnistui: TypeError"').toBe(VIRHE);
+      await p.evaluate(() => { document.getElementById('lErr').textContent = ''; return _unohditSalasana(); });
+      expect(await err(), '_unohditSalasana(): sama virhe, ei yritystä').toBe(VIRHE);
+      expect(await p.evaluate(() => _kirjautuminenKesken), 'kirjautumislippu ei jäänyt päälle (uusi yritys mahdollinen)').toBeFalsy();
       await sk.close();
     } finally { await selain.close(); }
   }, 90000);
