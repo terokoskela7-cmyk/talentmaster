@@ -31,11 +31,14 @@ const runko = (src) => {
 };
 /* Sibbo-viimeistely 16.10.: tietosuojaikkunan KOLME tarkoituksellista fi-muutosta (Teron brief: väärä "ei siirretä EU:n ulkopuolelle" korjattu Liite 1:n mukaiseksi,
    90 pv:n poisto, tietosuojaselosteen osoite). Ne puretaan takaisin ennen hajautusta → todistaa ettei MIKÄÄN MUU sivun fi-teksti muuttunut. */
-const SIJ_UUSI = 'Tiedot tallennetaan EU:ssa (Google Cloud, europe-west1). Tekoälyavustaja toimii EU:ssa (AWS, Tukholma). Sähköposti-ilmoitukset lähetetään SendGrid-palvelun kautta, jolloin vastaanottajan sähköpostiosoite käsitellään Yhdysvalloissa EU:n vakiosopimuslausekkeiden ja EU–US Data Privacy Frameworkin perusteella.';
+const SIJ_UUSI = 'Pelaajan kehitystiedot tallennetaan EU:ssa (Google Cloud). Kirjautumistietoja, kuten sähköpostiosoitetta ja IP-osoitetta, käsitellään Yhdysvalloissa (Google Firebase Authentication). Tekoälyavustaja toimii EU:ssa (AWS). Sähköposti-ilmoitukset lähetetään SendGrid-palvelun kautta, jolloin vastaanottajan sähköpostiosoite käsitellään Yhdysvalloissa. Siirrot perustuvat EU:n vakiosopimuslausekkeisiin tai EU:n ja Yhdysvaltojen tietosuojakehykseen.';   // 25.12.2026 (brief SUOSTUMUS_SELOSTE A): Firebase Auth = USA
+/* 25.12.2026 (brief SUOSTUMUS_SELOSTE B+C): rekisterinpitäjä TalentMasterID Oy + linkki koko selosteeseen (tietosuoja.html, uusi välilehti) selosteikkunan riville ja c2-kohtaan. Puretaan takaisin kuten yllä. */
+const LINKKI = '<a class="tslinkki" href="tietosuoja.html#fi" target="_blank" rel="noopener" style="color:var(--teal)">TIETOSUOJASELOSTE</a>';
 const SIJ_VANHA = 'Google Firebase (EU-alue). Tietoja ei siirretä EU:n ulkopuolelle.';
 function muutokset(h) {
   const poistot = [[' <span>Suostumuksen peruutuksen jälkeen tiedot poistetaan 90 päivän kuluessa.</span>', ''],
-    ['\n      <p style="margin-top:8px"><strong style="color:var(--text)">Koko tietosuojaseloste:</strong> <span id="pm_tietosuoja_email" style="color:var(--teal)"></span></p>', ''], [SIJ_UUSI, SIJ_VANHA]];
+    ['\n      <p style="margin-top:8px"><strong style="color:var(--text)">Koko tietosuojaseloste:</strong> ' + LINKKI + '</p>', ''], [' ' + LINKKI, ''],
+    ['TalentMasterID Oy, Y-tunnus 3616734-7', 'TalentMaster / Tero Koskela'], [SIJ_UUSI, SIJ_VANHA]];
   for (const [a, b] of poistot) { expect(h.split(a).length - 1, 'odotettu tarkoituksellinen muutos puuttuu: ' + a.slice(0, 50)).toBe(1); h = h.replace(a, b); }
   return h;
 }
@@ -94,7 +97,7 @@ describe('staattinen markup-skanneri', () => {
 
 describe('avaimet fi+en+sv (erä 55 viety)', () => {
   it(REK.length + ' uutta suostumus.rek_*-avainta: fi ja en ei-tyhjinä, sv viety erästä 55 (Geminin palautus)', () => {
-    expect(REK.length).toBe(61);   // 59 (vaihe 1) + 2 uutta (erä 56)
+    expect(REK.length).toBe(62);   // 59 (vaihe 1) + 2 uutta (erä 56) + rek_ts_rekisterinpitaja_teksti (25.12.2026, brief SUOSTUMUS_SELOSTE: TalentMasterID Oy; sv = PM:n teksti briiffissä, ei erää)
     for (const k of REK) { expect(L.fi.suostumus[k], k).toBeTruthy(); expect(L.en.suostumus[k], k).toBeTruthy(); expect(typeof L.sv.suostumus[k], 'sv ' + k).toBe('string'); }   // erät 55 + 56 viety
   });
   it('erä 55 palasi: yksikään rek_*-avain ei ole enää sv-odotuslistalla', () => {
@@ -103,7 +106,7 @@ describe('avaimet fi+en+sv (erä 55 viety)', () => {
   });
   it('lähetetty erä 55: rivit = rek_*-avaimet, sv tyhjä (lähetystiedosto säilyy sellaisenaan), konteksti + huom jokaisella rivillä', () => {
     const r = ERA55.osiot.tm_lang.rivit;
-    expect(Object.keys(r).sort()).toEqual(REK.filter((k) => k !== 'rek_ts_sailytysaika_90pv' && k !== 'rek_ts_koko_otsikko').map((k) => 'suostumus.' + k).sort());   // erän 55 lähetys ennallaan; 2 avainta tullut vasta erässä 56
+    expect(Object.keys(r).sort()).toEqual(REK.filter((k) => k !== 'rek_ts_sailytysaika_90pv' && k !== 'rek_ts_koko_otsikko' && k !== 'rek_ts_rekisterinpitaja_teksti').map((k) => 'suostumus.' + k).sort());   // erän 55 lähetys ennallaan; 2 avainta tullut vasta erässä 56
     for (const [k, x] of Object.entries(r)) { expect(x.sv, k).toBe(''); if (!ERA56.includes(k.slice(10))) { expect(x.fi, k).toBe(L.fi.suostumus[k.slice(10)]); expect(x.en, k).toBe(L.en.suostumus[k.slice(10)]); } expect(x.huom.length, k).toBeGreaterThan(15); }
     expect(ERA55._rivit_yhteensa).toBe(59); expect(ERA55.osiot.tm_lang._konteksti).toMatch(/huoltajan ensimmäinen näkymä/);
   });
