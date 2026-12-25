@@ -14,7 +14,7 @@ const SIVU = 'TalentMaster_Master_v16.html';
 const TIEDOSTO = 'tm_master_vaihe2.js';
 const PAASKRIPTI = 'tm_master_main.js';
 /** Vaihe 1:ssä pysyvät lib-skriptit (kaikki muut lib/*.js → vaihe 2). Perustelut: katso otsikko. */
-const VAIHE1_LIB = ['lib/tm_appcheck.js', 'lib/tm_istunto.js', 'lib/tm_lang.js', 'lib/tm_kieli_paketit.js', 'lib/tm_laiska_kirjastot.js', 'lib/tm_kehitystyopoyta.js', 'lib/tm_reflektio.js', 'lib/tm_aani.js', 'lib/tm_naytto_lohkot.js', 'lib/tm_kt_sivu.js', 'lib/tm_kt_taulu.js'];
+const VAIHE1_LIB = ['lib/tm_appcheck.js', 'lib/tm_firestore_kaare.js', 'lib/tm_master_alusta.js', 'lib/tm_istunto.js', 'lib/tm_lang.js', 'lib/tm_kieli_paketit.js', 'lib/tm_laiska_kirjastot.js', 'lib/tm_kehitystyopoyta.js', 'lib/tm_reflektio.js', 'lib/tm_aani.js', 'lib/tm_naytto_lohkot.js', 'lib/tm_kt_sivu.js', 'lib/tm_kt_taulu.js'];
 /** Muut paikalliset skriptit vaiheeseen 2 (juuressa). tm-demo.js ladataan dynaamisesti pääskriptistä (ei tässä). */
 const VAIHE2_MUUT = ['tm-bus.js'];
 const RE_TAGI = /<script src="([^"]+)" defer><\/script>/g;

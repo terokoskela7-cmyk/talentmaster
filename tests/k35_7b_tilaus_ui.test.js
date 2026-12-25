@@ -45,6 +45,6 @@ describe('ohjain (fake doc)', () => {
 describe('kuorissa vain kytkentä', () => {
   it('Master/Pelaaja/Vanhempi lataavat libin ja kutsuvat tmTilausAsenna/tmTilausPainikeHTML; modaalilogiikkaa ei kuoressa', () => {
     ['TalentMaster_Master_v16.html', 'TalentMaster_Pelaaja_v7.html', 'TalentMaster_Vanhempi_v2.html'].forEach((f) => { const h = lue(f); expect(h).toContain('lib/tm_kalenteri_tilaus_ui.js'); expect(h).toMatch(/tmTilausAsenna|tmTilausPainikeHTML/); expect(h).not.toContain('tl-ikkuna'); });
-    expect(lue('TalentMaster_Master_v16.html')).toContain('firebase-functions-compat.js'); expect(lue('TalentMaster_Vanhempi_v2.html')).toContain('_vanhLahetaVahvistus');
+    expect(lue('lib/tm_master_sdk.js'), 'M2m: Masterin Functions-SDK tulee modulaarisena (lib/tm_master_sdk.js)').toContain('firebase-functions.js'); expect(lue('TalentMaster_Vanhempi_v2.html')).toContain('_vanhLahetaVahvistus');
   });
 });

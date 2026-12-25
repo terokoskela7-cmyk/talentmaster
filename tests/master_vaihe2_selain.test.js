@@ -12,7 +12,7 @@ import { deployHtml } from './helpers/deploy_muoto.mjs';
 const require = createRequire(import.meta.url);
 const JUURI = join(dirname(fileURLToPath(import.meta.url)), '..'), MV2 = require('../scripts/master_vaihe2.js');
 const CHROME = [process.env.TM_CHROME_PATH, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].filter(Boolean).find((p) => existsSync(p));
-const onVaihe2 = (u) => { const url = String(u.href || u), m = /\/(lib\/[A-Za-z0-9_.-]+\.js|tm-bus\.js)(\?|$)/.exec(url); return !!m && (m[1] === 'tm-bus.js' || MV2.VAIHE1_LIB.indexOf(m[1]) < 0) && url.indexOf(JUURI) >= 0; };
+const onVaihe2 = (u) => { const url = String(u.href || u), m = /\/(lib\/[A-Za-z0-9_.-]+\.js|tm-bus\.js)(\?|$)/.exec(url); return !!m && m[1] !== 'lib/tm_master_sdk.js' && (m[1] === 'tm-bus.js' || MV2.VAIHE1_LIB.indexOf(m[1]) < 0) && url.indexOf(JUURI) >= 0; };   // M2m: SDK-moduuli (type=module) kuuluu vaiheeseen 1
 const kaynnista = () => require('playwright-core').chromium.launch({ executablePath: CHROME, args: ['--no-sandbox', '--allow-file-access-from-files', '--hide-scrollbars'] });
 const HYVANLAATUINEN = (e) => /cancelled/.test(e);   // app-check/auth: "Uncaught (in promise) cancelled" = vanha kohina (myös A-muodossa)
 

@@ -6,6 +6,7 @@ import { readFileSync, mkdirSync } from 'fs';
 import { join } from 'path';
 import { createRequire } from 'module';
 import { kaynnista, selainKaynnista, STUB, DOKIT, CHROME, JUURI, PELAAJAT } from './helpers/kt_sivu.mjs';
+import { asennaEsmReitti } from './helpers/firebase_tynkat.mjs';
 const require = createRequire(import.meta.url);
 const lue = (f) => readFileSync(join(JUURI, f), 'utf8');
 const KS = require('../lib/tm_kt_sivu.js'), P = require('../lib/tm_kt_polku.js'), TAULU = require('../lib/tm_kt_taulu.js'), HAV = require('../lib/tm_kt_havainto.js');
@@ -107,13 +108,15 @@ const masterKaynnista = async (selain, o) => {
   const cfg = { dokit, claims: { seuraId: 'demo', rooli: o.rooli }, kayttaja: {}, kirjautunut: o.kirjautunut ? undefined : false };
   const sk = await selain.newContext({ viewport: { width: o.leveys, height: o.korkeus } }), p = await sk.newPage(), virheet = [];
   p.on('pageerror', (e) => virheet.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') virheet.push('console: ' + m.text()); });
+  const RUNKO = STUB(cfg).replace('},30)', '},' + o.viive + ')') + ';var _F=window.firebase,_A=_F.auth();window.__signOut=0;_A.signOut=async function(){window.__signOut++};_F.app=function(){return{functions:function(){return{httpsCallable:function(){return async function(){return{data:{}}}}}}}};_F.functions=function(){return{}};_F.storage=function(){return{ref:function(){return{}}}};';
   await p.route('**/*', (r) => {
     const u = r.request().url();
-    if (/gstatic\.com\/firebasejs\/.*firebase-app-compat\.js/.test(u)) return r.fulfill({ contentType: 'application/javascript', body: STUB(cfg).replace('},30)', '},' + o.viive + ')') + ';var _F=window.firebase,_A=_F.auth();window.__signOut=0;_A.signOut=async function(){window.__signOut++};_F.app=function(){return{functions:function(){return{httpsCallable:function(){return async function(){return{data:{}}}}}}}};_F.functions=function(){return{}};_F.storage=function(){return{ref:function(){return{}}}};' });
+    if (/gstatic\.com\/firebasejs\/.*firebase-app-compat\.js/.test(u)) return r.fulfill({ contentType: 'application/javascript', body: RUNKO });
     if (/gstatic\.com\/firebasejs\//.test(u) || /sentry-cdn|fonts\.g/.test(u)) return r.fulfill({ contentType: 'application/javascript', body: '' });
     if (u.startsWith('file://') || u.startsWith('data:')) return r.continue();
     return r.abort();
   });
+  await asennaEsmReitti(p, RUNKO);   // M2m: modulaarinen reitti, sama muististubi
   await p.goto('file://' + join(JUURI, 'TalentMaster_Master_v16.html') + (o.haku != null ? o.haku : '?ws=koti&toiminto=' + o.toiminto));
   return { sk, p, virheet };
 };

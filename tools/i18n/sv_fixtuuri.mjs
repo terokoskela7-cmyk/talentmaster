@@ -188,6 +188,16 @@ export async function valmisteleFx(page, fx) {
     Object.defineProperty(window, '__tmFbSdk', { get: function () { return X; }, set: function () {}, configurable: true });
     Object.defineProperty(window, 'TM_FIRESTORE_KAARE', { get: function () { return K; }, set: function () {}, configurable: true });
   }, TYNKA);
+  /* M2m: Master alustaa Firebasen lib/tm_master_alusta.js:llä (modulaarinen SDK + kääre) → fixtuurissa korvataan alustus compat-tyngällä (sama muistidata kuin ennen): TM_MASTER_ALUSTA-kuori (setter ei-op → oikea lib ei ylikirjoita). */
+  await page.addInitScript((src) => {
+    if (!/TalentMaster_Master_v16/.test(location.pathname)) return;
+    (0, eval)(src);
+    var fb = window.firebase, ALUSTA = {
+      tmMasterAlusta: function (cfg) { fb.initializeApp(cfg); return { auth: fb.auth(), db: fb.firestore(), firebase: fb }; },
+      tmMasterEsilammita: function () { return Promise.resolve({ ohitettu: true }); }, tmMasterRedirectKesken: function () { return false; }, tmMasterRedirectAseta: function () {},
+      tmMasterKirjautumaton: function (a, naytaLogin) { naytaLogin(); return Promise.resolve(); } };
+    Object.defineProperty(window, 'TM_MASTER_ALUSTA', { get: function () { return ALUSTA; }, set: function () {}, configurable: true });
+  }, TYNKA);
   await page.route(/^https?:\/\//, (r) => {
     const u = r.request().url();
     if (/gstatic\.com\/firebasejs\/[^/]+\/firebase-app-compat\.js/.test(u)) return r.fulfill({ contentType: 'application/javascript', body: TYNKA });

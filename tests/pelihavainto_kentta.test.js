@@ -856,7 +856,8 @@ describe('(13) Masterin ottelutarkkailut', () => {
   it('käyttää Masterin Firestore-kahvaa `_db` (ei määrittelemätöntä `db`)', () => {
     /* #642–#668: `db.collection(...)` → ReferenceError, jonka catch muutti viestiksi
        "Tarkkailuja ei saatu haettua" — lista ei toiminut koskaan. */
-    expect(MASTER).toContain('const _db   = firebase.firestore();');
+    expect(MASTER).toMatch(/let _auth, _db;/);   // M2m: _db asetetaan _mAlustaFirebase():ssa (tmMasterAlusta → shimmin firestore())
+    expect(MASTER).toContain('_db = r.db;');
     const f = pura2(MASTER, 'async function _mkAvaaTarkkailut() {');
     expect(f).toContain('await _db.collection(');
     expect(f).not.toMatch(/[^_\w]db\.collection\(/);

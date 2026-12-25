@@ -15,7 +15,7 @@ async function avaa(selain, opts) {
   p.on('request', (r) => { const m = /\/(?:lib|docs)\/([A-Za-z0-9_-]+\.js)/.exec(r.url()); if (m && LIBIT.indexOf(m[1]) >= 0) haetut.push(m[1]); });
   p.on('pageerror', (e) => virheet.push(e.message));
   if (opts && opts.katkaise) await p.route('**/' + opts.katkaise + '*', (r) => r.abort());
-  await p.goto('file://' + sivu(MASTER, JUURI, { kutsu: '' })); await p.waitForSelector('#probe-out', { state: 'attached' });
+  await p.goto('file://' + sivu(MASTER, JUURI, { kutsu: '', ilmanBoot: true })); await p.waitForSelector('#probe-out', { state: 'attached' });
   return { sk, p, haetut, virheet };
 }
 const kaynnista = () => require('playwright-core').chromium.launch({ executablePath: CHROME, args: ['--no-sandbox', '--allow-file-access-from-files', '--hide-scrollbars'] });

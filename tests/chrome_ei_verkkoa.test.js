@@ -17,7 +17,7 @@ describe('selainten ulkoverkkoesto', () => {
     expect(new Set(lista).size).toBe(lista.length);
     const master = readFileSync(join(__dirname, '../TalentMaster_Master_v16.html'), 'utf8');
     const kiinteat = [...master.matchAll(/<(?:script|link)[^>]+(?:src|href)="(https:[^"]+)"/g)].map((m) => m[1]).filter((u) => CDN.test(u) || FONTTI.test(u));
-    expect(kiinteat.length).toBeGreaterThan(5);
+    expect(kiinteat.length).toBeGreaterThanOrEqual(2);   // M2m (23.12.2026): Firebase-SDK ei enää gstaticista (6 compat-tagia pois) → Sentry + fonttiCSS jäljellä
     expect(kiinteat.filter((u) => !lista.includes(u.replace(/&amp;/g, '&')))).toEqual([]);
   });
   it.skipIf(!CHROME_KAYTOSSA)('ulkoinen (reitittymätön) tyylitiedosto ei pidä load-tapahtumaa auki', async () => {

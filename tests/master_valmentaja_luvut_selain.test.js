@@ -9,6 +9,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { join } from 'path';
 import { createRequire } from 'module';
 import { STUB, selainKaynnista, CHROME, JUURI } from './helpers/kt_sivu.mjs';
+import { asennaEsmReitti } from './helpers/firebase_tynkat.mjs';
 const require = createRequire(import.meta.url);
 globalThis.window = globalThis.window || globalThis;
 require('../lib/tm_joukkue.js');
@@ -40,6 +41,7 @@ async function avaa(rooli, omat) {
     if (u.startsWith('file://') || u.startsWith('data:')) return r.continue();
     return r.abort();
   });
+  await asennaEsmReitti(p, STUB(cfg));   // M2m: Master lataa Firebasen modulaarisena (vendor/firebase/<v>/*.js) → sama muististubi ESM-pinnan takana
   await p.goto(SIVU, { waitUntil: 'load' });
   await p.waitForFunction(() => (window.__pyynnot || []).some((x) => /\/lista_joukkue(\/|$)|\/pelaajat$/.test(x)), null, { timeout: 15000 });
   await p.waitForTimeout(2500);   // avauksen jälkeiset piirrot ja myöhemmät haut ehtivät

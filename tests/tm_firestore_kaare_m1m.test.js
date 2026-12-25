@@ -181,8 +181,8 @@ describe('tmCompatShimmi — window.firebase-yhteensopiva pinta', () => {
     const sdk = tynka(); const f = K.tmCompatShimmi({ GoogleAuthProvider: class {}, kaare: K.tmFirestoreKaare(sdk, {}), auth: {}, funktiot: {} }); expect(() => f.storage()).toThrow(/storage-kääre puuttuu/);
     for (const h of ['TalentMaster_Master_v16.html', 'TalentMaster_Pelaaja_v7.html', 'TalentMaster_Vanhempi_v2.html', 'TalentMaster_VP_v25.html']) expect(readFileSync(new URL('../' + h, import.meta.url), 'utf8'), h).not.toMatch(/tmCompatShimmi|tmStorageKaare|tmRedirectPaluu/);
   });
-  it('Pelaajan pinta ennallaan: vanhat vientinimet + lisäykset; Masteria ei ole kytketty kääreeseen', () => {
+  it('Pelaajan pinta ennallaan: vanhat vientinimet + lisäykset; Master kytketään kääreeseen M2m:ssä (lib/tm_master_alusta.js)', () => {
     expect(Object.keys(K).sort()).toEqual(['tmAuthKaare', 'tmCompatShimmi', 'tmFirestoreKaare', 'tmFunktiotKaare', 'tmGoogleRedirect', 'tmRedirectPaluu', 'tmStorageKaare']);
-    expect(readFileSync(new URL('../TalentMaster_Master_v16.html', import.meta.url), 'utf8')).not.toContain('tm_firestore_kaare');
+    expect(readFileSync(new URL('../TalentMaster_Master_v16.html', import.meta.url), 'utf8'), 'M2m: Master lataa kääreen').toContain('lib/tm_firestore_kaare.js');
   });
 });

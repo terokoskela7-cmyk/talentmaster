@@ -30,6 +30,7 @@ const APP_GLOBALS = {
   TM_TESTIPAIVA: 'readonly',   // lib/tm_testipaiva.js (testipäivän lähde: oikea / arvio / tuntematon)
   TM_PDF_RIVI: 'readonly',   // lib/tm_pdf_rivi.js (tekniikkakilpailu-PDF:n sarakekartoitus + rivivalinta)
   TM_ERA_JAKO: 'readonly',   // lib/tm_era_jako.js (tuonnin erien jako Rules get()-rajan mukaan)
+  TM_MASTER_ALUSTA: 'readonly',   // lib/tm_master_alusta.js (Masterin modulaarinen SDK -alustus, M2m)
   TM_ISTUNTO: 'readonly',   // lib/tm_istunto.js (istuntoturva)   // lib/tm_virhekoodi.js (tallennusvirheen koodi toastiin)
   // lib/tm_eerikkila_normit.js
   EERIKKILA_NORMIT: 'readonly', eerikkilaTaso: 'readonly', eerikkilaNormiarvo: 'readonly', eerikkilaProfiilit: 'readonly',
@@ -164,7 +165,7 @@ module.exports = [
   },
   // M2: Pelaajan SDK-moduuli (ESM, <script type="module" src>) — oma tiedosto, jottei sivun klassisia skriptejä lintata moduulina.
   {
-    files: ['lib/tm_pelaaja_sdk.js'],
+    files: ['lib/tm_pelaaja_sdk.js', 'lib/tm_master_sdk.js'],
     languageOptions: { ecmaVersion: 2022, sourceType: 'module', globals: { ...globals.browser } },
     rules: { 'no-undef': 'error' },
   },
