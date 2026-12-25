@@ -203,6 +203,13 @@ describe('lahetaPelaajaSivuLinkki ja vahvistaSuostumus (index.js): 8–9 v', () 
     lahetetyt.forEach((m) => { assert.ok(!/PIN-koodi/.test(sisalto(m))); assert.ok(!/246813/.test(sisalto(m))); });
     assert.strictEqual(K.audit.filter((a) => a.toiminto === 'suostumus_pin_estetty_ika').length, 2);
   });
+  test('vahvistaSuostumus: selosteVersio tallentuu suostumus.selosteVersio:on (PM 25.12.2026); puuttuva tai epäkelpo → null; versio \'2026-v1\' ennallaan', async () => {
+    seura({ sopimus: undefined }); for (const p of ['p1', 'p2', 'p3']) pelaaja(p, ['akt'], { syntymaVuosi: ALLE, suostumusTila: 'odottaa' });
+    await vahvista('p1', { selosteVersio: '2026-12-25' }); await vahvista('p2'); await vahvista('p3', { selosteVersio: '<script>x</script>' });
+    assert.strictEqual(DOCS['seurat/s1/pelaajat/p1'].suostumus.selosteVersio, '2026-12-25'); assert.strictEqual(DOCS['seurat/s1/pelaajat/p1'].suostumus.versio, '2026-v1');
+    assert.strictEqual(DOCS['seurat/s1/pelaajat/p2'].suostumus.selosteVersio, null); assert.strictEqual(DOCS['seurat/s1/pelaajat/p3'].suostumus.selosteVersio, null);
+    assert.strictEqual(DOCS['seurat/s1/pelaajat/p1'].suostumusTila, 'annettu');
+  });
   test('vahvistaSuostumus: lomakkeen syntymäpäivä täyttää puuttuvan vuoden → 10 v saa PIN:n; ilman vuotta ei PIN:iä', async () => {
     seura({ sopimus: undefined }); pelaaja('p1', ['akt'], { syntymaVuosi: undefined, suostumusTila: 'odottaa' }); pelaaja('p2', ['akt'], { syntymaVuosi: undefined, suostumusTila: 'odottaa' });
     await vahvista('p1', { syntyma: KYMMENEN + '-05-01' });

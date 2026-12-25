@@ -40,7 +40,7 @@ exports.vahvistaSuostumus = (async (data, context) => {
     // ei-arkaluonteiset kentät jotka lomake kirjoitti ennen suoraan client-puolelta — siirretty tänne,
     // koska Rekisterointi_Suostumus.html on autentikoimaton ja Rules estää sen suorat update-kirjoitukset.
     const { seuraId, pelaajaId, hEmail, suostumusTeksti, antaja, bioPituudet, kutsuId,
-            syntyma, sukupuoli, suostumukset, suostumusMap, antajaRooli, aikaleima, etunimi } = data || {};
+            syntyma, sukupuoli, suostumukset, suostumusMap, antajaRooli, aikaleima, etunimi, selosteVersio } = data || {};
     if (!seuraId || !pelaajaId || !hEmail) {
       throw new functions.https.HttpsError('invalid-argument',
         'seuraId, pelaajaId ja hEmail ovat pakollisia.');
@@ -190,6 +190,7 @@ exports.vahvistaSuostumus = (async (data, context) => {
       antaja:      antajaNimi,
       antajaRooli: antajaRooli === 'itse' ? 'itse' : (antajaRooli ? 'huoltaja' : null),
       versio:      '2026-v1',
+      selosteVersio: (typeof selosteVersio === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(selosteVersio)) ? selosteVersio : null,   // tietosuojaselosteen versio jonka huoltaja näki (lomake lähettää; vain päivämäärämuoto, muu → null)
       hyvaksytyt:  puhdasSuostumusMap,
       aikaleima:   puhdasTeksti(aikaleima, 40),
     };

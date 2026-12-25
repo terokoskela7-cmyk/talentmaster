@@ -1,5 +1,5 @@
 /* Suostumuslomake: tietosuojatiedot (brief SUOSTUMUS_SELOSTE 25.12.2026). A) sijaintiteksti 3 kielellä (sv = PM:n palautus briiffissä, merkki merkiltä) · B) rekisterinpitäjä · C) tietosuoja.html = PM:n markdown muuttamatta (fi + sv), ei skriptejä/evästeitä/Firebasea ·
-   D) selosteversio: vahvistaSuostumus tallentaa vain suostumus.versio '2026-v1' (ei selosteversiota) → ehdotus PR:ssä, ei toteutettu. */
+   D) selosteversio: toteutettu erillisessä PR:ssä (suostumus.selosteVersio; tests/suostumus_selosteversio.test.js). */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { createHash } from 'crypto';
