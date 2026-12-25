@@ -43,7 +43,7 @@ describe.skipIf(!CHROME_KAYTOSSA)('Pelaaja erä 1 PR A (selain)', () => {
       const nimi = w + 'x' + h + ' kentta=' + kentta;
       expect(m.status, nimi).toBe('none'); expect(m.loc, nimi).toBe('none'); expect(m.radius, nimi).toBe('0px'); expect(m.borde, nimi).toBe('0px'); expect(m.shadow, nimi).toBe('none');
       expect(m.pw, nimi).toBeLessThanOrEqual(480); expect(Math.abs((m.pl - m.ppl) - (m.ppr - (m.pl + m.pw))), nimi).toBeLessThanOrEqual(1);   /* keskitys oman säiliönsä sisällä (vasen väli = oikea väli); säiliö täyttää ikkunan vierityspalkkia vaille. Aiempi (iw−pw)/2-vertailu antoi CI:n Linux-Chromessa 1,3–3,9 px:n eron */ expect(m.iw - m.pw2, nimi).toBeLessThanOrEqual(20);
-      expect(Math.abs(m.tabsAla - m.ih), nimi).toBeLessThanOrEqual(1); expect(m.hscroll, nimi).toBe(false);
+      expect(Math.abs(m.tabsAla - m.ih), nimi + ' ' + JSON.stringify(m)).toBeLessThanOrEqual(1); expect(m.hscroll, nimi).toBe(false);
       await sulje();
     }
   }, 240000);
