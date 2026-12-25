@@ -12,7 +12,8 @@ describe('sv-erä 56 — vienti', () => {
     for (const [k, r] of Object.entries(P)) { expect(r.sv.trim(), k).not.toBe(''); for (const f of ['fi', 'en', 'huom']) expect(r[f], k + ' ' + f).toBe(G[k][f]); }
   });
   it('koodin sv = palautus merkki merkiltä; fi ja en ennallaan', () => {
-    for (const [k, r] of Object.entries(P)) { const a = k.replace(/^suostumus\./, ''); expect(L.sv.suostumus[a], k).toBe(r.sv); expect(L.fi.suostumus[a], k).toBe(r.fi); expect(L.en.suostumus[a], k).toBe(r.en); }
+    for (const [k, r] of Object.entries(P)) { const a = k.replace(/^suostumus\./, ''); if (a === 'rek_ts_sijainti_teksti') continue;   /* korvattu 25.12.2026 (Firebase Auth = USA; PM:n sv briiffissä) → tests/suostumus_seloste.test.js */
+      expect(L.sv.suostumus[a], k).toBe(r.sv); expect(L.fi.suostumus[a], k).toBe(r.fi); expect(L.en.suostumus[a], k).toBe(r.en); }
   });
   it('sv-odotuslista ei sisällä erän 56 avaimia eikä muitakaan suostumus.rek_-avaimia', () => { expect(Object.keys(P).filter((k) => ODOTUS.includes(k))).toEqual([]); expect(ODOTUS.filter((k) => /^suostumus\.rek_/.test(k))).toEqual([]); });
   it('tietosuojaikkunan sv: ei vanhaa "ei siirretä EU:n ulkopuolelle" -väitettä; 90 pv ja SendGrid/USA mukana', () => {

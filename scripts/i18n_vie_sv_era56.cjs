@@ -22,6 +22,7 @@ function vie(opts) {
   let sLang = lue('lib/tm_lang.js'); const L = lataaLang(sLang), hae = (k, p) => p.split('.').reduce((o, x) => (o == null ? undefined : o[x]), L[k]);
   for (const [avain, r] of Object.entries(P.rivit)) {
     if (!/^suostumus\.rek_/.test(avain)) { virheet.push('tm_lang ' + avain + ': ei suostumus.rek_-avain'); continue; }
+    if (avain === 'suostumus.rek_ts_sijainti_teksti') { ohitettu.push(avain); continue; }   // KORVATTU 25.12.2026 (brief SUOSTUMUS_SELOSTE: Firebase Auth = USA; uusi fi/sv/en tests/suostumus_seloste.test.js) — erän 56 teksti ei enää voimassa
     if (hae('fi', avain) !== r.fi) { virheet.push('tm_lang ' + avain + ': fi ei vastaa tm_lang.fi:tä'); continue; }
     const syy = sopii(r.fi, r.sv); if (syy) { virheet.push('tm_lang ' + avain + ': ' + syy); continue; }
     const nyk = hae('sv', avain); if (typeof nyk === 'string' && nyk) { if (nyk === r.sv) ohitettu.push(avain); else virheet.push('tm_lang ' + avain + ': jo koodissa eri sv:llä'); continue; }
