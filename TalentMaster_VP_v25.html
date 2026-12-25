@@ -7408,7 +7408,9 @@ async function _vpLataaTavoite(p) {
     }
     const val = idpValitseKahdestaVuodesta(arr, vuosi, edArr, edVuosi);
     const tgt = (window._vpArvPelaaja && window._vpArvPelaaja.id === p.id) ? window._vpArvPelaaja : p;
-    const _sitL = window.TM_IDP_PELAAJA_DOK ? await window.TM_IDP_PELAAJA_DOK.tmIdpPelaajaLueSitoumus(db, _seuraId, p.id, vuosi, sdata, {}) : (sdata.pelaaja_sitoumus || null);   // PR 1f-2: dual-read (lippu pois = idp_kausi kuten ennen) if (_sitL) tgt._idpSitoumus = _sitL;   // v2 §4 — pelaajan itsearvio + sitoumus
+    const _sl = window.TM_IDP_PELAAJA_DOK ? await window.TM_IDP_PELAAJA_DOK.tmIdpSitoumusLataa(db, _seuraId, p.id, vuosi, sdata, { sitoumusPvm: p.idp_sitoumus_pvm }) : { sit: (sdata.pelaaja_sitoumus || null), vuosi: vuosi }, _sitL = _sl.sit; if (_sitL) tgt._idpSitoumusVuosi = _sl.vuosi;  
+    /* PR 1f-2 dual-read + vuodenvaihde: sitoumus voi olla edellisen vuoden dokumentissa → vahvistus kirjoitetaan SAMAAN vuoteen. HUOM: aiemmin tämä sijoitus oli samalla rivillä // -kommentin perässä (#1142) → VP ei saanut sitoumusta lainkaan. */
+    if (_sitL) tgt._idpSitoumus = _sitL;   // v2 §4 — pelaajan itsearvio + sitoumus
     if (val.tavoite || val.luonnos || (arr && arr.length)) {
       // §33: aseta SAMAAN objektiin jonka kortti renderöi (voi vaihtua await:n aikana); re-render vain jos vielä auki.
       /* Vaihe 1.5 + A3 — voimassa oleva tavoite ja TALLENNETTU EHDOTUS erikseen, ja ne voivat olla ERI
@@ -7563,7 +7565,7 @@ window._vpVahvistaSitoumus = async function (pid) {
   if (_isDemoMode || !_seuraId) { if (typeof toast === 'function') toast(vpT('Sitoumus vahvistettu (demo)'), 'ok'); return; }
   try {
     const cu = firebase.auth().currentUser; if (cu) await cu.getIdToken(true);
-    const vuosi = (typeof idpKausivuosi === 'function') ? idpKausivuosi(new Date()) : String(new Date().getFullYear());
+    const vuosi = p._idpSitoumusVuosi || ((typeof idpKausivuosi === 'function') ? idpKausivuosi(new Date()) : String(new Date().getFullYear()));   // vuodenvaihde: kirjoitus SAMAAN vuoteen josta sitoumus luettiin
     const _sref = db.collection('seurat').doc(_seuraId).collection('pelaajat').doc(p.id);
     if (window.TM_IDP_PELAAJA_DOK) await window.TM_IDP_PELAAJA_DOK.tmIdpSitoumusKirjoita(db, _seuraId, p.id, vuosi, p._idpSitoumus, { kausiLisa: { paivitetty: new Date().toISOString() } });   // PR 1f-2: idp_kausi + idp_pelaaja (lippu)
     else await _sref.collection('idp_kausi').doc(vuosi)

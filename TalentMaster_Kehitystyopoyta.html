@@ -554,12 +554,12 @@ window._ktVahvistaSitoumus = async function (pid) {
   try {
     const cu = _auth.currentUser; await cu.getIdToken(true);
     const vuosi = (typeof idpKausivuosi === 'function') ? idpKausivuosi(new Date()) : String(new Date().getFullYear()), pRef = _db.collection('seurat').doc(_seuraId).collection('pelaajat').doc(pid), kRef = pRef.collection('idp_kausi').doc(vuosi);
-    const sn = await kRef.get(), _IPD = window.TM_IDP_PELAAJA_DOK, sit = _IPD ? await _IPD.tmIdpPelaajaLueSitoumus(_db, _seuraId, pid, vuosi, sn.exists ? sn.data() : null, {}) : (sn.exists ? ((sn.data() || {}).pelaaja_sitoumus || null) : null);   // PR 1f-2: dual-read (lippu)
+    const sn = await kRef.get(), _IPD = window.TM_IDP_PELAAJA_DOK, _sl = _IPD ? await _IPD.tmIdpSitoumusLataa(_db, _seuraId, pid, vuosi, sn.exists ? sn.data() : null, { sitoumusPvm: p.idp_sitoumus_pvm }) : { sit: (sn.exists ? ((sn.data() || {}).pelaaja_sitoumus || null) : null), vuosi: vuosi }, sit = _sl.sit;   // PR 1f-2 dual-read + vuodenvaihde: sitoumus voi olla edellisen vuoden dokumentissa → kirjoitus SAMAAN vuoteen (_sl.vuosi)
     if (!sit || !sit.sitoumus_pvm) { toast(TT('Sitoumusta ei löytynyt')); return; }
     if (sit.jakso_alkoi != null && jakso != null && sit.jakso_alkoi !== jakso) { toast(TT('Sitoumus on edelliseltä jaksolta')); return; }
     const _sitV = { vahvistettu_pvm: new Date().toISOString(), vahvistettu_jakso_alkoi: jakso, vahvistaja_rooli: (_superAdmin || ['vp', 'urheilutoimenjohtaja'].indexOf(_rooli) >= 0) ? 'vp' : (_rooli || 'valmentaja'), vahvistaja_uid: cu ? cu.uid : null };
-    if (_IPD) await _IPD.tmIdpSitoumusKirjoita(_db, _seuraId, pid, vuosi, _sitV, { kausiLisa: { paivitetty: new Date().toISOString() } });   // PR 1f-2: idp_kausi + idp_pelaaja (lippu)
-    else await kRef.set({ pelaaja_sitoumus: _sitV, paivitetty: new Date().toISOString() }, { merge: true });
+    if (_IPD) await _IPD.tmIdpSitoumusKirjoita(_db, _seuraId, pid, _sl.vuosi, _sitV, { kausiLisa: { paivitetty: new Date().toISOString() } });   // PR 1f-2: idp_kausi + idp_pelaaja (lippu)
+    else await pRef.collection('idp_kausi').doc(_sl.vuosi).set({ pelaaja_sitoumus: _sitV, paivitetty: new Date().toISOString() }, { merge: true });
     await pRef.set({ idp_sitoumus_vahv_jakso: jakso }, { merge: true });
     p.idp_sitoumus_vahv_jakso = jakso; toast(TT('Sitoumus vahvistettu ✓')); _nayta();
   } catch (e) { console.warn('[A1] vahvistaSitoumus:', e && e.message); toast(((typeof TM_VIRHEKOODI !== 'undefined' && TM_VIRHEKOODI.tmVirheTeksti) || String)(TT('Vahvistus epäonnistui'), e)); }
@@ -593,7 +593,7 @@ function _polkuLataa(p) {
   window.TM_KT_POLKU.tmKtPolkuLataaKausi({ db: _db, sid: _seuraId, pid: p.id, nyt: new Date(), palautaData: true }).then(function (r) {
     x.kausi = { tila: 'ok', tavoite: r.tavoite }; valmis();
     /* B4: Jakson sitoumus Pelaajan ääneen — sama idp_kausi-luku (ei tuplakyselyä) + dual-read idp_pelaaja (kuluva vuosi). Virhe → lohko pois hiljaa. */
-    const IPD = window.TM_IDP_PELAAJA_DOK, lue = IPD ? IPD.tmIdpPelaajaLueSitoumus(_db, _seuraId, p.id, r.vuosi, r.kausiData, {}) : Promise.resolve((r.kausiData && r.kausiData.pelaaja_sitoumus) || null);
+    const IPD = window.TM_IDP_PELAAJA_DOK, lue = IPD ? IPD.tmIdpSitoumusLataa(_db, _seuraId, p.id, r.vuosi, r.kausiData, { sitoumusPvm: p.idp_sitoumus_pvm }).then(function (x) { return x.sit; }) : Promise.resolve((r.kausiData && r.kausiData.pelaaja_sitoumus) || null);   // vuodenvaihde: kuluva → edellinen vuosi
     lue.then(function (sit) { x.sitoumus = { tila: 'ok', sit: sit }; valmis(); }, function (e) { console.warn('[polku] sitoumus:', e && e.message); x.sitoumus = { tila: 'virhe', sit: null }; valmis(); });
   }, function (e) { console.warn('[polku] kausi:', e && e.message); x.kausi = { tila: 'virhe', tavoite: null }; x.sitoumus = { tila: 'virhe', sit: null }; valmis(); });
   window.TM_HISTORIA_LAUSE.tmHlLataa(_db, _seuraId, p.id).then(function (d) { x.reviewit = { tila: 'ok', docs: d }; valmis(); }, function (e) { console.warn('[polku] reviewit:', e && e.message); x.reviewit = { tila: 'virhe', docs: {} }; valmis(); });   // 0b-jatko: sisäinen katselmuslause (reviewit/{pvm}.lause_sisainen) henkilökunnan Historiaan
