@@ -2155,7 +2155,7 @@ async function _ktLataa(sid, vuosi) {
       if (k) data.kerrat[p.id] = k.docs.map((d) => d.data());
       if (idp && idp.exists) data.idp[p.id] = idp.data();
       if (window.TM_IDP_PELAAJA_DOK) {   // PR 1f-2: pelaaja_sitoumus dual-read (kehitystilanteen sitoumusVahv); lippu pois → ei lisäkyselyä, arvo idp_kausi:sta kuten ennen
-        const _sit = await window.TM_IDP_PELAAJA_DOK.tmIdpPelaajaLueSitoumus(db, sid, p.id, String(vuosi), idp && idp.exists ? idp.data() : null, {});
+        const _sit = (await window.TM_IDP_PELAAJA_DOK.tmIdpSitoumusLataa(db, sid, p.id, String(vuosi), idp && idp.exists ? idp.data() : null, { sitoumusPvm: p.idp_sitoumus_pvm })).sit;   // vuodenvaihde: kuluva → edellinen vuosi (lib)
         if (_sit) data.idp[p.id] = Object.assign({}, data.idp[p.id], { pelaaja_sitoumus: _sit });
       }
       if (kart) data.kartoitus[p.id] = kart.docs.map((d) => d.data());

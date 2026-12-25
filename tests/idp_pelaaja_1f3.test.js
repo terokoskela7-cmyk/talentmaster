@@ -28,18 +28,18 @@ function laskuri(db) { const lue = []; const alku = db.collection; db.collection
 describe('P7 _p7LataaTavoite', () => {
   it('lippu pois (peruutus): lukee vain idp_kausi (ei idp_pelaaja-kyselyä); raaka tavoite kuten ennen', async () => {
     D.LIPPU.kirjoitus = false;
-    const { db } = fakeDb({ [PK + '/idp_kausi/' + VUOSI]: { tavoitteet: [T()], pelaaja_sitoumus: { s: 'kausi' } }, [PK + '/idp_pelaaja/' + VUOSI]: { tavoitteet: [T({ pelaajan_tavoite: 'EI' })] } });
+    const { db } = fakeDb({ [PK + '/idp_kausi/' + VUOSI]: { tavoitteet: [T()], pelaaja_sitoumus: { s: 'kausi', sitoumus_pvm: '2027-01-02T00:00:00.000Z' } }, [PK + '/idp_pelaaja/' + VUOSI]: { tavoitteet: [T({ pelaajan_tavoite: 'EI' })] } });
     const luetut = []; const alku = db.collection; db.collection = (p) => { const r = alku(p); const cd = r.doc; r.doc = (id) => { const d = cd(id); const g = d.get; d.get = () => { luetut.push(p + '/' + id); return g(); }; return d; }; return r; };
     const { c, win } = ymp(db); await c.lataa();
-    expect(win._p7Tavoite.pelaajan_tavoite).toBe('Juoksen nopeammin'); expect(win._p7Sitoumus).toEqual({ s: 'kausi' });
+    expect(win._p7Tavoite.pelaajan_tavoite).toBe('Juoksen nopeammin'); expect(win._p7Sitoumus).toEqual({ s: 'kausi', sitoumus_pvm: '2027-01-02T00:00:00.000Z' });
     expect(luetut.join()).not.toMatch(/idp_pelaaja/);
   });
   it('lippu päällä: idp_pelaaja voittaa (puhdistettu, ei lukuja) ja sitoumus sieltä', async () => {
     D.LIPPU.kirjoitus = true;
     const puhdas = D.tmIdpPelaajaTavoitteet([T({ pelaajan_tavoite: 'Puhdas' })]);
-    const { db } = fakeDb({ [PK + '/idp_kausi/' + VUOSI]: { tavoitteet: [T()], pelaaja_sitoumus: { s: 'kausi' } }, [PK + '/idp_pelaaja/' + VUOSI]: { tavoitteet: puhdas, pelaaja_sitoumus: { s: 'pelaaja' } } });
+    const { db } = fakeDb({ [PK + '/idp_kausi/' + VUOSI]: { tavoitteet: [T()], pelaaja_sitoumus: { s: 'kausi', sitoumus_pvm: '2027-01-02T00:00:00.000Z' } }, [PK + '/idp_pelaaja/' + VUOSI]: { tavoitteet: puhdas, pelaaja_sitoumus: { s: 'pelaaja', sitoumus_pvm: '2027-01-02T00:00:00.000Z' } } });
     const { c, win } = ymp(db); await c.lataa();
-    expect(win._p7Tavoite.pelaajan_tavoite).toBe('Puhdas'); expect(win._p7Tavoite.tavoitearvo).toBeUndefined(); expect(win._p7Tavoite.lahto).toBeUndefined(); expect(win._p7Sitoumus).toEqual({ s: 'pelaaja' });
+    expect(win._p7Tavoite.pelaajan_tavoite).toBe('Puhdas'); expect(win._p7Tavoite.tavoitearvo).toBeUndefined(); expect(win._p7Tavoite.lahto).toBeUndefined(); expect(win._p7Sitoumus).toEqual({ s: 'pelaaja', sitoumus_pvm: '2027-01-02T00:00:00.000Z' });
   });
   it('lippu päällä, idp_pelaaja puuttuu → varalle idp_kausi; lukuvirhe idp_pelaaja:sta → idp_kausi', async () => {
     D.LIPPU.kirjoitus = true;
