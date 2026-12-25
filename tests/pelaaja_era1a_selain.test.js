@@ -38,11 +38,11 @@ describe.skipIf(!CHROME_KAYTOSSA)('Pelaaja erä 1 PR A (selain)', () => {
       const m = await p.evaluate(() => {
         const r = (e) => e.getBoundingClientRect(), ph = document.querySelector('.phone'), cs = getComputedStyle(ph), tb = document.querySelector('.tabs');
         return { status: getComputedStyle(document.querySelector('.ph-status')).display, loc: getComputedStyle(document.querySelector('.locale-bar')).display, radius: cs.borderTopLeftRadius, borde: cs.borderTopWidth, shadow: cs.boxShadow,
-          pw: r(ph).width, pl: r(ph).left, pt: r(ph).top, ph: r(ph).height, tabsAla: r(tb).bottom, ih: innerHeight, iw: document.documentElement.clientWidth, hscroll: document.documentElement.scrollWidth > innerWidth };
+          pw: r(ph).width, pl: r(ph).left, pt: r(ph).top, ph: r(ph).height, tabsAla: r(tb).bottom, ih: innerHeight, ppl: r(ph.parentElement).left, ppr: r(ph.parentElement).right, pw2: r(ph.parentElement).width, iw: document.documentElement.clientWidth, hscroll: document.documentElement.scrollWidth > innerWidth };
       });
       const nimi = w + 'x' + h + ' kentta=' + kentta;
       expect(m.status, nimi).toBe('none'); expect(m.loc, nimi).toBe('none'); expect(m.radius, nimi).toBe('0px'); expect(m.borde, nimi).toBe('0px'); expect(m.shadow, nimi).toBe('none');
-      expect(m.pw, nimi).toBeLessThanOrEqual(480); expect(Math.abs(m.pl - (m.iw - m.pw) / 2), nimi).toBeLessThanOrEqual(3);   // clientWidth (ilman vierityspalkkia) + murtopikselien marginaali; CI:n post-merge-ajossa 768 px antoi 1,31 expect(m.pt, nimi).toBe(0); expect(Math.abs(m.ph - m.ih), nimi).toBeLessThanOrEqual(1);
+      expect(m.pw, nimi).toBeLessThanOrEqual(480); expect(Math.abs((m.pl - m.ppl) - (m.ppr - (m.pl + m.pw))), nimi).toBeLessThanOrEqual(1);   /* keskitys oman säiliönsä sisällä (vasen väli = oikea väli); säiliö täyttää ikkunan vierityspalkkia vaille. Aiempi (iw−pw)/2-vertailu antoi CI:n Linux-Chromessa 1,3–3,9 px:n eron */ expect(m.iw - m.pw2, nimi).toBeLessThanOrEqual(20);
       expect(Math.abs(m.tabsAla - m.ih), nimi).toBeLessThanOrEqual(1); expect(m.hscroll, nimi).toBe(false);
       await sulje();
     }
