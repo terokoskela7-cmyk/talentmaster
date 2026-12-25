@@ -127,7 +127,7 @@ const APP_GLOBALS = {
   TM_KEHITYSKAARI: 'readonly', tmKaariPienempiParempi: 'readonly', tmKaariMitatutAvaimet: 'readonly',
   tmKaariSarja: 'readonly', tmKaariSuunta: 'readonly', tmKaariNopeus: 'readonly', tmKaariTasoSarja: 'readonly',
   tmKaariKattavuusOk: 'readonly', tmKaariJaksot: 'readonly', tmKaariJaksoSidos: 'readonly',
-  tmKaariNimi: 'readonly', tmKaariYksikko: 'readonly', tmKaariRenderFull: 'readonly', tmKaariRenderPelaaja: 'readonly',
+  tmKaariNimi: 'readonly', tmKaariYksikko: 'readonly', tmKaariRenderFull: 'readonly', tmKaariRenderPelaaja: 'readonly', tmKaariPelaajaParannukset: 'readonly',
   tmKehityskaari: 'readonly', tmKaariDatataso: 'readonly', tmKaariAlustaSuodata: 'readonly', tmKaariKaksiDeltaa: 'readonly',
   tmKypsyys: 'readonly', tmKypsyysVaihe: 'readonly', tmKasvutahtiVyohyke: 'readonly', tmKypsyysGuard: 'readonly',
 };

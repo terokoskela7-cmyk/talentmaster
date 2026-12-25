@@ -2314,7 +2314,7 @@ function _konseptiFokusAvain(d) {
   // Fallback (ei jaksofokusta) → aina jotain rakentavaa: kehityskohde-laji → konsepti, muuten universaali oletus.
   const map = { syotto: 'y_h2', pujottelu: 'y_h4', ponnauttelu: 'y_h1', kuljetus_laukaus: 'y_h9', pituuspotku: 'y_h2' };
   if (d.tki_kehityskohde && map[d.tki_kehityskohde]) return map[d.tki_kehityskohde];
-  return 'y_h1';   // Haltuunotto — universaali, rakentava perusta (§28-neutraali)
+  return null;   // PR B (7): ei jaksofokusta eikä kehityskohde-osumaa → ei oletusaihetta (Haltuunotto) eikä lohkoa
 }
 function _konseptiVaiheVihje(d) {
   const vaihe = (typeof tmTtVaihe === 'function') ? tmTtVaihe({ joukkue: d.joukkue, syntymaVuosi: d.syntymaVuosi, positio: d.positio || d.pelipaikka, tt_positio_aktiivinen: d.tt_positio_aktiivinen }) : null;
@@ -2512,7 +2512,7 @@ window._p7KaavioPiirra = _p7KaavioPiirra;
 
 function rMinaKonseptiFokus() {
   const d = _pelaaja; if (!d || typeof tmTtPelaaja !== 'function') return '';
-  const _kAvain = _konseptiFokusAvain(d);
+  const _kAvain = _konseptiFokusAvain(d); if (!_kAvain) return '';
   const k = _p7KonseptiLokalisoi(_kAvain, tmTtPelaaja(_kAvain));
   if (!k) return '';
   const esc = (typeof _thEsc === 'function') ? _thEsc : function (s) { return String(s == null ? '' : s); };
@@ -2525,7 +2525,7 @@ function rMinaKonseptiFokus() {
   if (k.cue) h += '<div style="margin-top:12px;background:rgba(40,176,144,.08);border:.5px solid rgba(40,176,144,.25);padding:11px 13px"><div style="font-size:11px;color:#28B090;font-weight:600;margin-bottom:3px">💭 ' + esc(_tKonsepti('mieti_pelissa')) + '</div><div style="font-size:14px;color:var(--text);font-style:italic;line-height:1.4">' + esc(k.cue) + '</div></div>';
   if (k.koe) h += '<div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;background:rgba(255,255,255,.03);border:.5px solid rgba(242,239,230,.08);padding:10px 13px"><div><div style="font-size:11px;color:#28B090;font-weight:600">' + esc(_tKonsepti('kokeile')) + '</div><div style="font-size:13px;color:var(--text)">' + esc(k.koe) + '</div></div><div style="color:#28B090;font-size:18px">→</div></div>';
   h += _p7KaavioHTML(_konseptiFokusAvain(d));   // erä D1: hyväksytty kaavio samasta konseptista (§7.22)
-  h += '<div style="font-size:11px;color:#8C8B86;margin-top:12px;display:flex;align-items:center;gap:6px"><span style="width:6px;height:6px;border-radius:50%;background:#28B090;display:inline-block"></span> ' + esc(_tKonsepti('valmentaja_katsoo')) + '</div>';
+  if (d.jaksofokus && d.jaksofokus.konsepti_avain) h += '<div style="font-size:11px;color:#8C8B86;margin-top:12px;display:flex;align-items:center;gap:6px"><span style="width:6px;height:6px;border-radius:50%;background:#28B090;display:inline-block"></span> ' + esc(_tKonsepti('valmentaja_katsoo')) + '</div>';   // PR B (7): vain kun valmentaja on valinnut
   h += '</div>';
   return h;
 }
@@ -3049,12 +3049,13 @@ function rMinaItsearvio() {
     });
     h += '</div></div>';
   });
-  h += '<button onclick="_tallennaItsearvio()" style="display:block;width:100%;margin-top:16px;background:#28B090;color:#fff;border:none;border-radius:10px;padding:14px;font-size:15px;font-weight:600;cursor:pointer;min-height:48px;font-family:\'DM Sans\',sans-serif">' + (vanhentunut ? T('paivita_arvioni') : T('valmis')) + '</button>';
+  var _eiValintaa = !Object.keys(_minaD3).some(function (k) { return _minaD3[k] != null; });
+  h += '<button id="miaValmis" onclick="_tallennaItsearvio()"' + (_eiValintaa ? ' disabled' : '') + ' style="display:block;width:100%;margin-top:16px;background:#28B090;color:#fff;border:none;border-radius:10px;padding:14px;font-size:15px;font-weight:600;cursor:pointer;min-height:48px;opacity:' + (_eiValintaa ? '.4' : '1') + ';font-family:\'DM Sans\',sans-serif">' + (vanhentunut ? T('paivita_arvioni') : T('valmis')) + '</button>';
   h += '</div>';
   return h;
 }
 function _minaD3Valitse(dim, n) {
-  _minaD3[dim] = n;
+  _minaD3[dim] = n; var _vb = document.getElementById('miaValmis'); if (_vb) { _vb.disabled = false; _vb.style.opacity = '1'; }
   for (var i = 1; i <= 5; i++) {
     var b = document.getElementById('mia_' + dim + '_' + i);
     if (b) { var on = (i === n); b.style.background = on ? '#28B090' : 'transparent'; b.style.color = on ? '#fff' : 'var(--text)'; }
@@ -3334,6 +3335,7 @@ function _kkEnnatyksetHTML(p, stage) {
   if (stage === '1_leikkija') rivit = rivit.slice(0, 4);
   var sis;
   if (!rivit.length) {
+    if (typeof tmKaariPelaajaParannukset === 'function' && tmKaariPelaajaParannukset(p).length) return '';   // PR B (7): Kehityskaari näyttää samalla sivulla parannuksia → ei "ei ennätyksiä" -lohkoa
     sis = '<div style="font-size:12px;color:#8C8B86">' + T('ei_ennatyksia_viela_tee_testi') + '</div>';
   } else {
     sis = '<div style="display:flex;flex-wrap:wrap;gap:8px">' + rivit.map(function (e) {
