@@ -66,6 +66,7 @@ function onAllowlist(url) {
   if (url.indexOf('/lib/tm_kotiharjoitteet.js') !== -1) return true;   // B 3/3: kotiharjoitteet offline-cacheen
   if (url.indexOf('/lib/tm_d3_itsearvio.js') !== -1) return true;   // Vaihe 1 (1d): pelaajan oma D3-itsearvio (offline-avaus)
   if (url.indexOf('/lib/tm_idp.js') !== -1) return true;   // 3c-a pelaajan aikajana
+  if (url.indexOf('/lib/tm_p7_nakyma.js') !== -1) return true;   // Pelaaja erä 1 PR A: vierityksen säilytys, uloskirjaus, kielirivi (offline-avaus)
   if (url.indexOf('/lib/tm_idp_pelaaja_dok.js') !== -1) return true;   // Vaihe 1 1f-3: idp_pelaaja dual-read/-write offline-cacheen
   if (url.indexOf('/lib/tm_idp_pelaaja.js') !== -1) return true;
   if (url.indexOf('/lib/tm_tt_sv_valinta.js') !== -1) return true;   // P7 viimeiset sv: kielivalinta näyttöön (sama kuin Kehitystyöpöytä)

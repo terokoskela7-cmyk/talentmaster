@@ -99,7 +99,7 @@ const APP_GLOBALS = {
   tmPhvIlmoitettuPH: 'readonly', tmPhvTuontiKoodi: 'readonly', tmPhvKuormaTila: 'readonly', tmPhvEiMitattu: 'readonly',
   PANKKI: 'readonly', valitsePaivanHarjoite: 'readonly', generoiMiksiteksti: 'readonly',
   // globaalit lib-objektit (väylä/moduulit, ladataan erillisillä <script>-tageilla)
-  TMBus: 'readonly', TM_KALENTERI: 'readonly', TM_HARJOITUS: 'readonly', TMImport: 'readonly', TMEmptyState: 'readonly',
+  TMBus: 'readonly', TM_KALENTERI: 'readonly', TM_P7_NAKYMA: 'readonly', TM_HARJOITUS: 'readonly', TMImport: 'readonly', TMEmptyState: 'readonly',
   // CDN-kirjastot
   pdfjsLib: 'readonly', Chart: 'readonly',
   // lib/tm_eerikkila_normit.js (lisää) + tm_harjoitusarviointi.js + docs/testit_indeksit.js
