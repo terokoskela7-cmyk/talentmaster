@@ -2154,6 +2154,10 @@ async function _ktLataa(sid, vuosi) {
       if (b) data.bio[p.id] = b.docs.map((d) => Object.assign({ mittauspaiva: d.id }, d.data()));
       if (k) data.kerrat[p.id] = k.docs.map((d) => d.data());
       if (idp && idp.exists) data.idp[p.id] = idp.data();
+      if (window.TM_IDP_PELAAJA_DOK && window.TM_IDP_PELAAJA_DOK.tmIdpKausiTavoitteetVuodenvaihde) {   // vuodenvaihde (lib): kuluvassa vuodessa ei voimassa olevaa tavoitetta → edellisen vuoden voimassa olevat (vain jos p.idp_tila kertoo; muuten 0 lisälukua)
+        const _vv = await window.TM_IDP_PELAAJA_DOK.tmIdpKausiTavoitteetVuodenvaihde(db, sid, p, String(vuosi), idp && idp.exists ? idp.data() : null, {});
+        if (_vv.edellinen) data.idp[p.id] = Object.assign({}, data.idp[p.id], { tavoitteet: _vv.tavoitteet });
+      }
       if (window.TM_IDP_PELAAJA_DOK) {   // PR 1f-2: pelaaja_sitoumus dual-read (kehitystilanteen sitoumusVahv); lippu pois → ei lisäkyselyä, arvo idp_kausi:sta kuten ennen
         const _sit = (await window.TM_IDP_PELAAJA_DOK.tmIdpSitoumusLataa(db, sid, p.id, String(vuosi), idp && idp.exists ? idp.data() : null, { sitoumusPvm: p.idp_sitoumus_pvm })).sit;   // vuodenvaihde: kuluva → edellinen vuosi (lib)
         if (_sit) data.idp[p.id] = Object.assign({}, data.idp[p.id], { pelaaja_sitoumus: _sit });
