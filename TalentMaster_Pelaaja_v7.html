@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>TalentMaster™ — Pelaaja v7</title>
 <script>/* Versio-tarkistus (cache): pakottaa reloadin kun uusi versio deployattu. APP_VERSION leimataan scripts/bump_version.js:llä. */
-(function(){var APP_VERSION='1798208216406';var RK='tm-reload-to';function check(){fetch('version.json?cb='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(d){if(!d||!d.v||d.v===APP_VERSION)return;if(sessionStorage.getItem(RK)===d.v)return;sessionStorage.setItem(RK,d.v);var u=new URL(location.href);u.searchParams.set('_v',d.v);location.replace(u.toString());}).catch(function(){});}check();document.addEventListener('visibilitychange',function(){if(!document.hidden)check();});setInterval(check,300000);})();</script>
+(function(){var APP_VERSION='1798211449736';var RK='tm-reload-to';function check(){fetch('version.json?cb='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(d){if(!d||!d.v||d.v===APP_VERSION)return;if(sessionStorage.getItem(RK)===d.v)return;sessionStorage.setItem(RK,d.v);var u=new URL(location.href);u.searchParams.set('_v',d.v);location.replace(u.toString());}).catch(function(){});}check();document.addEventListener('visibilitychange',function(){if(!document.hidden)check();});setInterval(check,300000);})();</script>
 <!-- B2 Sentry-virheseuranta (onboarding-kriittinen). PII-skrubi tm_sentry.js:ssä. Guard: offline → no-op.
      ⚠️ ENNEN PUSHIA: liitä EU-DSN tm_sentry.js:ään + verifioi integrity-hash bundle.min.js@10.58.0 (väärä SRI estää Sentryn hiljaa). -->
 <script>window.TM_SENTRY={app:'pelaaja'};</script>
@@ -2696,7 +2696,7 @@ async function _p7LataaTavoite() {
       _p7Tavoite = window._p7Tavoite = valinta;
     }
     // v2 §4 — pelaajan itsearvio + sitoumus (kaksivaiheinen: pelaaja sitoutuu, valmentaja vahvistaa).
-    if (data.pelaaja_sitoumus) window._p7Sitoumus = data.pelaaja_sitoumus;
+    var _sl = IPD && IPD.tmIdpSitoumusLataa ? await IPD.tmIdpSitoumusLataa(window._db, _pelaaja.seuraId, _pelaaja.id, vuosi, snap.exists ? snap.data() : null, { nytSit: ipPaalla ? (data.pelaaja_sitoumus || null) : undefined, sitoumusPvm: _pelaaja.idp_sitoumus_pvm }) : { sit: data.pelaaja_sitoumus || null, vuosi: vuosi }; if (_sl.sit) { window._p7Sitoumus = _sl.sit; window._p7SitoumusVuosi = _sl.vuosi; }   // vuodenvaihde (lib): kuluva → edellinen vuosi; vuosi talteen kirjoitusta varten
   } catch (e) { /* best-effort — tyhjä tila jos ei saada */ }
   window._p7IdpLuettu = true;   // K3: sitoumus luettu → Tänään-kortti voi päättää näkyykö (ei välähdystä sitoutuneelle)
   if ((_tab === 'mina' || (_tab === 'tanaan' && window._p7Liput === true)) && _sc === 'main') draw();
@@ -3184,6 +3184,7 @@ async function _tallennaSitoumus() {
     vahvistettu_jakso_alkoi: prev.vahvistettu_jakso_alkoi || null,
     vahvistaja_rooli: prev.vahvistaja_rooli || null
   };
+  var _kv = (window.TM_IDP_PELAAJA_DOK && window.TM_IDP_PELAAJA_DOK.tmIdpSitoumusKohde) ? window.TM_IDP_PELAAJA_DOK.tmIdpSitoumusKohde(window._p7SitoumusVuosi, typeof idpKausivuosi === 'function' ? idpKausivuosi(new Date()) : null, samaJakso, sit) : null; if (_kv) sit = _kv.sit;   // vuodenvaihde (lib): kirjoitus samaan vuoteen josta luettiin; uusi jakso → kuluva vuosi ilman vanhaa vahvistusta
   window._p7Sitoumus = sit;
   // Demo / ei-Firestore → localStorage-varmuus + toast (kuten muut Pelaaja-kirjoitukset degradoivat).
   if (!_pelaaja || !_pelaaja.id || !_pelaaja.seuraId || !window._db || typeof idpKausivuosi !== 'function') {
@@ -3195,13 +3196,13 @@ async function _tallennaSitoumus() {
   try {
     var cu = window._auth ? window._auth.currentUser : null;
     if (cu) { try { await cu.getIdToken(true); } catch (e) { /* jatka silti */ } }
-    var vuosi = idpKausivuosi(new Date());
+    var vuosi = (_kv && _kv.vuosi) || idpKausivuosi(new Date());
     var ref = window._db.collection('seurat').doc(_pelaaja.seuraId).collection('pelaajat').doc(_pelaaja.id);
     if (window.TM_IDP_PELAAJA_DOK) await window.TM_IDP_PELAAJA_DOK.tmIdpSitoumusKirjoita(window._db, _pelaaja.seuraId, _pelaaja.id, vuosi, sit, {});   // 1f-3: idp_kausi + idp_pelaaja (lippu); lippu pois = vanha yksittäinen set
     else await ref.collection('idp_kausi').doc(vuosi).set({ pelaaja_sitoumus: sit }, { merge: true });
     // Kevyt pikakenttä pelaajadokkiin (VP-lista/kortti voi lukea ilman alikokoelmakyselyä).
     try { await ref.set({ idp_sitoumus_pvm: sit.sitoumus_pvm }, { merge: true }); } catch (e) { /* ei-kriittinen */ }
-    _pelaaja.idp_sitoumus_pvm = sit.sitoumus_pvm;
+    _pelaaja.idp_sitoumus_pvm = sit.sitoumus_pvm; window._p7SitoumusVuosi = vuosi;
     if (typeof draw === 'function') draw();
     alert(T('kiitos_sitouduit_jaksoon_valmentaj'));
   } catch (e) { console.warn('[sitoumus]', e && e.message); alert(T('sitoumusta_ei_juuri_nyt_saatu')); }

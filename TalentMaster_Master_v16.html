@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TalentMaster™ — Valmentaja v16</title>
 <script>/* Versio-tarkistus (cache): pakottaa reloadin kun uusi versio deployattu. APP_VERSION leimataan scripts/bump_version.js:llä. */
-(function(){var APP_VERSION='1798208216406';var RK='tm-reload-to';function check(){fetch('version.json?cb='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(d){if(!d||!d.v||d.v===APP_VERSION)return;if(sessionStorage.getItem(RK)===d.v)return;sessionStorage.setItem(RK,d.v);var u=new URL(location.href);u.searchParams.set('_v',d.v);location.replace(u.toString());}).catch(function(){});}check();document.addEventListener('visibilitychange',function(){if(!document.hidden)check();});setInterval(check,300000);})();</script>
+(function(){var APP_VERSION='1798211449736';var RK='tm-reload-to';function check(){fetch('version.json?cb='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(d){if(!d||!d.v||d.v===APP_VERSION)return;if(sessionStorage.getItem(RK)===d.v)return;sessionStorage.setItem(RK,d.v);var u=new URL(location.href);u.searchParams.set('_v',d.v);location.replace(u.toString());}).catch(function(){});}check();document.addEventListener('visibilitychange',function(){if(!document.hidden)check();});setInterval(check,300000);})();</script>
 <style>/* K1b: kirjautumislomaketta ei näytetä ennen kuin Firebase on kertonut istunnon tilan (deeplink ?ws=…&toiminto=… ei saa vilauttaa "kirjautumista ulos"). _naytaLogin() poistaa luokan. */
 html.tm-auth-odottaa #sLogin{display:none!important}
 html.tm-auth-odottaa body::after{content:"";position:fixed;left:50%;top:50%;width:28px;height:28px;margin:-14px 0 0 -14px;border:2px solid rgba(128,128,120,.3);border-top-color:#28B090;border-radius:50%;animation:tmAuthSpin .8s linear infinite}
@@ -6954,12 +6954,12 @@ window._ktVahvistaSitoumus = async function (pid) {
     const cu = firebase.auth().currentUser; await _mTuoreToken(cu);   // yhteystesti + tuore token (M_VERKKO)
     const vuosi = (typeof idpKausivuosi === 'function') ? idpKausivuosi(new Date()) : String(new Date().getFullYear());
     const pRef = _db.collection('seurat').doc(_seuraId).collection('pelaajat').doc(pid), kRef = pRef.collection('idp_kausi').doc(vuosi);
-    const sn = await kRef.get(), _IPD = window.TM_IDP_PELAAJA_DOK, s = _IPD ? await _IPD.tmIdpPelaajaLueSitoumus(_db, _seuraId, pid, vuosi, sn.exists ? sn.data() : null, {}) : (sn.exists ? ((sn.data() || {}).pelaaja_sitoumus || null) : null);   // PR 1f-2: dual-read (lippu)
+    const sn = await kRef.get(), _IPD = window.TM_IDP_PELAAJA_DOK, _sl = _IPD ? await _IPD.tmIdpSitoumusLataa(_db, _seuraId, pid, vuosi, sn.exists ? sn.data() : null, { sitoumusPvm: p.idp_sitoumus_pvm }) : { sit: (sn.exists ? ((sn.data() || {}).pelaaja_sitoumus || null) : null), vuosi: vuosi }, s = _sl.sit;   // PR 1f-2 dual-read + vuodenvaihde: sitoumus voi olla edellisen vuoden dokumentissa → kirjoitus SAMAAN vuoteen (_sl.vuosi)
     if (!s || !s.sitoumus_pvm) { toast(masterT('Sitoumusta ei löytynyt'), 'error'); return; }
     if (s.jakso_alkoi != null && jakso != null && s.jakso_alkoi !== jakso) { toast(masterT('Sitoumus on edelliseltä jaksolta'), 'error'); return; }
     const _sitV = { vahvistettu_pvm: new Date().toISOString(), vahvistettu_jakso_alkoi: jakso, vahvistaja_rooli: _kvkLahde() === 'vp' ? 'vp' : (_rooli || 'valmentaja'), vahvistaja_uid: cu ? cu.uid : null };
-    if (_IPD) await _IPD.tmIdpSitoumusKirjoita(_db, _seuraId, pid, vuosi, _sitV, { kausiLisa: { paivitetty: new Date().toISOString() } });   // PR 1f-2: idp_kausi + idp_pelaaja (lippu)
-    else await kRef.set({ pelaaja_sitoumus: _sitV, paivitetty: new Date().toISOString() }, { merge: true });
+    if (_IPD) await _IPD.tmIdpSitoumusKirjoita(_db, _seuraId, pid, _sl.vuosi, _sitV, { kausiLisa: { paivitetty: new Date().toISOString() } });   // PR 1f-2: idp_kausi + idp_pelaaja (lippu)
+    else await pRef.collection('idp_kausi').doc(_sl.vuosi).set({ pelaaja_sitoumus: _sitV, paivitetty: new Date().toISOString() }, { merge: true });
     await pRef.set({ idp_sitoumus_vahv_jakso: jakso }, { merge: true });
     p.idp_sitoumus_vahv_jakso = jakso; toast(masterT('Sitoumus vahvistettu ✓'), 'ok'); _ktPaivita();
   } catch (e) { console.warn('[A1] vahvistaSitoumus:', e && e.message); toast(masterT('Vahvistus epäonnistui'), 'error'); }

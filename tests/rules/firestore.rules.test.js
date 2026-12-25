@@ -2179,6 +2179,34 @@ describe('IDP pelaajalle (idp_pelaaja) — Vaihe 1 · PR 1f-1 (v3.71)', () => {
   });
 });
 
+describe('Sitoumus vuodenvaihteessa (idp_kausi + idp_pelaaja) — PM 25.12.2026', () => {
+  /* Kirjoitus samaan vuoteen josta luettiin: 2.1.2027 pelaaja muokkaa 2026-dokumenttia (vahvistus säilyy); uusi jakso → 2027-dokumentti ILMAN vahvistusta (luonti vain kun vahvistettu_pvm == null → vanhan vahvistuksen kopiointi uuteen vuoteen = permission-denied). */
+  const dok = (kokoelma, v, db) => doc(db, 'seurat', SEURA_A, 'pelaajat', PELAAJA_UID, kokoelma, v);
+  const SIT = (vahv) => ({ itsearvio: { q1: 'a' }, rekisteri: 'showcase', jakso_alkoi: '2026-11-02', sitoumus_pvm: '2026-12-15T10:00:00.000Z', vahvistettu_pvm: vahv || null, vahvistettu_jakso_alkoi: vahv ? '2026-11-02' : null, vahvistaja_rooli: vahv ? 'valmentaja' : null });
+  const VAHV = '2026-12-20T10:00:00.000Z';
+  beforeEach(async () => {
+    await seedSeuraAndPelaaja();
+    await testEnv.withSecurityRulesDisabled(async (ctx) => { const f = ctx.firestore(); await setDoc(dok('idp_kausi', '2026', f), { pelaaja_sitoumus: SIT(VAHV), paivitetty: 'x' }); await setDoc(dok('idp_pelaaja', '2026', f), { pelaaja_sitoumus: SIT(VAHV), paivitetty: 'x' }); });
+  });
+  for (const [kokoelma, lisa] of [['idp_kausi', {}], ['idp_pelaaja', { paivitetty: 'y' }]]) {
+    it(kokoelma + ': pelaaja muokkaa 2026-sitoumustaan tammikuussa (vahvistus ennallaan) → sallittu', async () => {
+      await assertSucceeds(setDoc(dok(kokoelma, '2026', pelaajaItseContext().firestore()), Object.assign({ pelaaja_sitoumus: Object.assign(SIT(VAHV), { itsearvio: { q1: 'uusi' } }) }, lisa), { merge: true }));
+    });
+    it(kokoelma + ': pelaaja LUO 2027-sitoumuksen uudelle jaksolle ilman vahvistusta → sallittu; kopioitu vahvistus → estetty', async () => {
+      await assertSucceeds(setDoc(dok(kokoelma, '2027', pelaajaItseContext().firestore()), Object.assign({ pelaaja_sitoumus: SIT(null) }, lisa)));
+      await assertFails(setDoc(dok(kokoelma, '2027', pelaajaItseContext().firestore()), Object.assign({ pelaaja_sitoumus: SIT(VAHV) }, lisa)));
+    });
+    it(kokoelma + ': vahvistuksen väärentäminen estetty — pelaaja ei muuta 2026-vahvistusta eikä aseta sitä 2027-dokumenttiin päivityksellä', async () => {
+      await assertFails(setDoc(dok(kokoelma, '2026', pelaajaItseContext().firestore()), Object.assign({ pelaaja_sitoumus: { vahvistettu_pvm: '2027-01-02T00:00:00.000Z' } }, lisa), { merge: true }));
+      await testEnv.withSecurityRulesDisabled(async (ctx) => { await setDoc(dok(kokoelma, '2027', ctx.firestore()), Object.assign({ pelaaja_sitoumus: SIT(null) }, lisa)); });
+      await assertFails(setDoc(dok(kokoelma, '2027', pelaajaItseContext().firestore()), Object.assign({ pelaaja_sitoumus: { vahvistettu_pvm: VAHV } }, lisa), { merge: true }));
+    });
+    it(kokoelma + ': johto vahvistaa tammikuussa 2026-dokumenttiin (nested merge) → sallittu', async () => {
+      await assertSucceeds(setDoc(dok(kokoelma, '2026', vpContext(SEURA_A).firestore()), Object.assign({ pelaaja_sitoumus: { vahvistettu_pvm: '2027-01-02T10:00:00.000Z', vahvistettu_jakso_alkoi: '2026-11-02', vahvistaja_rooli: 'vp' } }, lisa), { merge: true }));
+    });
+  }
+});
+
 // ═══════════════════════════════════════════════════════════════════════════
 // Vaihe 7.2a (v3.12) — ohjelmakirjasto seurat/{sid}/ohjelmat/{id}
 // ═══════════════════════════════════════════════════════════════════════════

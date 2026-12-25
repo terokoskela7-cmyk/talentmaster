@@ -104,8 +104,8 @@ describe('Kausi-lataus: valinnainen paluuarvo (ei tuplakyselyä)', () => {
 
 describe('Kytkentä, kielet ja vartijat', () => {
   const KT = readFileSync('TalentMaster_Kehitystyopoyta.html', 'utf8');
-  it('Kehitystyöpöytä lukee sitoumuksen samasta kausi-luvusta tmIdpPelaajaLueSitoumus:lla ja välittää c.sitoumus Polulle', () => {
-    expect(KT).toMatch(/tmKtPolkuLataaKausi\(\{[^}]*palautaData: true/); expect(KT).toMatch(/tmIdpPelaajaLueSitoumus\(_db, _seuraId, p\.id, r\.vuosi, r\.kausiData/);
+  it('Kehitystyöpöytä lukee sitoumuksen samasta kausi-luvusta tmIdpSitoumusLataa:lla (vuodenvaihde) ja välittää c.sitoumus Polulle', () => {
+    expect(KT).toMatch(/tmKtPolkuLataaKausi\(\{[^}]*palautaData: true/); expect(KT).toMatch(/tmIdpSitoumusLataa\(_db, _seuraId, p\.id, r\.vuosi, r\.kausiData/);
     expect(KT).toContain('sitoumus: x.sitoumus');
   });
   it('sv-avaimet olemassa ja ei-tyhjiä (PM:n sv), paikkamerkit säilyvät', () => {
