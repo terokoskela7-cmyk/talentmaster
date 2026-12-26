@@ -446,14 +446,14 @@ describe('pelaajaKirjaudu · seuraNimi (PM 26.12.2026, erä 1 kohta 9)', () => {
   const PA = (o) => tynka(P, null, o);
   const L = { seuraId: 'kpv', pelaajaId: 'm93', pin: '9278' };
   it('PalloID-reitti: onnistunut kirjautuminen palauttaa seuran nimen', async () => {
-    const t = PA({ seurat: { kpv: { nimi: 'Kuopion Palloveikot' } } });
+    const t = PA({ seurat: { kpv: { nimi: 'KPV' } } });
     const r = await t.f({ liittoTunnus: '12345678', pin: '9278' }, ctx);
-    expect(r.seuraNimi).toBe('Kuopion Palloveikot');
+    expect(r.seuraNimi).toBe('KPV');
     expect(r.token).toBe('TOKEN');
   });
   it('linkkireitti: sama kenttä', async () => {
-    const t = PA({ seurat: { kpv: { nimi: '  Kuopion Palloveikot ' } } });
-    expect((await t.f(L, ctx)).seuraNimi).toBe('Kuopion Palloveikot');
+    const t = PA({ seurat: { kpv: { nimi: '  KPV ' } } });
+    expect((await t.f(L, ctx)).seuraNimi).toBe('KPV');
   });
   it('väärä PIN → ei seuradokumentin lukua (kumpikin reitti)', async () => {
     const t = PA({ seurat: { kpv: { nimi: 'X' } } });
@@ -466,7 +466,7 @@ describe('pelaajaKirjaudu · seuraNimi (PM 26.12.2026, erä 1 kohta 9)', () => {
     expect(await virhe(t.f({ liittoTunnus: '12345678', pin: '9278' }, ctx))).not.toBeNull();
     expect(t.seuraLuvut).toEqual([]);
   });
-  it('nimi puuttuu (ei dokumenttia / tyhjä / sama kuin tunniste) → seuraNimi null, kirjautuminen onnistuu', async () => {
+  it('nimi puuttuu (ei dokumenttia / tyhjä / täsmälleen sama kuin tunniste) → seuraNimi null, kirjautuminen onnistuu', async () => {
     for (const seurat of [{}, { kpv: { nimi: '  ' } }, { kpv: { nimi: 'kpv' } }]) {
       const r = await PA({ seurat }).f({ liittoTunnus: '12345678', pin: '9278' }, ctx);
       expect(r.seuraNimi).toBeNull(); expect(r.token).toBe('TOKEN');
@@ -476,5 +476,12 @@ describe('pelaajaKirjaudu · seuraNimi (PM 26.12.2026, erä 1 kohta 9)', () => {
     const t = PA({ seuraLukuHeittaa: true });
     const r = await t.f(L, ctx);
     expect(r.seuraNimi).toBeNull(); expect(r.token).toBe('TOKEN'); expect(t.tokenit.length).toBe(1);
+  });
+  it('tuotannon lyhyet nimet KPV, EIF, GrIFK, VIFK palautetaan sellaisenaan (vertailu tunnisteeseen on täsmällinen)', async () => {
+    for (const [id, nimi] of [['kpv', 'KPV'], ['eif', 'EIF'], ['grifk', 'GrIFK'], ['vifk', 'VIFK']]) {
+      const t = tynka([{ seuraId: id, pelaajaId: 'm93', data: { tunniste: '12345678', pin: '9278' } }], null, { seurat: { [id]: { nimi } } });
+      expect((await t.f({ liittoTunnus: '12345678', pin: '9278' }, ctx)).seuraNimi).toBe(nimi);
+      expect((await t.f({ seuraId: id, pelaajaId: 'm93', pin: '9278' }, ctx)).seuraNimi).toBe(nimi);
+    }
   });
 });

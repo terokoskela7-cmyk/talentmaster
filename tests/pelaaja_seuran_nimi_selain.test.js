@@ -16,18 +16,23 @@ const muisti = () => { const m = {}; return { getItem: (k) => (k in m ? m[k] : n
 describe('seuran nimi · lib', () => {
   it('tallennus avaimella tm_seura_nimi_<seuraId>; luku vain saman seuran avaimesta', () => {
     const s = muisti();
-    expect(N.tallennaSeuraNimi(s, 'kpv', ' Kuopion Palloveikot ')).toBe(true);
+    expect(N.tallennaSeuraNimi(s, 'kpv', ' KPV ')).toBe(true);
     expect(Object.keys(s._m)).toEqual(['tm_seura_nimi_kpv']);
-    expect(N.seuraNimi(s, 'kpv')).toBe('Kuopion Palloveikot');
+    expect(N.seuraNimi(s, 'kpv')).toBe('KPV');
     expect(N.seuraNimi(s, 'muu')).toBe('');   // toisen seuran nimi ei vuoda
   });
-  it('nimi puuttuu → tyhjä (ei tunnistetta); null tyhjentää vanhan; tunniste nimenä hylätään; HTML escapataan', () => {
+  it('nimi puuttuu → tyhjä (ei tunnistetta); null tyhjentää vanhan; HTML escapataan', () => {
     const s = muisti();
     expect(N.seuraNimi(s, 'kpv')).toBe('');
     N.tallennaSeuraNimi(s, 'kpv', 'Vanha'); N.tallennaSeuraNimi(s, 'kpv', null); expect(N.seuraNimi(s, 'kpv')).toBe('');
-    N.tallennaSeuraNimi(s, 'kpv', 'KPV'); expect(N.seuraNimi(s, 'kpv')).toBe('');
+    
     N.tallennaSeuraNimi(s, 'kpv', '<b>"A&B"</b>'); expect(N.seuraNimi(s, 'kpv')).toBe('&lt;b&gt;&quot;A&amp;B&quot;&lt;/b&gt;');
     expect(N.seuraNimi(null, 'kpv')).toBe(''); expect(N.seuraNimi(s, null)).toBe('');
+  });
+  it('lyhyet oikeat nimet näkyvät sellaisenaan (KPV, EIF, GrIFK, VIFK) — ei vertailua tunnisteeseen', () => {
+    for (const [id, nimi] of [['kpv', 'KPV'], ['eif', 'EIF'], ['grifk', 'GrIFK'], ['vifk', 'VIFK']]) {
+      const s = muisti(); N.tallennaSeuraNimi(s, id, nimi); expect(N.seuraNimi(s, id)).toBe(nimi);
+    }
   });
   it('uloskirjaus poistaa nimi-avaimen kuten muut pelaajan tiedot, säilyttää tunnuksen', () => {
     const p = N.ulosPoistettavat(['tm_seura_nimi_kpv', 'tm_pelaaja_tunnus', 'tm_kieli']);
@@ -61,6 +66,24 @@ describe.skipIf(!CHROME_KAYTOSSA)('seuran nimi · selain', () => {
     await p.evaluate((id) => localStorage.setItem('tm_seura_nimi_' + id, 'Testiseura Oy'), ALEX.seuraId);
     const m = await profiili(p);
     expect(m.teksti).toContain('Testiseura Oy'); expect(m.teksti).not.toContain(ALEX.seuraId.toUpperCase());
+    await sulje();
+  }, 60000);
+
+  it('KPV / EIF / GrIFK / VIFK näkyvät profiilissa ja kortissa sellaisenaan', async () => {
+    for (const [id, nimi] of [['kpv', 'KPV'], ['eif', 'EIF'], ['grifk', 'GrIFK'], ['vifk', 'VIFK']]) {
+      const { p, sulje } = await avaa({ seuraId: id });
+      await p.evaluate(([i, n]) => localStorage.setItem('tm_seura_nimi_' + i, n), [id, nimi]);
+      const m = await p.evaluate(async () => { const d = document.createElement('div'); d.innerHTML = rMinaProfiili(); const sol = [...d.querySelectorAll('div')].filter((e) => /^seura$/i.test(e.textContent.trim())).length; naytaFcOverlay(); await new Promise((r) => setTimeout(r, 400)); return { prof: d.textContent, kortti: document.body.textContent, sol }; });
+      expect(m.prof).toContain(nimi); expect(m.sol).toBeGreaterThan(0); expect(m.kortti).toContain(nimi);
+      await sulje();
+    }
+  }, 120000);
+
+  it('nimi puuttuu → profiilin 2×2-ruudukossa 3 solua, viimeinen koko leveydelle (ei aukkoa)', async () => {
+    const { p, sulje } = await avaa();
+    await p.evaluate(() => Object.keys(localStorage).filter((k) => /^tm_seura_nimi_/.test(k)).forEach((k) => localStorage.removeItem(k)));
+    const m = await p.evaluate(() => { const d = document.createElement('div'); d.style.width = '393px'; d.innerHTML = rMinaProfiili(); document.body.appendChild(d); const g = [...d.querySelectorAll('div')].find((e) => e.style.display === 'grid' && e.style.gridTemplateColumns === '1fr 1fr'); const k = [...g.children]; const gr = g.getBoundingClientRect(), la = k[k.length - 1].getBoundingClientRect(); const r = { n: k.length, leveys: Math.round(la.width), koko: Math.round(gr.width) }; d.remove(); return r; });
+    expect(m.n).toBe(3); expect(m.leveys).toBe(m.koko);
     await sulje();
   }, 60000);
 
