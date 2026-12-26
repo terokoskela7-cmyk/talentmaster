@@ -572,7 +572,7 @@ input::placeholder,textarea::placeholder{color:#8C8B86;opacity:1}
 <script src="docs/testit_indeksit.js"></script>
 <script src="lib/tm_tekija_nimi.js"></script>   <!-- tekijän nimi: tallennus (ei sähköpostia, puuttuva = null) + näyttö (käännetty oletus) -->
 <script src="lib/tm_havaintohistoria.js"></script>   <!-- vain tmHhRivit: jarjestys + tekijanimi (ei pisteita, 7.22) -->
-<script src="harjoitelogiikka_v4.js"></script>
+<script src="lib/tm_aiheen_treenit.js"></script><script src="lib/tm_kasvupyrahdys.js"></script><script src="harjoitelogiikka_v4.js"></script>   <!-- jakson aiheen treenit (valitsePaivanHarjoite kohta 2) + kasvupyrähdyspäätös ENNEN moottoria -->
 <script src="lib/tm-microcycles.js"></script>
 <script src="tm-bus.js"></script>
 <script src="tm-demo.js"></script>
@@ -1109,15 +1109,15 @@ function rA1(){
     // 1) Kehityskohde-T (data-asianmukainen: TKI/TSI/HH → kohde, ei FLEI:tä)
     if (typeof valitsePaivanHarjoite === 'function' && _pelaaja && window.PANKKI) {
       try {
-        const paivanT = valitsePaivanHarjoite(_pelaaja, window.PANKKI, _paivaIso());
+        const paivanT = valitsePaivanHarjoite(_pelaaja, window.PANKKI, _paivaIso(), window._p7SeuraPankki || null, { jaksoEnsin: true });
         if (paivanT) {
           const kk = laskeTekninenKehityskohde(_pelaaja);
           const iv = _laskeIkavaihe(_pelaaja);
           // V4-A: yläotsikko lokalisoituna generaattorista (tmKohdeOtsikko) — fallback kohde-avaimeen
-          const yloTeema = (typeof tmKohdeOtsikko === 'function') ? tmKohdeOtsikko(kk.kohde) : kk.kohde;
+          const yloTeema = paivanT.aiheesta ? (_pelaaja.jaksofokus.konsepti_nimi || '') : (typeof tmKohdeOtsikko === 'function') ? tmKohdeOtsikko(kk.kohde) : kk.kohde;   // jakson aiheen treenillä ei testidatan kehityskohdetta
           // D-kortti: tarina/cue (inspiroiva) + ohje (konkreettinen) + saate (kytkös kehityskohde-tavoitteeseen, osatehtävä C)
-          const why = paivanT.tarina || paivanT.cue || generoiMiksiteksti(_pelaaja, kk, iv).miksi_lause2;
-          return _dKortti(yloTeema, paivanT.nimi, why, paivanT.ohje || null, _tekTavoiteSaate(_pelaaja));
+          const why = paivanT.tarina || paivanT.cue || (paivanT.aiheesta ? '' : generoiMiksiteksti(_pelaaja, kk, iv).miksi_lause2);
+          return _dKortti(yloTeema, paivanT.nimi, why, paivanT.ohje || null, paivanT.aiheesta ? null : _tekTavoiteSaate(_pelaaja));
         }
       } catch(e){ console.warn('[KOTI kehityskohde-T]', e.message); }
     }
@@ -3752,7 +3752,7 @@ function rTIntro(){
   let paivanT = null, kohde = null, miksi = null;
   if (typeof valitsePaivanHarjoite === 'function' && _pelaaja && window.PANKKI) {
     try {
-      paivanT = valitsePaivanHarjoite(_pelaaja, window.PANKKI, _paivaIso());
+      paivanT = valitsePaivanHarjoite(_pelaaja, window.PANKKI, _paivaIso(), window._p7SeuraPankki || null, { jaksoEnsin: true });
       const kk = laskeTekninenKehityskohde(_pelaaja);
       kohde = kk.kohde;
       miksi = generoiMiksiteksti(_pelaaja, kk, iv);
@@ -5345,7 +5345,7 @@ function _p7KirjattavaNimi(tyyppi) {
     const n = (v) => (typeof v === 'string' && v.trim()) ? v.trim() : null;
     if (tyyppi === 'D') {
       const k = n((window._p7HarjoiteNimi || {}).D); if (k) return k;
-      if (typeof valitsePaivanHarjoite === 'function' && _pelaaja && window.PANKKI) { const h = valitsePaivanHarjoite(_pelaaja, window.PANKKI, _paivaIso()); if (h && n(h.nimi)) return n(h.nimi); }
+      if (typeof valitsePaivanHarjoite === 'function' && _pelaaja && window.PANKKI) { const h = valitsePaivanHarjoite(_pelaaja, window.PANKKI, _paivaIso(), window._p7SeuraPankki || null, { jaksoEnsin: true }); if (h && n(h.nimi)) return n(h.nimi); }
       const o = (typeof _luoOhjelma === 'function' && _pelaaja && window.PANKKI) ? _luoOhjelma(_pelaaja) : null;
       return n(o && o.tHarjoite && o.tHarjoite.nimi);
     }
