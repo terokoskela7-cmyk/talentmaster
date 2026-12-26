@@ -27,7 +27,7 @@ export const SV_ODOTTAA = [];   // A (18.10.2026): klippikortin painike + Uusi-m
 /* Valmentajan pelaajanäkymän Masterin fi-tekstiavaimet (masterT), joille sv puuttuu Master-kartasta (docs/i18n/sv_kaannoserae_37.json → Gemini). Elävä: sv saapui → poista rivi. */
 export const MASTER_SV_ODOTTAA = [];   // 'ei asetettu' sai sv:n Masteriin (fix/vastuuhenkilo-sv-avain) → pois listalta
 /* K1c (erä 78): lib-tekstit joiden sv odottaa Geminiä ja jotka näkyvät valmentajan pelaajanäkymässä; poista kun sv saapuu (LIB_SV_ODOTTAA: tests/i18n_sv_era_lib.test.js) */
-const LIB_FI_ODOTTAA = require('./helpers/k1d_korvaukset.cjs').era80FiOdottaa();   // erä 78 vietiin 20.10.; K1d: erän 80 uudet lib-tekstit odottavat Geminiä
+const LIB_FI_ODOTTAA = require('./helpers/k1d_korvaukset.cjs').era80FiOdottaa().concat(['Jakson aiheesta', 'Testituloksen mukaan']);   /* erä 113 (päivän treeni jakson aiheesta): Polku-rivin lähde + Masterin Reseptin otsikko odottavat PM:ää — poista kun sv viety */   // erä 78 vietiin 20.10.; K1d: erän 80 uudet lib-tekstit odottavat Geminiä
 const MA_SV = require('../lib/tm_master_i18n.js').TM_MASTER_I18N.sv;
 
 /* ── tunnistus ── */
