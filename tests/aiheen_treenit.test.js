@@ -13,14 +13,16 @@ const pel = (avain, iv, lisa) => Object.assign({ syntymaVuosi: IKA[iv], seuraId:
 const aiheet = ['y_h0', 'y_h1', 'y_h2', 'y_h3', 'y_h4', 'y_h5', 'y_h9', 'y_p1'];
 const IVT = ['leikkija', 'rakentaja', 'showcase'];
 const aja = (p, d, sp, opts) => H.valitsePaivanHarjoite(p, H.PANKKI, d, sp || null, opts);
-/* aiheen treenien määrä ikävaiheelle (PM:n taulukko; S/D ilman ikävaiheen ohjetta pois): y_h0 showcase vain Skannausrutiini */
-const N = { y_h0: { leikkija: 3, rakentaja: 3, showcase: 1 }, y_h1: 4, y_h2: 4, y_h3: 5, y_h4: 4, y_h5: 1, y_h9: 2, y_p1: 1 };
+/* aiheen treenien määrä ikävaiheelle (PM:n taulukko); erä 113 antaa Havainnoinnille tekstit kaikille ikävaiheille → 3/3/3 */
+const E113 = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '../docs/i18n/sv_kaannoserae_113_palautus.json'), 'utf8')).osiot.aiheen_treenit.rivit;   // PM:n lopulliset fi-tekstit
+const F = (k) => E113[k].fi;
+const N = { y_h0: 3, y_h1: 4, y_h2: 4, y_h3: 5, y_h4: 4, y_h5: 1, y_h9: 2, y_p1: 1 };
 const nIv = (a, iv) => (typeof N[a] === 'object' ? N[a][iv] : N[a]);
 const T4 = (k) => [1, 2, 3, 4].map((i) => H.PANKKI.T[k]['vk' + i].nimi);
 const NIMET = {
-  y_h0: { leikkija: ['Katso ennen — seinäpallo', 'Skannausrutiini — katso ensin', 'Katso & nimeä — seinäpallo'], rakentaja: ['Katso ennen — seinäpallo', 'Skannausrutiini — katso ensin', 'Katso & nimeä — seinäpallo'], showcase: ['Skannausrutiini — katso ensin'] },
+  y_h0: [F('katso_ennen.nimi'), F('skannaus.nimi'), F('katso_nimea.nimi')],
   y_h1: T4('kaka'), y_h2: T4('beckham'), y_h3: T4('affelay').concat(['Kiihdytys pallon kanssa']), y_h4: T4('ronaldo'), y_h5: [H.PANKKI.T.kaka.vk3.nimi],
-  y_h9: ['Reaktiolähtö + laukaus maaliin', 'Laukaus ja tarkkuus'], y_p1: ['1v1-peli']
+  y_h9: [F('reaktiolahto.nimi'), F('laukaus.nimi')], y_p1: [F('1v1.nimi')]
 };
 const nimet = (a, iv) => (Array.isArray(NIMET[a]) ? NIMET[a] : NIMET[a][iv]);
 
@@ -34,24 +36,28 @@ describe('1 · kahdeksan aihetta × kolme ikävaihetta', () => {
       expect(r.tyyppi).toBe('T'); expect(r.jaksosta).toBeUndefined(); expect(r.lahde).toBeUndefined();   // pelaajalle ei lähdettä ("jaksosta"-merkintä kuuluu seuran treenille)
     });
   }
-  it('PM:n sanasta sanaan -tekstit: 1v1-peli (8–12 / 13–19), Laukaus ja tarkkuus, Reaktiolähtö 13–15', () => {
-    expect(aja(pel('y_p1', 'leikkija'), ALKU).ohje).toBe('Kaveri yrittää päästä pallon kanssa ohitsesi. Pysy edessä 6 sekuntia, niin saat pisteen. Saitko pallon? Toinen piste! Vaihtakaa osia.');
-    for (const iv of ['rakentaja', 'showcase']) expect(aja(pel('y_p1', iv), ALKU).ohje).toBe('Kaveri yrittää päästä pallon kanssa ohitsesi. Pysy edessä 6 sekuntia, niin saat pisteen. Riistosta saat toisen. Vaihtakaa osia ja pelatkaa 10 minuuttia.');
-    expect(aja(pel('y_p1', 'rakentaja'), ALKU).kesto).toBe('10 min');
-    const L = (iv) => aja(pel('y_h9', iv), paiva(2));   // 2. päivä = aiheen toinen treeni
-    expect(L('leikkija')).toMatchObject({ nimi: 'Laukaus ja tarkkuus', kesto: '20 min', ohje: 'Kuljeta ja laukaise maaliin tai merkkiin. Tee 5 kertaa kummallakin jalalla. Montako osui?' });
-    for (const iv of ['rakentaja', 'showcase']) expect(L(iv).ohje).toBe('Kuljeta 15 metriä ja laukaise maaliin tai merkkiin. Tee 5 kertaa kummallakin jalalla. Paina mieleen, mihin pallo osui. Syötä sitten, liiku ja ota pallo vastaan: 3 × 2 minuuttia.');
-    expect(JSON.stringify(L('leikkija'))).not.toMatch(/Kiertoketju/);   // pankin sisäinen nimi ei näy pelaajalle
-    expect(aja(pel('y_h9', 'rakentaja'), ALKU).ohje).toMatch(/^Pallo 5 metriä eteen\. Juokse palloon, kuljeta 15 metriä ja laukaise maaliin\. Tee 6 kertaa\./);
+  it('PM:n lopulliset tekstit (erä 113): nimi + ohje 8–12 / 13–19 kaikilla kuudella; 13–15 ja 16–19 sama teksti', () => {
+    const odotus = [['y_h0', 'katso_ennen', 0], ['y_h0', 'skannaus', 1], ['y_h0', 'katso_nimea', 2], ['y_h9', 'reaktiolahto', 0], ['y_h9', 'laukaus', 1], ['y_p1', '1v1', 0]];
+    for (const [a, id, j] of odotus) for (const iv of IVT) {
+      const n = NIMET[a].length, d = j; let r = null;
+      for (let i = 0; i < 40 && !(r && r.nimi === F(id + '.nimi')); i++) r = aja(pel(a, iv, { biologinenIka_viimeisin: { phv_tila_koodi: 'PRE' } }), paiva(i));
+      expect(r && r.nimi, a + ' ' + id + ' ' + iv).toBe(F(id + '.nimi')); expect(r.ohje, id + ' ' + iv).toBe(F(id + '.' + (iv === 'leikkija' ? 'ohje_8_12' : 'ohje_13_19')));
+    }
+    expect(aja(pel('y_p1', 'rakentaja'), ALKU).kesto).toBe('10 min'); expect(aja(pel('y_h9', 'leikkija'), paiva(2)).kesto).toBe('20 min');
+    expect(JSON.stringify(aja(pel('y_h9', 'leikkija'), paiva(2)))).not.toMatch(/Kiertoketju/);   // pankin sisäinen nimi ei näy pelaajalle
+  });
+  it('cue ja tarina ovat null kuudella (pankin tekstit eivät sovi pelaajalle); T-pankin treenit (Haltuunotto) säilyttävät omansa', () => {
+    for (const a of ['y_h0', 'y_h9', 'y_p1']) for (const iv of IVT) for (let i = 0; i < 28; i++) { const r = aja(pel(a, iv), paiva(i)); if (!r.aiheesta) continue; expect(r.cue, a + iv + i).toBeNull(); expect(r.tarina, a + iv + i).toBeNull(); expect(r.viikkotavoite, a + iv + i).toBeNull(); }
+    const t = aja(pel('y_h1', 'rakentaja'), ALKU), v = [1, 2, 3, 4].map((i) => H.PANKKI.T.kaka['vk' + i]).find((x) => x.nimi === t.nimi); expect(t.cue).toBe(v.cue || null); expect(t.tarina).toBe(v.tarina || null);
   });
   it('viittaus, ei kopio: pankin tekstit tulevat pankista (Haltuunotto = PANKKI.T.kaka vk1–vk4)', () => {
     const r = aja(pel('y_h1', 'rakentaja'), ALKU); const v = [1, 2, 3, 4].map((i) => H.PANKKI.T.kaka['vk' + i]).find((x) => x.nimi === r.nimi);
     expect(v).toBeTruthy(); expect(r.ohje).toBe(v.ohje_rakentaja); expect(r.yt).toBe(v.yt || null);
     expect(require('fs').readFileSync(require('path').join(__dirname, '../lib/tm_aiheen_treenit.js'), 'utf8')).not.toContain(v.ohje_rakentaja.slice(0, 30));
   });
-  it('S/D-treeni ilman ikävaiheen ohjetta jää pois (Katso ennen / Katso & nimeä eivät ole 16–19-vuotiaalle)', () => {
+  it('Havainnointi 16–19-vuotiaalle: kaikki kolme treeniä (erän 113 tekstit)', () => {
     const nahdyt = new Set(); for (let i = 0; i < 28; i++) { const r = aja(pel('y_h0', 'showcase'), paiva(i)); if (r.aiheesta) nahdyt.add(r.nimi); }
-    expect([...nahdyt]).toEqual(['Skannausrutiini — katso ensin']);
+    expect([...nahdyt].sort()).toEqual(NIMET.y_h0.slice().sort());
   });
 });
 
@@ -153,23 +159,43 @@ describe('6 · kaikki kutsupaikat antavat saman treenin samalla pelaajalla ja p�
   });
 });
 
-describe('7 · kasvupyrähdys (§25): Reaktiolähtö + laukaus maaliin', () => {
+describe('7 · kasvupyrähdys (§25): Reaktiolähtö ja laukaus — kevyt teksti korvaa ohjeen', () => {
   const mitattu = (koodi) => ({ biologinenIka_viimeisin: { phv_tila_koodi: koodi } });
-  const R = (iv, lisa) => aja(pel('y_h9', iv, lisa), ALKU);   // 1. päivä = Reaktiolähtö + laukaus maaliin
-  const PERUS13 = 'Pallo 5 metriä eteen. Juokse palloon, kuljeta 15 metriä ja laukaise maaliin. Tee 6 kertaa.';
-  const KEV = '4 toistoa 70% teholla.';
+  const R = (iv, lisa) => aja(pel('y_h9', iv, lisa), ALKU);   // 1. päivä = Reaktiolähtö
+  const PERUS13 = F('reaktiolahto.ohje_13_19'), KEV13 = F('reaktiolahto.kevyt_13_19'), KEV8 = F('reaktiolahto.kevyt_8_12');
   it('PRE ja POST/AN: normaali ohje, ei kevennystä', () => { for (const k of ['PRE', 'POST', 'AN']) expect(R('rakentaja', mitattu(k)).ohje, k).toBe(PERUS13); });
-  it('PH: kevennys ⚠️-merkillä (pankin phv-ohje, päätös tmKpPaatos n = v)', () => { expect(R('rakentaja', mitattu('PH')).ohje).toBe(PERUS13 + ' ⚠️ ' + KEV); });
-  it('LAH (lähestyy): kevennys ilman ⚠️-merkkiä (taulun ankarampi ennen+nyt)', () => { expect(R('rakentaja', mitattu('LAH')).ohje).toBe(PERUS13 + ' ' + KEV); });
-  it('tuntematon (ei mittausta, kasvuikäisten ikkunassa): varovaisin kuorma ilman kasvupyrähdystekstiä', () => {
-    const o = R('rakentaja').ohje; expect(o).toBe(PERUS13 + ' ' + KEV); expect(o).not.toMatch(/⚠️|PHV|kasvupyrähd/i);
+  it('PH ja LAH: kevyt teksti ohjeen TILALLA (ei liitettynä), sama teksti, ei ⚠️-merkkiä', () => { for (const k of ['PH', 'LAH']) { const o = R('rakentaja', mitattu(k)).ohje; expect(o, k).toBe(KEV13); expect(o).not.toContain(PERUS13); expect(o).not.toMatch(/⚠️|70%/); } });
+  it('tuntematon (ei mittausta, kasvuikäisten ikkunassa): sama kevyt teksti, ei kasvupyrähdyspuhetta', () => {
+    const o = R('rakentaja').ohje; expect(o).toBe(KEV13); expect(o).not.toMatch(/⚠️|PHV|kasvupyrähd/i);
   });
+  it('leikkijä: kevyt_8_12 (tytöt 10–13 v ikkunassa)', () => { expect(R('leikkija', { sukupuoli: 'F' }).ohje).toBe(KEV8); expect(R('leikkija', mitattu('PH')).ohje).toBe(KEV8); });
   it('tuntematon ikkunan ulkopuolella (10-vuotias poika) ja 16–19-vuotias ilman mittausta: normaali ohje', () => {
-    expect(R('leikkija', { sukupuoli: 'M' }).ohje).not.toContain(KEV); expect(R('showcase', { sukupuoli: 'M' }).ohje).not.toContain(KEV);   // pojat 12–15 v, tytöt 10–13 v (tm_phv_tila); sukupuoli puuttuu → varovaisin
+    expect(R('leikkija', { sukupuoli: 'M' }).ohje).toBe(F('reaktiolahto.ohje_8_12')); expect(R('showcase', { sukupuoli: 'M' }).ohje).toBe(PERUS13);   // pojat 12–15 v, tytöt 10–13 v (tm_phv_tila); sukupuoli puuttuu → varovaisin
   });
   it('päätös tulee tm_kasvupyrahdys.js:stä: treenin rivi taulussa (n=v) — jos taulu muuttuu, tämä testi kaatuu', () => {
     const KP = require('../lib/tm_kasvupyrahdys.js'), rivit = KP.tmKpEtsi('Reaktiolähtö + laukaus maaliin');
     expect(rivit.length).toBe(1); expect(['e', 'n', 'j'].map((v) => KP.tmKpPaatos(rivit[0], { e: 'PRE', n: 'PH', j: 'POST' }[v]))).toEqual(['k', 'v', 'k']);
   });
-  it('muut aiheen treenit eivät saa kevennystä (kp vain Reaktiolähdöllä)', () => { for (const iv of IVT) expect(aja(pel('y_h9', iv, mitattu('PH')), paiva(2)).ohje).not.toContain(KEV); });
+  it('muut aiheen treenit eivät saa kevennystä (kp vain Reaktiolähdöllä)', () => { for (const iv of IVT) expect(aja(pel('y_h9', iv, mitattu('PH')), paiva(2)).ohje).toBe(F('laukaus.' + (iv === 'leikkija' ? 'ohje_8_12' : 'ohje_13_19'))); });
+});
+
+describe('8 · pelaajalle näkyvät tekstit: sv-kattavuus ja kielletyt sanat (PM 26.12.2026, #1403 korjaus)', () => {
+  const KIELLETYT = /ADAR|Stage|PHV|elii|skannau|progress|kaverisi|\b(19|20)\d{2}\b|Vaeyens/i;   // vertailu "kaverisi", tutkimusviitteet, sisäiset termit
+  /* T-pankin nykyinen teksti, joka kaatuisi tähän testiin, jää ennalleen ja rajataan nimellä (raportoidaan PR:ssä); vain beckham vk3 ohje */
+  const RAJATUT = [/^Syöttöprogressio: 10 m \| 15 m \| 20 m/, /^Passningsprogression: 10 m \| 15 m \| 20 m/];   // PANKKI.T.beckham.vk3 ohje ("progress"): ennallaan, raportoitu PR:ssä
+  const RAJATUT_PANKIN_TEKSTIT = { includes: (t) => RAJATUT.some((re) => re.test(t)) };
+  const kerää = (kieli) => { const tmp = global.tmNykyinenKieli; global.tmNykyinenKieli = () => kieli; try {
+    const ulos = []; for (const a of aiheet) for (const iv of IVT) for (const tila of ['PRE', 'PH']) for (let i = 0; i < 28; i++) {
+      const r = aja(pel(a, iv, { biologinenIka_viimeisin: { phv_tila_koodi: tila } }), paiva(i)); if (!r.aiheesta) continue;
+      for (const k of ['nimi', 'ohje', 'cue', 'tarina']) ulos.push({ a, iv, i, k, v: r[k] });
+    } return ulos; } finally { if (tmp === undefined) delete global.tmNykyinenKieli; else global.tmNykyinenKieli = tmp; } };
+  const fi = kerää('fi'), sv = kerää('sv');
+  it('kaikki aiheet × ikävaiheet × 28 päivää × (PRE, PH): nimi ja ohje näkyvät, cue/tarina ovat null kuudella', () => { expect(fi.length).toBeGreaterThan(500); expect(fi.filter((x) => (x.k === 'nimi' || x.k === 'ohje') && !(typeof x.v === 'string' && x.v.trim()))).toEqual([]); });
+  it('jokaisella nimi/ohje/cue/tarina-tekstillä on sv (≠ fi)', () => {
+    const puuttuu = new Set(); fi.forEach((x, j) => { if (typeof x.v === 'string' && x.v && sv[j].v === x.v && !RAJATUT_PANKIN_TEKSTIT.includes(x.v)) puuttuu.add(x.a + ' · ' + x.k + ' · ' + x.v.slice(0, 70)); });
+    expect([...puuttuu]).toEqual([]);
+  });
+  it('ei kiellettyjä sanoja (ADAR, Stage, PHV, elii-, skannau-, progress, "kaverisi", vuosiluku) fi- eikä sv-tekstissä', () => {
+    const osumat = new Set(); for (const x of fi.concat(sv)) if (typeof x.v === 'string' && KIELLETYT.test(x.v) && !RAJATUT_PANKIN_TEKSTIT.includes(x.v)) osumat.add(x.a + ' · ' + x.k + ' · ' + x.v.slice(0, 90)); expect([...osumat]).toEqual([]);
+  });
 });

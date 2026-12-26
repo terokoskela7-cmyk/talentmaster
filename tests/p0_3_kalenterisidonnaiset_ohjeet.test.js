@@ -46,13 +46,13 @@ describe('P0.3 korjaus — "joulukuun alussa" pois, muu ennallaan', () => {
     const h = kaikkiHarjoitteet().find(({ h }) => /lokakuun alussa/.test(h.ohje_rakentaja || '')).h;
     expect(h.ohje_rakentaja).toBe('Ajanotto: pujottelu 5 kartio, 10 m. Tee 5 suoritusta. Laske paras aika. Vertaa: oletko nopeampi kuin lokakuun alussa?');
   });
-  it('sv: vanha käännösavain poistettu (ei orpoa), uusi fi-teksti odottaa Geminiä → sv-kieli näyttää fi-tekstin (ei kaadu, ei tyhjää)', () => {
+  it('sv: vanha käännösavain poistettu (ei orpoa), uusi fi-teksti sai sv:n erässä 113 (26.12.2026)', () => {
     const map = H.HARJOITE_I18N.sv.sisalto;
-    expect(map[VANHA]).toBeUndefined(); expect(map[UUSI]).toBeUndefined();
+    expect(map[VANHA]).toBeUndefined(); expect(typeof map[UUSI]).toBe('string'); expect(map[UUSI]).not.toBe(UUSI);
     const prev = global.tmNykyinenKieli; global.tmNykyinenKieli = () => 'sv';
     try {
       const h = kaikkiHarjoitteet().find(({ h }) => h.ohje_rakentaja === UUSI).h;
-      expect(H._hT ? H._hT(h.ohje_rakentaja) : h.ohje_rakentaja).toBe(UUSI);
+      expect(H._hT(h.ohje_rakentaja)).toBe(map[UUSI]);
     } finally { if (prev === undefined) delete global.tmNykyinenKieli; else global.tmNykyinenKieli = prev; }
   });
 });

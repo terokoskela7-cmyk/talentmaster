@@ -2899,6 +2899,8 @@ var HARJOITE_I18N = {
       'Reaktiolähtö: odota merkkiä (kaverin huuto tai käsimerkki), lähde pallolla räjähtävästi 5–10 m. 8 toistoa. Kuinka nopeasti reagoit ja olet täydessä vauhdissa?': 'Reaktionsstart: vänta på en signal (kompisens rop eller handtecken), starta explosivt med bollen 5–10 m. 8 repetitioner. Hur snabbt reagerar du och är i full fart?',
       'Reaktiolähtö valinnalla: kaveri osoittaa suunnan merkkihetkellä, lähde sinne pallolla. 10 toistoa. Yhdistä havainto + kiihdytys — tämä on pelin lähtö.': 'Reaktionsstart med val: kompisen pekar ut riktningen vid signalen, starta dit med bollen. 10 repetitioner. Kombinera perception + acceleration — det här är spelets start.',
       'Ensimmäinen askel ratkaisee — reaktio + kiihdytys voittaa metrit.': 'Första steget avgör — reaktion + acceleration vinner metrarna.',
+      // sv-käännöserä 113 (PM 26.12.2026; docs/i18n/sv_kaannoserae_113_palautus.json; vienti scripts/i18n_vie_sv_era113.cjs) — päivän treeni jakson aiheesta
+      'Syöttöhaaste: 20 syöttöä, eri etäisyydet (10/15/20 m). Laske pisteet: tarkka osuma = 1 p. Vertaa: oletko parempi kuin edellisellä kerralla?': 'Passningsutmaning: 20 passningar från olika avstånd (10/15/20 m). Räkna poängen: exakt träff = 1 p. Jämför: är du bättre än förra gången?',
     },
     // KOHDE_NIMET (pienellä, interpoloituu miksi_lause1:een)
     kohde_nimet: { pallonhallinta: 'bollkontroll', koordinaatio: 'koordination', nopeus: 'snabbhet', syotto: 'passning', ponnauttelu: 'jonglering' },
@@ -3111,6 +3113,29 @@ var HARJOITE_I18N = {
       'Kohdennettu kehitys': 'Riktad utveckling',
       'Harjoite päivittyy': 'Övningen uppdateras',
     },
+    // sv-käännöserä 113 (PM 26.12.2026; docs/i18n/sv_kaannoserae_113_palautus.json; vienti scripts/i18n_vie_sv_era113.cjs) — päivän treeni jakson aiheesta — jakson aiheen treenit (lib/tm_aiheen_treenit.js; fi-teksti avaimena)
+    aihe: {
+      'Katso ennen: seinäpallo': 'Titta först: väggboll',
+      'Syötä pallo seinään. Katso ympärillesi ja sano yksi asia, jonka näet, ennen kuin pallo tulee takaisin. Ota sitten pallo. Tee 3 minuuttia.': 'Passa bollen mot väggen. Titta dig omkring och säg en sak du ser innan bollen kommer tillbaka. Ta sedan emot bollen. Håll på i 3 minuter.',
+      'Syötä seinään. Katso ylös ja sano yksi asia, jonka näet, ennen kuin otat pallon. Tee 3 × 2 minuuttia. Vaikeampi: sano kolme asiaa.': 'Passa mot väggen. Titta upp och säg en sak du ser innan du tar emot bollen. Kör 3 × 2 minuter. Svårare: säg tre saker.',
+      'Katso ensin: seinäsyöttö': 'Titta först: väggpass',
+      'Syötä palloa seinään 2 minuuttia. Katso nopeasti taaksesi ennen jokaista vastaanottoa ja sano ääneen, mitä näit.': 'Passa bollen mot väggen i 2 minuter. Titta snabbt bakom dig före varje mottagning och säg högt vad du såg.',
+      'Syötä seinään 3 × 2 minuuttia. Katso ylös ja sano kolme asiaa, jotka näet, ennen kuin otat pallon. Nopeuta sarjan aikana.': 'Passa mot väggen 3 × 2 minuter. Titta upp och säg tre saker du ser innan du tar emot bollen. Öka farten under setet.',
+      'Katso ja nimeä: seinäpallo': 'Titta och säg: väggboll',
+      'Syötä pallo seinään. Sano kolme asiaa, jotka näet, ennen kuin pallo tulee takaisin. Tee 5 minuuttia.': 'Passa bollen mot väggen. Säg tre saker du ser innan bollen kommer tillbaka. Håll på i 5 minuter.',
+      'Syötä seinään 5 minuuttia. Katso ylös ja sano kolme asiaa ennen jokaista vastaanottoa. Nopeuta vähitellen.': 'Passa mot väggen i 5 minuter. Titta upp och säg tre saker före varje mottagning. Öka farten lite i taget.',
+      'Reaktiolähtö ja laukaus': 'Reaktionsstart och skott',
+      'Kaveri huutaa. Juokse pallolle, kuljeta ja laukaise maaliin! Tee 5 kertaa. Tähtää kulmiin!': 'Kompisen ropar. Spring till bollen, driv den och skjut mot mål! Gör det 5 gånger. Sikta på hörnen!',
+      'Pallo 5 metriä eteen. Juokse pallolle, kuljeta 15 metriä ja laukaise maaliin. Tee 6 kertaa.': 'Lägg bollen 5 meter framför dig. Spring till bollen, driv den 15 meter och skjut mot mål. Gör det 6 gånger.',
+      'Juokse pallolle rennosti, kuljeta ja laukaise maaliin. Tee 4 kertaa.': 'Spring avslappnat till bollen, driv den och skjut mot mål. Gör det 4 gånger.',
+      'Pallo 5 metriä eteen. Juokse pallolle rennosti, kuljeta 15 metriä ja laukaise maaliin. Tee 4 kertaa.': 'Lägg bollen 5 meter framför dig. Spring avslappnat till bollen, driv den 15 meter och skjut mot mål. Gör det 4 gånger.',
+      'Laukaus ja tarkkuus': 'Skott och precision',
+      'Kuljeta ja laukaise maaliin tai merkkiin. Tee 5 kertaa kummallakin jalalla. Montako osui?': 'Driv bollen och skjut mot mål eller ett märke. Gör det 5 gånger med varje fot. Hur många träffade?',
+      'Kuljeta 15 metriä ja laukaise maaliin tai merkkiin. Tee 5 kertaa kummallakin jalalla. Paina mieleen, mihin pallo osui. Syötä sitten, liiku ja ota pallo vastaan: 3 × 2 minuuttia.': 'Driv bollen 15 meter och skjut mot mål eller ett märke. Gör det 5 gånger med varje fot. Lägg på minnet var bollen träffade. Passa sedan, rör dig och ta emot bollen: 3 × 2 minuter.',
+      '1v1-peli': '1v1-spel',
+      'Kaveri yrittää päästä pallon kanssa ohitsesi. Pysy edessä 6 sekuntia, niin saat pisteen. Saitko pallon? Toinen piste! Vaihtakaa osia.': 'Kompisen försöker ta sig förbi dig med bollen. Håll dig framför i 6 sekunder, så får du en poäng. Tog du bollen? En poäng till! Byt roller.',
+      'Kaveri yrittää päästä pallon kanssa ohitsesi. Pysy edessä 6 sekuntia, niin saat pisteen. Riistosta saat toisen. Vaihtakaa osia ja pelatkaa 10 minuuttia.': 'Kompisen försöker ta sig förbi dig med bollen. Håll dig framför i 6 sekunder, så får du en poäng. Vinner du bollen får du en till. Byt roller och spela i 10 minuter.',
+    },
   },
   // en: {} — lisää myöhemmin samalla rakenteella (V4-A-en)
 };
@@ -3130,6 +3155,7 @@ function _hT(fi) {
   if (!lang) return fi;
   if (lang.sisalto && typeof lang.sisalto[fi] === 'string') return lang.sisalto[fi];
   if (lang.pelaaja && typeof lang.pelaaja[fi] === 'string') return lang.pelaaja[fi];
+  if (lang.aihe && typeof lang.aihe[fi] === 'string') return lang.aihe[fi];   // erä 113: jakson aiheen treenit (lib/tm_aiheen_treenit.js)
   return fi;
 }
 // Kortin yläotsikko (KOHDE_OTS) lokalisoituna — Pelaaja_v7 kutsuu tätä KOHDE_OTS-kartan sijaan.
@@ -3208,9 +3234,10 @@ function _aiheenHarjoite(v, pankki, iv) {
   else if (v.p === 'HP') { for (var kk in HARJOITEPANKKI) { var hs = HARJOITEPANKKI[kk] && HARJOITEPANKKI[kk].S; if (hs && !h) h = _etsiNimella(hs, v.nimi); } }
   else if (v.p === 'OMA') h = { nimi: v.nimi, kesto: v.kesto };
   if (!h) return null;
-  var ohje = (v.p === 'HP' || v.p === 'OMA') ? omaOhje : (_ohjeIkavaiheelle1(h, iv) || omaOhje);   // pankin ikävaiheen ohje, muuten PM:n teksti; ei kumpaakaan → pois
+  var ohje = omaOhje || _ohjeIkavaiheelle1(h, iv);   // PM:n teksti (erä 113) voittaa aina pankin tekstin; ei kumpaakaan → pois
   if (!ohje) return null;
-  return { nimi: v.nayta || h.nimi, ohje: ohje, kesto: h.kesto || v.kesto || null, xp: h.xp || 20, yt: h.yt || null, cue: h.cue || null, tarina: h.tarina || null, viikkotavoite: h.viikkotavoite || null, phv: h.phv || null, kp: v.kp === true, pankkiNimi: h.nimi };
+  var ei = v.ei_cue === true;   // ei cue/tarina/viikkotavoite: pankin nykyiset eivät sovi pelaajalle
+  return { nimi: v.nayta || h.nimi, ohje: ohje, kevyt: (v.kevyt && v.kevyt[iv]) || null, kesto: h.kesto || v.kesto || null, xp: h.xp || 20, yt: h.yt || null, cue: ei ? null : (h.cue || null), tarina: ei ? null : (h.tarina || null), viikkotavoite: ei ? null : (h.viikkotavoite || null), kp: v.kp === true, pankkiNimi: h.nimi };
 }
 function _ohjeIkavaiheelle1(h, iv) { var o = h['ohje_' + iv]; return (typeof o === 'string' && o.trim()) ? o : null; }   // vain tämän ikävaiheen oma ohje (ei varaketjua: S/D ilman ohjetta jää pois)
 function _aiheenTreenit(viitteet, pankki, iv) {
@@ -3235,11 +3262,11 @@ function _aiheenTreeni(pelaaja, pankki, pvm, iv, kohde) {
   }
   var idx = A.tmAiheenValinta(lista.length, j.paiva, pi.indeksi); if (idx == null) return null;
   var t = lista[idx], ohje = t.ohje;
-  if (t.kp && t.phv) {   // kasvupyrähdys (§25): päätös tm_kasvupyrahdys.js:stä (tmKpPaatos) + tila tm_phv_tila.js:stä (tmPhvKuormaTila); tuntematon = varovaisin ilman ⚠️-tekstiä
+  if (t.kp && t.kevyt) {   // kasvupyrähdys (§25): päätös tm_kasvupyrahdys.js:stä (tmKpPaatos) + tila tm_phv_tila.js:stä (tmPhvKuormaTila); kevyt teksti korvaa ohjeen (sama kaikissa tiloissa, ei ⚠️); tuntematon = varovaisin
     var tila = null; try { tila = _phvTilaH(pelaaja); } catch (e) { tila = null; }
     var KP = _tmLibH('TM_KASVUPYRAHDYS', './lib/tm_kasvupyrahdys.js'), rivit = KP ? KP.tmKpEtsi(t.pankkiNimi) : [];
-    if (KP && rivit.length) { var d = KP.tmKpPaatos(rivit[0], tila); if (d === 'v') ohje = ohje + ' ' + (tila === 'PH' ? '⚠️ ' : '') + t.phv; }
-    else ohje = _phvLisa(ohje, t.phv, tila, ' ');
+    if (KP && rivit.length) { if (KP.tmKpPaatos(rivit[0], tila) === 'v') ohje = t.kevyt; }
+    else if (tila === 'PH' || tila === 'LAH' || tila === 'tuntematon') ohje = t.kevyt;
   }
   return { nimi: _hT(t.nimi), ohje: _hT(ohje), kesto: t.kesto, xp: t.xp, yt: t.yt, cue: _hT(t.cue), tarina: _hT(t.tarina), viikkotavoite: _hT(t.viikkotavoite), kehityskohde: kohde, tyyppi: 'T', paiviaAktiivinen: pi.paiviaAktiivinen, aiheesta: true };
 }
