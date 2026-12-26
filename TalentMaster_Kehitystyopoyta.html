@@ -877,7 +877,7 @@ async function _kaynnista(user) {
 }
 function _ktListalle() { _masteriin('dev'); }   // ei pelaajaa osoitteessa → Pelaajat-lista Masterissa (se avaa valitun pelaajan tälle sivulle)
 
-_auth.onAuthStateChanged(function (user) {
+TM_ISTUNTO.tmIstuntoVartija(_auth); _auth.onAuthStateChanged(function (user) { if (TM_ISTUNTO.tmIstuntoTarkista(_auth, user)) return;
   // P5: käyttäjän oma kielivalinta (localStorage) tunnetaan jo → sv/en-sanakirjat ennen ensimmäistä tekstiä (myös kirjautumisviesti); fi: ei latausta, lupaus täyttyy heti
   Promise.resolve(window.tmKieliPaketit ? window.tmKieliPaketit.lataa(_kieli()) : null).catch(function () { return false; }).then(function () {
     if (user && !user.isAnonymous) { _kaynnista(user).catch(function (e) { console.warn('[kt-sivu]', e && e.message); _viesti(T('kts_virhe'), '', T('kts_avaa_master'), KS.MASTER); }); }

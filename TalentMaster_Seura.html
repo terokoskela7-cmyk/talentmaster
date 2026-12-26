@@ -787,7 +787,7 @@ let _seuraLadataan = false; // bugfix 2026-03-27 — estää päällekkäiset la
 // signOut() laukaisee callbackin null-käyttäjällä — ilman flagia sivu
 // heittäisi käyttäjän ulos uudelleen kesken kirjautumisprosessin.
 let _kirjautuminenKesken = false;
-auth.onAuthStateChanged(async (kayttaja) => {  if (kayttaja && !kayttaja.isAnonymous && TM_ISTUNTO.tmKayttajaVaihtui(kayttaja.uid)) return;   /* käyttäjä vaihtui samassa välilehdessä (SA → VP) → sivun uudelleenlataus, ettei edellisen tila vuoda (lib/tm_istunto.js) */
+TM_ISTUNTO.tmIstuntoVartija(auth); auth.onAuthStateChanged(async (kayttaja) => { if (TM_ISTUNTO.tmIstuntoTarkista(auth, kayttaja)) return; /* vanha istunto → signOut ENNEN datahakua */  if (kayttaja && !kayttaja.isAnonymous && TM_ISTUNTO.tmKayttajaVaihtui(kayttaja.uid)) return;   /* käyttäjä vaihtui samassa välilehdessä (SA → VP) → sivun uudelleenlataus, ettei edellisen tila vuoda (lib/tm_istunto.js) */
   if (_kirjautuminenKesken) return;
   if (_seuraLadataan && kayttaja) return;
   if (!kayttaja) _seuraLadataan = false;

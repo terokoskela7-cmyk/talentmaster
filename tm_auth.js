@@ -89,7 +89,7 @@ window.TmAuth = (function () {
   function kirjauduUlos(onSuccess) {
     if (!_auth) { console.error('[TmAuth] alusta() kutsumatta'); return; }
 
-    _auth.signOut()
+    (window.TM_ISTUNTO ? TM_ISTUNTO.tmKirjauduUlos(_auth) : _auth.signOut())   // uloskirjaus pysyy voimassa kaikissa välilehdissä (lib/tm_istunto.js)
       .then(function () {
         console.log('[TmAuth] Kirjautunut ulos');
         if (typeof onSuccess === 'function') onSuccess();

@@ -672,7 +672,7 @@ input, textarea { font-family: var(--font-body); font-size: 16px; color: var(--i
   document.querySelectorAll('[data-kieli]').forEach(function (b) {
     b.addEventListener('click', function () { asetaKieli(b.getAttribute('data-kieli')); });
   });
-  $('vaUlos').addEventListener('click', function () { historia = []; auth.signOut(); });
+  $('vaUlos').addEventListener('click', function () { historia = []; TM_ISTUNTO.tmKirjauduUlos(auth); });
   $('vaUusi').addEventListener('click', function () { if (odottaa) return; historia = []; renderoiLoki(); $('vaKysymys').focus(); });
   $('vaKysymys').addEventListener('input', kasvataKentta);
   $('vaKysymys').addEventListener('keydown', function (e) {
@@ -719,7 +719,7 @@ input, textarea { font-family: var(--font-body); font-size: 16px; color: var(--i
   });
 
   // ── Kirjautumistila ────────────────────────────────────────────────────────
-  auth.onAuthStateChanged(function (kayttaja) {
+  TM_ISTUNTO.tmIstuntoVartija(auth); auth.onAuthStateChanged(function (kayttaja) { if (TM_ISTUNTO.tmIstuntoTarkista(auth, kayttaja)) return;
     if (!kayttaja) { historia = []; nayta('vaKirjaudu'); return; }
     nayta('vaLadataan');
     kayttaja.getIdToken(true).then(function () {

@@ -560,7 +560,7 @@ const tila = {
 // saa aina näyttää kirjautumisruudun.
 let _profiiliLadataan = false;
 
-auth.onAuthStateChanged(async (kayttaja) => {  if (kayttaja && !kayttaja.isAnonymous && TM_ISTUNTO.tmKayttajaVaihtui(kayttaja.uid)) return;   // käyttäjä vaihtui samassa välilehdessä → sivun uudelleenlataus (lib/tm_istunto.js)
+TM_ISTUNTO.tmIstuntoVartija(auth); auth.onAuthStateChanged(async (kayttaja) => { if (TM_ISTUNTO.tmIstuntoTarkista(auth, kayttaja)) return; /* vanha istunto → signOut ENNEN datahakua */  if (kayttaja && !kayttaja.isAnonymous && TM_ISTUNTO.tmKayttajaVaihtui(kayttaja.uid)) return;   // käyttäjä vaihtui samassa välilehdessä → sivun uudelleenlataus (lib/tm_istunto.js)
   if (kayttaja) {
     if (_profiiliLadataan) return; // estetään päällekkäinen kutsu
     _profiiliLadataan = true;
@@ -899,7 +899,7 @@ document.getElementById('salasanaInput')
   .addEventListener('keydown', e => { if (e.key === 'Enter') kirjauduSisaan(); });
 
 async function kirjauduUlos() {
-  await auth.signOut();
+  await TM_ISTUNTO.tmKirjauduUlos(auth);
   // Nollataan kaikki tila — myös timer ja navigointitila
   if (tila._tokenTimer) { clearInterval(tila._tokenTimer); tila._tokenTimer = null; }
   Object.assign(tila, { kayttaja: null, claims: null, seurat: [], aktiivNakyma: 'seurat' });
