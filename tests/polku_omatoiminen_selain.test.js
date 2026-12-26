@@ -7,10 +7,10 @@ const rivi = (p) => p.waitForSelector('[data-kt-omatoiminen]', { timeout: 20000 
 const tekstit = (p) => p.evaluate(() => ({ r: document.querySelector('[data-kt-omatoiminen] .kt-omat-r').textContent.trim(), l: document.querySelector('[data-kt-omat-lahde-teksti]').textContent.trim(), lahde: document.querySelector('[data-kt-omatoiminen]').getAttribute('data-kt-omat-lahde') }));
 describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('PR E · Polku: Omatoiminen tällä viikolla', () => {
   let selain; const avaa = async (o) => { selain = selain || await selainKaynnista(); return kaynnista(selain, Object.assign({ rooli: 'valmentaja', hash: '#pelaaja/p2/polku' }, o)); };
-  it('ei seuran riviä → testidata: rivi + "Lähde: TalentMaster"; moottori ladattu laiskasti (ei ReferenceErroria)', async () => {
+  it('ei seuran riviä → testidata: rivi + lähde "Jakson aiheesta" / "Testituloksen mukaan"; moottori ladattu laiskasti (ei ReferenceErroria)', async () => {
     try {
       const { p, virheet } = await avaa(); await rivi(p); const t = await tekstit(p);
-      expect(t.r).toMatch(/^Omatoiminen tällä viikolla: .+/); expect(t.l).toBe('Lähde: TalentMaster'); expect(t.lahde).toBe('tm'); expect(virheet.filter((v) => !/favicon|net::|sentry/i.test(v))).toEqual([]);
+      expect(t.r).toMatch(/^Omatoiminen tällä viikolla: .+/); expect(t.l).toMatch(/^(Jakson aiheesta|Testituloksen mukaan)$/); expect(t.lahde).toBe('tm');   // PM 25.12.2026: valmentajalle lähde (jakson aihe | testitulos) expect(virheet.filter((v) => !/favicon|net::|sentry/i.test(v))).toEqual([]);
     } finally { await selain.close(); selain = null; }
   }, 90000);
   it('seuran hyväksytty koti-harjoite konseptille → sama rivillä, lähde seuran nimi; luonnos ja joukkue-käyttöinen eivät', async () => {

@@ -3198,6 +3198,52 @@ function valitseSeuranKetjunHarjoite(pelaaja, seuraPankki, ketju, pvm) {
   return Object.assign(_seuranHarjoiteTulos(h, h.kehityskohde || null, pi), { ketju: String(ketju).toUpperCase() });
 }
 
+// ── Jakson aiheen treenit: viitteet → pankin harjoitteet (lib/tm_aiheen_treenit.js viittaa, ei kopioi) ──
+function _etsiNimella(lista, nimi) { for (var i = 0; i < (lista || []).length; i++) if (lista[i] && lista[i].nimi === nimi) return lista[i]; return null; }
+function _aiheenHarjoite(v, pankki, iv) {
+  var h = null, omaOhje = v.teksti && v.teksti[iv] ? v.teksti[iv] : null;
+  if (v.p === 'D') h = _etsiNimella(pankki && pankki.D && pankki.D[v.k], v.nimi);
+  else if (v.p === 'S') { var vkt = (pankki && pankki.S && pankki.S[v.k]) || []; for (var a = 0; a < vkt.length && !h; a++) h = _etsiNimella(vkt[a].stage_tasot, v.nimi); }
+  else if (v.p === 'TK') h = _etsiNimella(T_KOHDE_PANKKI[v.k], v.nimi);
+  else if (v.p === 'HP') { for (var kk in HARJOITEPANKKI) { var hs = HARJOITEPANKKI[kk] && HARJOITEPANKKI[kk].S; if (hs && !h) h = _etsiNimella(hs, v.nimi); } }
+  else if (v.p === 'OMA') h = { nimi: v.nimi, kesto: v.kesto };
+  if (!h) return null;
+  var ohje = (v.p === 'HP' || v.p === 'OMA') ? omaOhje : (_ohjeIkavaiheelle1(h, iv) || omaOhje);   // pankin ikävaiheen ohje, muuten PM:n teksti; ei kumpaakaan → pois
+  if (!ohje) return null;
+  return { nimi: v.nayta || h.nimi, ohje: ohje, kesto: h.kesto || v.kesto || null, xp: h.xp || 20, yt: h.yt || null, cue: h.cue || null, tarina: h.tarina || null, viikkotavoite: h.viikkotavoite || null, phv: h.phv || null, kp: v.kp === true, pankkiNimi: h.nimi };
+}
+function _ohjeIkavaiheelle1(h, iv) { var o = h['ohje_' + iv]; return (typeof o === 'string' && o.trim()) ? o : null; }   // vain tämän ikävaiheen oma ohje (ei varaketjua: S/D ilman ohjetta jää pois)
+function _aiheenTreenit(viitteet, pankki, iv) {
+  var ulos = [];
+  viitteet.forEach(function (v) {
+    if (v.p === 'T') {
+      var sarja = pankki && pankki.T && pankki.T[v.k]; if (!sarja) return;
+      (v.vk || [1, 2, 3, 4]).forEach(function (n) { var h = sarja['vk' + n]; if (h && _ohjeIkavaiheelle(h, iv)) ulos.push({ nimi: h.nimi, ohje: _ohjeIkavaiheelle(h, iv), kesto: h.kesto || null, xp: h.xp || 20, yt: h.yt || null, cue: h.cue || null, tarina: h.tarina || null, viikkotavoite: h.viikkotavoite || null }); });
+    } else { var r = _aiheenHarjoite(v, pankki, iv); if (r) ulos.push(r); }
+  });
+  return ulos;
+}
+function _aiheenTreeni(pelaaja, pankki, pvm, iv, kohde) {
+  var A = _tmLibH('TM_AIHEEN_TREENIT', './lib/tm_aiheen_treenit.js'), jf = pelaaja && pelaaja.jaksofokus;
+  if (!A || !jf || !jf.konsepti_avain || typeof pvm !== 'string') return null;
+  var j = A.tmAiheenJakso(jf, pvm); if (!j) return null;
+  var lista = _aiheenTreenit(A.tmAiheenViitteet(jf.konsepti_avain), pankki, iv); if (!lista.length) return null;
+  // päiväindeksi = nykyinen (_paivaIndeksi); jos pelaajalla ei ole aloituspäivää (luotu/tuotu), lasketaan jakson alusta, jotta aihe vaihtuu myös silloin
+  var pi = _paivaIndeksi(pelaaja, pvm, iv, lista.length);
+  if (_pvmEpochPaiva(pelaaja && (pelaaja.luotu || pelaaja.tuotu)) == null) {
+    var pa = j.paiva; pi = { paiviaAktiivinen: pa, indeksi: pa <= 2 ? 0 : (iv === 'leikkija' ? Math.floor(pa / 2) % lista.length : pa % lista.length) };
+  }
+  var idx = A.tmAiheenValinta(lista.length, j.paiva, pi.indeksi); if (idx == null) return null;
+  var t = lista[idx], ohje = t.ohje;
+  if (t.kp && t.phv) {   // kasvupyrähdys (§25): päätös tm_kasvupyrahdys.js:stä (tmKpPaatos) + tila tm_phv_tila.js:stä (tmPhvKuormaTila); tuntematon = varovaisin ilman ⚠️-tekstiä
+    var tila = null; try { tila = _phvTilaH(pelaaja); } catch (e) { tila = null; }
+    var KP = _tmLibH('TM_KASVUPYRAHDYS', './lib/tm_kasvupyrahdys.js'), rivit = KP ? KP.tmKpEtsi(t.pankkiNimi) : [];
+    if (KP && rivit.length) { var d = KP.tmKpPaatos(rivit[0], tila); if (d === 'v') ohje = ohje + ' ' + (tila === 'PH' ? '⚠️ ' : '') + t.phv; }
+    else ohje = _phvLisa(ohje, t.phv, tila, ' ');
+  }
+  return { nimi: _hT(t.nimi), ohje: _hT(ohje), kesto: t.kesto, xp: t.xp, yt: t.yt, cue: _hT(t.cue), tarina: _hT(t.tarina), viikkotavoite: _hT(t.viikkotavoite), kehityskohde: kohde, tyyppi: 'T', paiviaAktiivinen: pi.paiviaAktiivinen, aiheesta: true };
+}
+
 // ── 1B: Päivittäinen harjoitevalinta (teema pysyy, harjoite vaihtuu) ───
 // Palauttaa valitun harjoitteen normalisoituna, TAI null jos kohteelle ei harjoitteita
 // (kutsuja tekee tällöin EX-fallbackin ikävaiheella).
@@ -3227,6 +3273,13 @@ function valitsePaivanHarjoite(pelaaja, pankki, pvm, seuraPankki, opts) {
         return Object.assign(_seuranHarjoiteTulos(jakso[pij.indeksi], kohde, pij), { jaksosta: true, osa: osaTulos });
       }
     }
+  }
+
+  // JAKSON AIHEEN TREENI (PM 25.12.2026, CODE_BRIEF_PELAAJA_AIHEEN_TREENIT): kun jakso on käynnissä tänään ja sen aihe (konsepti_avain) on taulukossa lib/tm_aiheen_treenit.js, päivän treeni tulee aiheesta (seuran kotiharjoite voittaa yllä).
+  // Aiheella ≥3 treeniä: vaihtuu päivittäin; 1–2: joka toinen päivä (muina päivinä testidata alla). Ilman käynnissä olevaa jaksoa / aiheen puuttuessa tämä lohko ei tee mitään → tulos bitti bitiltä entinen. Tulos: aiheesta: true (valmentajan lähderivi; pelaajalle ei lähdettä).
+  if (!(opts && opts.jaksoEnsin === false)) {
+    var aiheTulos = _aiheenTreeni(pelaaja, pankki, pvm, iv, kohde);
+    if (aiheTulos) return aiheTulos;
   }
 
   // B PR2 — seuran oma pankki ohittaa TM:n oletuksen tälle KEHITYSKOHTEELLE (seura ensin, TM varalla). Ilman seuran harjoitteita → oletuspolku ennallaan.

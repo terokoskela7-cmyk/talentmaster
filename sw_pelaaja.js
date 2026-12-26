@@ -81,6 +81,7 @@ function onAllowlist(url) {
   if (url.indexOf('/lib/tm_kalenteri_tilaus_ui.js') !== -1) return true;   // K35-7b: Lisää kalenteriini -modaali (offline-avaus)
   if (url.indexOf('/lib/tm_harjoituskertyma') !== -1) return true;   // K35-6f: harjoituskertymä (tm_harjoituskertyma.js + _nakyma.js; tm_viikko.js on jo allowlistillä)   // V2 P0.4: tapahtuman päättyminen + ilmoituksen päivä (offline)
   if (url.indexOf('/lib/tm_alusta.js') !== -1) return true;   // PR F: §22-alustasanasto (ennätyskortin alustanimi)
+  if (url.indexOf('/lib/tm_aiheen_treenit.js') !== -1 || url.indexOf('/lib/tm_kasvupyrahdys.js') !== -1) return true;   // jakson aiheen treenit + kasvupyrähdyspäätös (valitsePaivanHarjoite)
   if (url.indexOf('/lib/tm_phv_tila.js') !== -1) return true;   // PR C: PHV-tilan yksi lukusääntö (Kehitysvaihe-kortti, stage)
   if (url.indexOf('/lib/tm_mediaviesti.js') !== -1) return true;   // R6.4 PR 2: klippiketjun linkki + tyyppinimet
   if (url.indexOf('/lib/tm_lib_i18n.js') !== -1) return true;   // sv-käännöserä: kirjastojen sv-kartta (päätös A)
