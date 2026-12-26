@@ -132,8 +132,8 @@ describe('Pelaaja_v7 · lippu liput/julkiset', () => {
   });
   it('lähdetaso: dispatcher valitsee rA1Kentta vain lipulla; rA1() on TÄSMÄLLEEN ennallaan (snapshot-hash) eikä sisällä K1-koodia; skriptit ja SW-allowlist', () => {
     expect(SRC).toContain("html=(typeof _p7KenttaKaytossa==='function' && _p7KenttaKaytossa()) ? rA1Kentta() : rA1();");
-    // hash päivitetty sv-läpiajo PR 2:ssa: rA1:n suomenkieliset tekstit reititetty T()-kutsuiksi (fi-renderöinti identtinen, todennettu läpiajon fi-dumpilla)
-    const ra1 = pura('function rA1()'); expect(createHash('sha256').update(ra1).digest('hex')).toBe('33801d4a4179e7f893eb6d973a277142a5154e95995f287a54fe67482fa4074b'); expect(ra1).not.toMatch(/K1|rA1Kentta|k1-/);
+    // hash päivitetty sv-läpiajo PR 2:ssa: rA1:n suomenkieliset tekstit reititetty T()-kutsuiksi (fi-renderöinti identtinen, todennettu läpiajon fi-dumpilla) · hash päivitetty 26.12.2026 (päivän treeni jakson aiheesta): rA1:n päivän treeni saa seuraPankin kuten Kenttä + jakson aiheen treenillä ei testidatan kehityskohteen otsikkoa/perustetta; ilman aihetta ja ilman seuran pankkia ennallaan
+    const ra1 = pura('function rA1()'); expect(createHash('sha256').update(ra1).digest('hex')).toBe('f73ecd3fae3299be3371d04e82c4019cc7a6ab2dcdc1bc26e57c45c03f0139e3'); expect(ra1).not.toMatch(/K1|rA1Kentta|k1-/);
     for (const s of ['tm_liput.js', 'tm_kielletyt.js', 'tm_tukitavoitteet.js', 'tm_joukkuejakso.js', 'tm_taman_tueksi.js', 'tm_kentta_spec.js', 'tm_tanaan_kentta.js']) expect(SRC, s).toContain('<script src="lib/' + s + '"></script>');
     const sw = readFileSync(join(juuri, 'sw_pelaaja.js'), 'utf8'); expect(sw).toMatch(/const CACHE = 'tm-pelaaja-dev'/); expect(sw).toContain('tm_(liput|kielletyt|tukitavoitteet|joukkuejakso|taman_tueksi|tanaan_kentta');   // K4 lisäsi |viikkokatsaus
     expect(SRC).toContain("if (btnId === 'dKirjausBtn' && typeof _p7K1NaytaKuittaus === 'function') _p7K1NaytaKuittaus();");

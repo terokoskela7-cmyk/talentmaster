@@ -34,10 +34,10 @@ describe('tmKtPolkuOmatoiminen: sama valinta kuin Kenttä', () => {
 });
 describe('renderöinti', () => {
   const om = { nimi: 'Seuran seinäpeli', lahde: 'seura', lahdeNimi: 'KPV' };
-  it('rivi: "Omatoiminen tällä viikolla: <osa> · <harjoite>" + lähde seuran nimellä; TM-lähde "Lähde: TalentMaster"; ei nimeä → "seuran harjoite"', () => {
+  it('rivi: "Omatoiminen tällä viikolla: <osa> · <harjoite>" + lähde seuran nimellä; TM-lähde "Testituloksen mukaan" / "Jakson aiheesta"; ei nimeä → "seuran harjoite"', () => {
     const h = html(pel(), om); expect(h).toContain('data-kt-omatoiminen'); expect(h).toContain('data-kt-omat-lahde="seura"');
     expect(h).toMatch(/Omatoiminen tällä viikolla: Käännä pää ennen vastaanottoa · Seuran seinäpeli/); expect(h).toContain('Lähde: KPV');
-    expect(html(pel(), { nimi: 'X', lahde: 'tm' })).toContain('Lähde: TalentMaster'); expect(html(pel(), { nimi: 'X', lahde: 'seura' })).toContain('Lähde: seuran harjoite');
+    expect(html(pel(), { nimi: 'X', lahde: 'tm' })).toContain('Lähde: TalentMaster'); expect(html(pel(), { nimi: 'X', lahde: 'tm', aiheesta: false })).toContain('Testituloksen mukaan'); expect(html(pel(), { nimi: 'X', lahde: 'tm', aiheesta: true })).toContain('Jakson aiheesta');   // PM 25.12.2026: lähde valmentajalle expect(html(pel(), { nimi: 'X', lahde: 'seura' })).toContain('Lähde: seuran harjoite');
   });
   it('ei riviä: ei harjoitetta / nimetön; ei jaksoa; katselmus', () => {
     expect(html(pel(), null)).not.toContain('data-kt-omatoiminen'); expect(html(pel(), { nimi: '  ', lahde: 'tm' })).not.toContain('data-kt-omatoiminen');
@@ -54,7 +54,7 @@ describe('Kehitystyöpöytä: moottori ladataan laiskasti', () => {
   const S = teksti('TalentMaster_Kehitystyopoyta.html');
   it('harjoitelogiikka_v4 + sen libit vain data-tm-harj text/plain -tageina, oikeassa järjestyksessä; ei aktiivista skriptitagia', () => {
     expect(S).not.toMatch(/<script src="harjoitelogiikka_v4\.js"/);
-    expect([...S.matchAll(/<script type="text\/plain" data-tm-harj src="([^"]+)"/g)].map((m) => m[1])).toEqual(['lib/tm_testipaiva.js', 'lib/tm_joukkuesaanto.js', 'lib/tm_tekniikka.js', 'lib/tm_fyysinen.js', 'harjoitelogiikka_v4.js']);
+    expect([...S.matchAll(/<script type="text\/plain" data-tm-harj src="([^"]+)"/g)].map((m) => m[1])).toEqual(['lib/tm_testipaiva.js', 'lib/tm_joukkuesaanto.js', 'lib/tm_tekniikka.js', 'lib/tm_fyysinen.js', 'lib/tm_aiheen_treenit.js', 'harjoitelogiikka_v4.js']);
     expect(S).toContain('omatoiminen: _omatoimi(p)');
   });
 });

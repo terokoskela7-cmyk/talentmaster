@@ -44,7 +44,6 @@ afterEach(() => { delete global.tmNykyinenKieli; });
 
 // sv-ODOTUSLISTA (CLAUDE.md §0: Claude ei kirjoita ruotsia → Gemini). Poista rivi kun käännös tulee kartaan.
 const SV_ODOTUSLISTA = [
-  'Syöttöhaaste: 20 syöttöä, eri etäisyydet (10/15/20 m). Laske pisteet: tarkka osuma = 1 p. Vertaa: oletko parempi kuin edellisellä kerralla?',   // V2 P0.3 (4.10.2026)
 ];
 describe('HARJOITE_I18N.sv - sisalto kattaa reachable-joukon taydellisesti', () => {
   it('sv.sisalto: jokainen pelaajalle nakyva fi-merkkijono on kaannetty (0 puuttuvaa)', () => {
