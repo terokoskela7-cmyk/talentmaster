@@ -12,7 +12,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-check-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
-<script src="lib/tm_appcheck.js"></script>
+<script src="lib/tm_appcheck.js"></script><script src="lib/tm_istunto.js"></script>
 <script src="lib/tm_alusta.js"></script>   <!-- PR F: yksi §22-alustasanasto (TM_ALUSTA) -->
 <script src="lib/tm_ennatykset.js"></script>   <!-- Omat ennätykset (PB): jaettu kirjoittajille (TM_ENNATYKSET) -->
 <script src="lib/tm_pvm.js"></script>   <!-- PR B: tmPaivaIso — Excel-solun testipäivä ISO-muotoon (§26 pikakenttien *_pvm) -->
@@ -633,7 +633,7 @@ function ttTunnistaProtokollista(txt, protoEnsin) {
 // ════════════════════════════════════════
 // AUTH
 // ════════════════════════════════════════
-auth.onAuthStateChanged(async (u) => {
+TM_ISTUNTO.tmIstuntoVartija(auth); auth.onAuthStateChanged(async (u) => { if (TM_ISTUNTO.tmIstuntoTarkista(auth, u)) return;
   if (kirjautuminenKesken) return;
   if (!u) { naytaSivu('sivu-kirjautuminen'); return; }
   kayttaja = u;
@@ -661,7 +661,7 @@ async function kirjauduSisaan() {
 }
 
 function kirjauduUlos() {
-  auth.signOut();
+  TM_ISTUNTO.tmKirjauduUlos(auth);
   seuraId = null; seuraNimi = null; rooli = null; superAdmin = false;
   naytaSivu('sivu-kirjautuminen');
 }

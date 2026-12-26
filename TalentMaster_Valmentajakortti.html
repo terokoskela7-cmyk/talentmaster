@@ -11,7 +11,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-check-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
-<script src="lib/tm_appcheck.js"></script>
+<script src="lib/tm_appcheck.js"></script><script src="lib/tm_istunto.js"></script>
 
 <style>
 /* ═══════════════════════════════════════════════════════
@@ -344,7 +344,7 @@ select:focus, input:focus { outline: 2px solid var(--sininen); border-color: tra
     <button class="btn btn-print" id="tulostaNappi" onclick="window.print()" style="display:none">
       🖨️ Tulosta / PDF
     </button>
-    <button class="btn btn-ghost" id="logoutNappi" onclick="auth.signOut()" style="display:none;font-size:12px;">
+    <button class="btn btn-ghost" id="logoutNappi" onclick="TM_ISTUNTO.tmKirjauduUlos(auth)" style="display:none;font-size:12px;">
       Kirjaudu ulos
     </button>
   </div>
@@ -468,7 +468,7 @@ const MAX_PISTEET = { U12: 27, U15: 39, U19: 21 };
 ═══════════════════════════════════════════════════════ */
 let nykyinenKayttaja = null;
 
-auth.onAuthStateChanged(user => {
+TM_ISTUNTO.tmIstuntoVartija(auth); auth.onAuthStateChanged(user => { if (TM_ISTUNTO.tmIstuntoTarkista(auth, user)) return;
   nykyinenKayttaja = user;
   if (user) {
     document.getElementById('loginSection').style.display = 'none';

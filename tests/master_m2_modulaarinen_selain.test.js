@@ -35,9 +35,10 @@ const konteksti = (selain, mobiili) => selain.newContext({ viewport: { width: 39
 
 /* ── A) oikea SDK ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────── */
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+const AT = {};   // auth_time kuten Firebase: sama koko istunnon ajan, uusi (aina suurempi) vain kirjautumisessa (uloskirjaus-vaihe 2: lib/tm_istunto.js vertaa sitä)
 function jwt(uid) {
   const nyt = Math.floor(Date.now() / 1000);
-  return b64({ alg: 'RS256', typ: 'JWT' }) + '.' + b64({ iss: 'https://securetoken.google.com/talentmaster-pilot', aud: 'talentmaster-pilot', auth_time: nyt, user_id: uid, sub: uid, iat: nyt, exp: nyt + 3600,
+  return b64({ alg: 'RS256', typ: 'JWT' }) + '.' + b64({ iss: 'https://securetoken.google.com/talentmaster-pilot', aud: 'talentmaster-pilot', auth_time: AT[uid] || (AT[uid] = nyt), user_id: uid, sub: uid, iat: nyt, exp: nyt + 3600,
     rooli: 'valmentaja', seuraId: 'demo', firebase: { identities: {}, sign_in_provider: 'password' } }) + '.sig';
 }
 let _laskettu = null;
@@ -59,6 +60,7 @@ async function backend(p, uid, loki, vendorLoki) {
       if (b == null) return r.fulfill({ status: 404, body: '' });
       return r.fulfill({ contentType: MIME[extname(rel)] || 'application/octet-stream', headers: { 'access-control-allow-origin': '*' }, body: b });
     }
+    if (/identitytoolkit\.googleapis\.com\/v1\/accounts:signInWithPassword/.test(u)) AT[uid] = Math.max(Math.floor(Date.now() / 1000), (AT[uid] || 0) + 1);   // uusi kirjautuminen → uusi auth_time
     if (/identitytoolkit\.googleapis\.com\/v1\/accounts:signInWithPassword/.test(u)) return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ idToken: jwt(uid), refreshToken: 'rt-' + uid, expiresIn: '3600', localId: uid, email: 'testi@example.test', registered: true }) });
     if (/identitytoolkit\.googleapis\.com\/v1\/accounts:lookup/.test(u)) return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ users: [{ localId: uid, email: 'testi@example.test', providerUserInfo: [{ providerId: 'password', federatedId: 'testi@example.test', email: 'testi@example.test' }], lastLoginAt: String(Date.now()), createdAt: String(Date.now()) }] }) });
     if (/securetoken\.googleapis\.com\/v1\/token/.test(u)) return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ id_token: jwt(uid), access_token: jwt(uid), refresh_token: 'rt-' + uid, expires_in: '3600', user_id: uid }) });

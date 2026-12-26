@@ -2369,7 +2369,7 @@ const DEMO = {
 // onAuthStateChanged kutsutaan aina kun auth-tila muuttuu
 // _kirjautuminenKesken-lippu koskee VAIN login()-funktiota, ei tätä
 function _mAlustaFirebase() { try { const r = TM_MASTER_ALUSTA.tmMasterAlusta(_FB); _auth = r.auth; _db = r.db; } catch (e) { console.error('[Master] Firebase-alustus epäonnistui', e); _naytaLogin(); _authPuuttuu(); return; }   // oletusappi + App Check + Auth (ei gapia) + Firestore + Functions + window.firebase-shimmi
-_auth.onAuthStateChanged(async user => { await window.tmKieliPaketit.valmiit(); if (user && !user.isAnonymous && TM_ISTUNTO.tmKayttajaVaihtui(user.uid)) return;   // L1: sv/en-sanakirjat ENNEN renderiä · käyttäjä vaihtui samassa välilehdessä → sivun uudelleenlataus (lib/tm_istunto.js)
+TM_ISTUNTO.tmIstuntoVartija(_auth); _auth.onAuthStateChanged(async user => { if (TM_ISTUNTO.tmIstuntoTarkista(_auth, user)) return; await window.tmKieliPaketit.valmiit(); if (user && !user.isAnonymous && TM_ISTUNTO.tmKayttajaVaihtui(user.uid)) return;   // L1: sv/en-sanakirjat ENNEN renderiä · käyttäjä vaihtui samassa välilehdessä → sivun uudelleenlataus (lib/tm_istunto.js)
   if (user && !user.isAnonymous) {
     // Kirjautunut käyttäjä — aina lataa, riippumatta _kirjautuminenKesken
     _kirjautuminenKesken = false; // varmista nollaus
@@ -2533,7 +2533,7 @@ async function logout() {
   _kirjauksetLadattu = false;
   window._valmentajaData = null;
   // Odota signOut ennen UI-vaihtoa
-  await _auth.signOut();
+  await TM_ISTUNTO.tmKirjauduUlos(_auth);
   _naytaLogin();
 }
 

@@ -3361,7 +3361,7 @@ let _tilanneSkooppi = 'seura';   // Tilanne-KPI-skooppi: 'seura'|'talentit'|'top
 let _currentWs = 'koti';   // §IA oletusnäkymä = Koti
 
 // ─── AUTH ────────────────────────────────────────────────
-auth.onAuthStateChanged(async user => {
+TM_ISTUNTO.tmIstuntoVartija(auth); auth.onAuthStateChanged(async user => { if (TM_ISTUNTO.tmIstuntoTarkista(auth, user)) return; /* vanha istunto → signOut ENNEN datahakua */
   if (!user) { naytaLogin(); return; }  if (!user.isAnonymous && TM_ISTUNTO.tmKayttajaVaihtui(user.uid)) return;   // käyttäjä vaihtui samassa välilehdessä → sivun uudelleenlataus (lib/tm_istunto.js)
   _uid = user.uid;
   document.getElementById('tbEmail').textContent = user.email;
@@ -21914,7 +21914,7 @@ document.addEventListener('click', e => {
 function kirjauduUlos() {
   // CLAUDE.md §11 oppi #5: dispatch tm:logout → 50ms → signOut()
   window.dispatchEvent(new CustomEvent('tm:logout'));
-  setTimeout(() => auth.signOut().then(() => naytaLogin()), 50);
+  setTimeout(() => TM_ISTUNTO.tmKirjauduUlos(auth).then(() => naytaLogin()), 50);
 }
 
 // ─── TOAST ───────────────────────────────────────────────

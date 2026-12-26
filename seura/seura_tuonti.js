@@ -1162,7 +1162,7 @@ function suljeeSivupalkki() {
 
 async function kirjauduUlos() {
   if (tila._joukkueetKuuntelija) tila._joukkueetKuuntelija();
-  await auth.signOut();
+  await TM_ISTUNTO.tmKirjauduUlos(auth);
 }
 
 // Avaa toinen TM-näkymä uudessa välilehdessä, välittää seura-kontekstin

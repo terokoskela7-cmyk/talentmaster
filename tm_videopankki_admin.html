@@ -8,7 +8,7 @@
 
 <!-- App Check · site key jaetusta moduulista (yksi totuuslähde). Klassinen script ennen
      modulia: asettaa window.TM_APPCHECK_SITE_KEY:n jota alla oleva moduuli lukee. -->
-<script src="lib/tm_appcheck.js"></script>
+<script src="lib/tm_appcheck.js"></script><script src="lib/tm_istunto.js"></script>
 <!-- Firebase SDK -->
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
@@ -127,7 +127,9 @@ let filterText  = '';
 let previewKey  = null;
 
 // ── Auth ──
+TM_ISTUNTO.tmIstuntoVartija(auth);
 onAuthStateChanged(auth, user => {
+  if (TM_ISTUNTO.tmIstuntoTarkista(auth, user)) return;
   currentUser = user;
   if (user) {
     document.getElementById('loginSection').style.display = 'none';
@@ -158,7 +160,7 @@ window.login = async function() {
 };
 
 window.logout = async function() {
-  await signOut(auth);
+  await TM_ISTUNTO.tmKirjauduUlos(auth);
 };
 
 // ── Load videos from Firestore ──
