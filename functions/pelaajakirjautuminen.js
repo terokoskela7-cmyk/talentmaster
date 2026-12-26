@@ -235,11 +235,22 @@ function luoKirjautuja(deps, malli) {
       throw new HttpsError('failed-precondition', VIRHE_IKA, { syy: IKA.SYY_ALLE });
     }
     if (ikaTila === IKA.SYY_PUUTTUU) await audit('pelaaja_kirjautuminen_ika_puuttuu', Object.assign({ severity: 'warn', syy: IKA.SYY_PUUTTUU }, o.auditTiedot || {}));
-    const token = await auth.createCustomToken(o.uid, o.claims);
+    /* Seuran nimi (vasta onnistuneen kirjautumisen jälkeen; rinnakkain tokenin kanssa; virhe/puuttuu → null, ei tunnistetta). Solo-reitillä ei seuraa. */
+    const [token, seuraNimi] = await Promise.all([auth.createCustomToken(o.uid, o.claims), lueSeuraNimi(db, o.claims)]);
     await kirjaaKirjautuminen(db, o, nyt);   // S1.1: vain onnistuneella kirjautumisella (suostumus + PIN ok), kerran päivässä
     await audit(malli.auditEtuliite, Object.assign({ severity: 'info' }, o.auditTiedot || {}));
-    return Object.assign({ token: token }, o.palaute);
+    return Object.assign({ token: token }, o.palaute, o.claims && o.claims.rooli === 'pelaaja' ? { seuraNimi: seuraNimi } : {});
   };
+}
+
+/* Seuran nimi `seurat/{seuraId}.nimi`. Palauttaa null, jos nimeä ei ole tai luku epäonnistuu (ei koskaan tunnistetta nimenä, ei heitä). */
+async function lueSeuraNimi(db, claims) {
+  try {
+    if (!claims || claims.rooli !== 'pelaaja' || !claims.pelaajaSeuraId) return null;
+    const snap = await db.collection('seurat').doc(claims.pelaajaSeuraId).get();
+    const nimi = snap && snap.exists && snap.data() ? String(snap.data().nimi || '').trim() : '';
+    return nimi && nimi !== claims.pelaajaSeuraId ? nimi.slice(0, 120) : null;
+  } catch (e) { return null; }
 }
 
 /* S1.1 Käyttöaste — pelaajan kirjautumisaikaleima palvelimella: `viimeisinKirjautuminen` (sama nimi kuin henkilökunnalla, camelCase; tests/kirjautumisaikaleima.test.js) =

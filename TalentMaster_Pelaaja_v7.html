@@ -1784,7 +1784,7 @@ function rMinaProfiili() {
   const initialit = (etunimi[0] || '') + (sukunimi[0] || '');
   const syntymaVuosi = p.syntymaVuosi;
   const ikaluokka    = syntymaVuosi ? ('U' + (new Date().getFullYear() - syntymaVuosi)) : '—';
-  const seura        = (p.seuraId || '—').toUpperCase();
+  const seura        = window.TM_P7_NAKYMA ? TM_P7_NAKYMA.seuraNimi(localStorage, p.seuraId) : '';   // nimi puuttuu → '' (rivi jää pois, tunnistetta ei näytetä)
   // Joukkue: viimeinen segmentti isoin kirjaimin. Splitataan VÄLILYÖNNILLE + alaviivalle
   // → toimii sekä "KPV U13"→"U13" (meidän data) että "kpv_u13"→"U13".
   const joukkueRaaka = p.joukkue || p.joukkueId || '';
@@ -1827,17 +1827,17 @@ function rMinaProfiili() {
   h +=       (etunimi ? ' <span style="font-weight:300">' + etunimi + '</span>' : '');
   h +=     '</div>';
   h +=     '<div style="display:flex;gap:6px;margin-top:11px;flex-wrap:wrap">';
-  h +=       chip(ikaluokka, true) + chip(pelipaikkaLyhenne) + chip(seura);
+  h +=       chip(ikaluokka, true) + chip(pelipaikkaLyhenne) + (seura ? chip(seura) : '');
   h +=     '</div>';
   h +=   '</div>';
   h += '</div>';
 
   // Info-grid 2x2 — 1px hairline-jako solujen välillä, 4px ulkoreuna hyväksyttävä
   h += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:1px;background:rgba(242,239,230,.08);border-radius:4px;overflow:hidden">';
-  h +=   cell(T('seura.seura'),     seura);
+  h +=   (seura ? cell(T('seura.seura'), seura) : '');
   h +=   cell(T('rekisterointi.joukkue'),   joukkue);
   h +=   cell('PalloID',    palloID, !palloIDraaka);
-  h +=   cell(T('pelipaikka'), pelipaikkaPitka);
+  h +=   cell(T('pelipaikka'), pelipaikkaPitka).replace('<div style="', seura ? '<div style="' : '<div style="grid-column:1/-1;');   // seura puuttuu → 3 solua, viimeinen koko leveydelle
   h += '</div>';
 
   h += '</div>';
@@ -5634,7 +5634,7 @@ async function _kirjaudu(pin) {
     await window._auth.signInWithCustomToken(d.token);
     // Palvelin palauttaa PalloID:n → laite muistaa sen seuraavaa kertaa varten (myös linkkireitillä).
     const muista = String(d.palloId || tunnus || '').replace(/[\s-]/g, '');
-    try { if (muista) localStorage.setItem(_TUNNUS_LS, muista); localStorage.removeItem('tm_pin_sessio'); } catch (e) { /* estetty */ }
+    try { if (muista) localStorage.setItem(_TUNNUS_LS, muista); localStorage.removeItem('tm_pin_sessio'); if (window.TM_P7_NAKYMA) TM_P7_NAKYMA.tallennaSeuraNimi(localStorage, d.seuraId, d.seuraNimi); } catch (e) { /* estetty */ }
     _pinIlmoitus = '';
     await _lataaOmaPelaaja(window._db, d.seuraId, d.pelaajaId);
   } catch (e) {
@@ -6011,7 +6011,7 @@ function naytaFcOverlay() {
           '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">' +
             '<div>' + headHtml + '</div>' +
             '<div style="text-align:right">' + posHtml +
-              '<div style="font-family:\'DM Sans\';font-size:8.5px;color:var(--ink3);margin-top:2px">' + ((p.seuraId||'').toUpperCase() + (ikaTxt?(' '+ikaTxt):'')) + '</div>' +
+              '<div style="font-family:\'DM Sans\';font-size:8.5px;color:var(--ink3);margin-top:2px">' + ((window.TM_P7_NAKYMA ? TM_P7_NAKYMA.seuraNimi(localStorage, p.seuraId) : '') + (ikaTxt?((window.TM_P7_NAKYMA && TM_P7_NAKYMA.seuraNimi(localStorage, p.seuraId) ? ' ' : '')+ikaTxt):'')) + '</div>' +
               '<div class="fc-meta"><span class="fc-flag"></span>FIN' + (ika!=null?(' · '+T('n_v', { n: ika })):'') + '</div>' +
             '</div>' +
           '</div>' +

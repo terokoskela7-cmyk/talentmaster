@@ -11,6 +11,7 @@ const K = require('../functions/pelaajakirjautuminen.js');
 class HttpsError extends Error { constructor(code, msg) { super(msg); this.code = code; } }
 
 function tynka(pelaajat, pinHashit, tynkaOpts) {
+  const seuraLuvut = [];
   const paivitykset = [];   // S1.1: seurat/{sid}/pelaajat/{pid}.update(...)
   // Suostumus ennen kirjautumista (1.10.2026): fixturet ovat suostumuksen antaneita, ellei data kerro muuta.
   pelaajat = pelaajat.map((p) => Object.assign({}, p, { data: Object.assign({ suostumusTila: 'annettu' }, p.data) }));
@@ -53,7 +54,12 @@ function tynka(pelaajat, pinHashit, tynkaOpts) {
     runTransaction,
     collection: (kok) => ({ doc: (id) => (kok === 'seurat'
       // Linkkireitti: seurat/{sid}/pelaajat/{pid}.get() — vain seurojen pelaajat (ei Solo-juurta).
-      ? { collection: () => ({ doc: (pid) => ({ get: async () => {
+      ? { get: async () => {   // seurat/{sid}: nimi (palvelin lukee vasta onnistuneen kirjautumisen jälkeen)
+          seuraLuvut.push(id);
+          if (tynkaOpts && tynkaOpts.seuraLukuHeittaa) throw new Error('mock seuraluku-virhe');
+          const d = tynkaOpts && tynkaOpts.seurat && tynkaOpts.seurat[id];
+          return { exists: !!d, data: () => d };
+        }, collection: () => ({ doc: (pid) => ({ get: async () => {
           const p = pelaajat.find((x) => x.seuraId === id && x.pelaajaId === pid && (x.juuri || 'seurat') === 'seurat');
           return { exists: !!p, data: () => (p ? p.data : undefined) };
         }, update: async (d) => {
@@ -80,7 +86,7 @@ function tynka(pelaajat, pinHashit, tynkaOpts) {
   const audit = []; let nyt = 1_000_000;
   const FieldValue = { increment: (n) => ({ __inc: n }) };
   const f = K.luoKasittelija({ db, auth, HttpsError, FieldValue, audit: async (t, x) => audit.push([t, x]), nyt: () => nyt });
-  return { f, tokenit, audit, kokoelmat, paivitykset, siirra: (ms) => { nyt += ms; }, cg: () => cgKyselyt };
+  return { f, tokenit, audit, kokoelmat, paivitykset, seuraLuvut, siirra: (ms) => { nyt += ms; }, cg: () => cgKyselyt };
 }
 const TOPIAS = { seuraId: 'kpv', pelaajaId: 'm93', data: { tunniste: '12345678', pin: '9278' } };
 const ctx = { rawRequest: { ip: '1.2.3.4' } };
@@ -132,7 +138,7 @@ describe('pelaajakirjautuminen · käsittelijä (ajettu tyngällä)', () => {
   it('oikea PalloID + PIN → token oikeilla claimeilla; vanha PIN siirretään hajautukseksi', async () => {
     const t = tynka([TOPIAS]);
     const r = await t.f({ liittoTunnus: '1234 5678', pin: '9278' }, ctx);
-    expect(r).toEqual({ token: 'TOKEN', seuraId: 'kpv', pelaajaId: 'm93', palloId: '12345678' });
+    expect(r).toEqual({ token: 'TOKEN', seuraId: 'kpv', pelaajaId: 'm93', palloId: '12345678', seuraNimi: null });
     expect(t.tokenit).toEqual([{ uid: 'pel_kpv_m93', claims: { rooli: 'pelaaja', pelaajaSeuraId: 'kpv', pelaajaId: 'm93' } }]);
     const h = t.kokoelmat._pelaajaPin.get('kpv_m93');
     expect(h.hash).toMatch(/^scrypt\$/);
@@ -273,7 +279,7 @@ describe('pelaajaKirjaudu · linkkireitti (seuraId + pelaajaId + PIN)', () => {
   it('oikea PIN → token SAMOILLA claimeilla kuin PalloID-reitillä + PalloID palautetaan laitteelle', async () => {
     const t = tynka([TOPIAS]);
     const r = await t.f(L('9278'), ctx);
-    expect(r).toEqual({ token: 'TOKEN', seuraId: 'kpv', pelaajaId: 'm93', palloId: '12345678' });
+    expect(r).toEqual({ token: 'TOKEN', seuraId: 'kpv', pelaajaId: 'm93', palloId: '12345678', seuraNimi: null });
     const t2 = tynka([TOPIAS]);
     await t2.f({ liittoTunnus: '12345678', pin: '9278' }, ctx);
     expect(t.tokenit).toEqual(t2.tokenit);
@@ -432,5 +438,50 @@ describe('pelaajakirjautuminen · 8–9 v -esto', () => {
     const e = kayta({ syntymaVuosi: VUOSI - 9, suostumusTila: 'odottaa' });
     const err = await virhe(e.f({ liittoTunnus: '12345678', pin: '9278' }, ctx));
     expect(err.message).toMatch(/lupaa/);
+  });
+});
+
+describe('pelaajaKirjaudu · seuraNimi (PM 26.12.2026, erä 1 kohta 9)', () => {
+  const P = [TOPIAS];
+  const PA = (o) => tynka(P, null, o);
+  const L = { seuraId: 'kpv', pelaajaId: 'm93', pin: '9278' };
+  it('PalloID-reitti: onnistunut kirjautuminen palauttaa seuran nimen', async () => {
+    const t = PA({ seurat: { kpv: { nimi: 'KPV' } } });
+    const r = await t.f({ liittoTunnus: '12345678', pin: '9278' }, ctx);
+    expect(r.seuraNimi).toBe('KPV');
+    expect(r.token).toBe('TOKEN');
+  });
+  it('linkkireitti: sama kenttä', async () => {
+    const t = PA({ seurat: { kpv: { nimi: '  KPV ' } } });
+    expect((await t.f(L, ctx)).seuraNimi).toBe('KPV');
+  });
+  it('väärä PIN → ei seuradokumentin lukua (kumpikin reitti)', async () => {
+    const t = PA({ seurat: { kpv: { nimi: 'X' } } });
+    await virhe(t.f({ liittoTunnus: '12345678', pin: '0000' }, ctx));
+    await virhe(t.f(Object.assign({}, L, { pin: '0000' }), ctx));
+    expect(t.seuraLuvut).toEqual([]);
+  });
+  it('suostumus puuttuu → ei lukua', async () => {
+    const t = tynka([{ seuraId: 'kpv', pelaajaId: 'm93', data: { tunniste: '12345678', pin: '9278', suostumusTila: 'odottaa' } }], null, { seurat: { kpv: { nimi: 'X' } } });
+    expect(await virhe(t.f({ liittoTunnus: '12345678', pin: '9278' }, ctx))).not.toBeNull();
+    expect(t.seuraLuvut).toEqual([]);
+  });
+  it('nimi puuttuu (ei dokumenttia / tyhjä / täsmälleen sama kuin tunniste) → seuraNimi null, kirjautuminen onnistuu', async () => {
+    for (const seurat of [{}, { kpv: { nimi: '  ' } }, { kpv: { nimi: 'kpv' } }]) {
+      const r = await PA({ seurat }).f({ liittoTunnus: '12345678', pin: '9278' }, ctx);
+      expect(r.seuraNimi).toBeNull(); expect(r.token).toBe('TOKEN');
+    }
+  });
+  it('luku heittää → seuraNimi null, kirjautuminen onnistuu', async () => {
+    const t = PA({ seuraLukuHeittaa: true });
+    const r = await t.f(L, ctx);
+    expect(r.seuraNimi).toBeNull(); expect(r.token).toBe('TOKEN'); expect(t.tokenit.length).toBe(1);
+  });
+  it('tuotannon lyhyet nimet KPV, EIF, GrIFK, VIFK palautetaan sellaisenaan (vertailu tunnisteeseen on täsmällinen)', async () => {
+    for (const [id, nimi] of [['kpv', 'KPV'], ['eif', 'EIF'], ['grifk', 'GrIFK'], ['vifk', 'VIFK']]) {
+      const t = tynka([{ seuraId: id, pelaajaId: 'm93', data: { tunniste: '12345678', pin: '9278' } }], null, { seurat: { [id]: { nimi } } });
+      expect((await t.f({ liittoTunnus: '12345678', pin: '9278' }, ctx)).seuraNimi).toBe(nimi);
+      expect((await t.f({ seuraId: id, pelaajaId: 'm93', pin: '9278' }, ctx)).seuraNimi).toBe(nimi);
+    }
   });
 });
