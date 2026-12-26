@@ -29,7 +29,7 @@ describe('D2 → youth-konsepti (D2_KONSEPTI-kartta)', () => {
       if (r.tyyppi === 'teknis_taktinen') expect(r.konsepti_avain).toMatch(/^y_h[0-9]$/);
     });
   });
-  it('ball_control → y_h1 (Haltuunotto), cue + harjoite ctx:stä', () => {
+  it('ball_control → y_h1 (1. kosketus), cue + harjoite ctx:stä', () => {
     const r = tmRatkaiseKehityspolku({ alue: 'ball_control', dim: 'D2' }, p12, ctx);
     expect(r.konsepti_avain).toBe('y_h1');
     expect(r.varmuus).toBe('lukittu');
@@ -162,6 +162,6 @@ describe('Graceful / reunaehdot', () => {
   });
   it('nimi toimii ilman ctx.konseptiNimi (sisäinen YOUTH_NIMI-fallback)', () => {
     const r = tmRatkaiseKehityspolku({ alue: 'ball_control', dim: 'D2' }, p12, {});
-    expect(r.konsepti_nimi).toBe('Haltuunotto');
+    expect(r.konsepti_nimi).toBe('1. kosketus');   // uusi jakso kohta 2: YOUTH_NIMI = sanaston nimet
   });
 });

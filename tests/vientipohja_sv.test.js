@@ -21,10 +21,10 @@ const SANASTO = { tekstit, konseptit };
 const sha = (b) => { const z = lueZip(b), h = crypto.createHash('sha256'); for (const k of Object.keys(z).sort()) h.update(k + '\0').update(z[k]); return h.digest('hex'); };
 
 describe('fi-pohja ennallaan (refaktorointi kielitauluun)', () => {
-  it('sisältötarkka: sama xlsx kuin ennen kielitaulua (SJK/120, KPV/oletus, Sibbo-Vargarna/150)', () => {
-    expect(sha(G.luoPohja({ seura: 'SJK', rivit: 120 }))).toBe('3abf1c1333c8a50140c9f4c85ab0345ea4a529cf01f8aa68731e95f450b4c7f4');
-    expect(sha(G.luoPohja({ seura: 'KPV' }))).toBe('feaeae64cf0faaa7ea93afc46b83872e90ac547d5d663f160197274f813830e4');
-    expect(sha(G.luoPohja({ seura: 'Sibbo-Vargarna', rivit: 150 }))).toBe('9d702a6a0dc7da88cbbf80d566b34762ded22d92524785c8a551ebbcd3242ea7');
+  it('sisältötarkka (hashit päivitetty 26.12.2026: y_h7 nimi "Vartioinnista irtaantuminen" aihelistassa): sama xlsx kuin ennen kielitaulua (SJK/120, KPV/oletus, Sibbo-Vargarna/150)', () => {
+    expect(sha(G.luoPohja({ seura: 'SJK', rivit: 120 }))).toBe('1c8e7f50cad566385684e7293d56df05b161e249ca9faa34ec3eaf89d572964a');
+    expect(sha(G.luoPohja({ seura: 'KPV' }))).toBe('8b277b57ed91b445fcc44dda999645973cb1b8a45660341a9330706ab8dc34aa');
+    expect(sha(G.luoPohja({ seura: 'Sibbo-Vargarna', rivit: 150 }))).toBe('4f8ed1556ca30b275b3466eaf56671e5ecfee14d10b137af406c129a1985e687');
   });
   it('kieli: fi = oletus', () => { expect(sha(G.luoPohja({ seura: 'X', kieli: 'fi' }))).toBe(sha(G.luoPohja({ seura: 'X' }))); });
 });

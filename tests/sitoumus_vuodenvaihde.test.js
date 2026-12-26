@@ -104,7 +104,7 @@ describe('Pelaaja_v7 · _tallennaSitoumus (pelaajan kirjoitus)', () => {
   async function aja({ lippu, vanhentunut, vahvistettu, luettuVuosi }) {
     const t = tietokanta(alkuDokit(vahvistettu)); D.LIPPU.kirjoitus = lippu;
     try {
-      const tila = { alertit: [] }, win = { _db: t.db, _auth: null, TM_IDP_PELAAJA_DOK: D, _p7Sitoumus: vahvistettu ? SIT26_V : SIT26, _p7SitoumusVuosi: luettuVuosi };
+      const tila = { alertit: [] }, win = { _db: t.db, _auth: null, TM_P7_JAKSO: require('../lib/tm_p7_jakso.js'), TM_IDP_PELAAJA_DOK: D, _p7Sitoumus: vahvistettu ? SIT26_V : SIT26, _p7SitoumusVuosi: luettuVuosi };
       const ctx = { window: win, _pelaaja: { id: PID, seuraId: SID, idp_sitoumus_pvm: SIT26.sitoumus_pvm }, document: { getElementById: () => ({ value: 'teksti' }) }, console, Date, localStorage: { setItem() {} }, alert: (x) => tila.alertit.push(x), draw() {}, T: (x) => x,
         idpKausivuosi: KELLO_2027, _p7SitoumusRekisteri: () => ({ rekisteri: 'showcase' }), _p7FokusNimi: () => 'Syöttö', _p7JaksoAlkoi: () => (vanhentunut ? '2027-01-04' : '2026-11-02'), _p7Vanhentunut: () => !!vanhentunut, _p7IdpVarmista: async () => true };
       vm.createContext(ctx); vm.runInContext(fn + '\nthis._f = _tallennaSitoumus;', ctx); await ctx._f();

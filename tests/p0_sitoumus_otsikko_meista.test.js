@@ -20,14 +20,14 @@ function pura(tunniste) {
 }
 const esc = (x) => String(x == null ? '' : x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-function sitoumus({ fokus, sit = {}, vanhentunut = false, alkoi = null } = {}) {
+function sitoumus({ fokus, sit = {}, vanhentunut = false, alkoi = null, jakso = null } = {}) {
   const sb = {
-    ...PEL_APU, _pelaaja: { jaksofokus: fokus ? { konsepti_nimi: fokus } : null }, _p7Tavoite: null,
-    window: { _p7Sitoumus: sit }, localStorage: { getItem: () => null },
+    ...PEL_APU, _pelaaja: { jaksofokus: fokus ? Object.assign({ konsepti_nimi: fokus }, jakso || {}) : null }, _p7Tavoite: null, _paivaIso: () => '2026-12-26', TM_P7_JAKSO: require('../lib/tm_p7_jakso.js'),
+    window: { _p7Sitoumus: sit, TM_P7_JAKSO: require('../lib/tm_p7_jakso.js') }, _p7K1T: (k) => (k === 'k1_kauden_tavoite_rivi' ? 'Kauden tavoite: {nimi}' : k), localStorage: { getItem: () => null },
     _p7SitoumusRekisteri: () => ({ q1: 'K1', q2: 'K2', q3: 'K3' }), _p7Vanhentunut: () => vanhentunut,
     _p7SitoumusPvmFi: (x) => (x ? '1.10.2026' : ''), _p7JaksoAlkoi: () => alkoi, _thEsc: esc,
   };
-  vm.createContext(sb); vm.runInContext(['function _p7Kieli(', 'function _p7TtSv(', 'function _p7KonseptiNimi(', 'function _p7TaitoNimi('].map(pura).join('\n') + '\n' + pura('function rMinaSitoumus()') + '\nthis.f = rMinaSitoumus;', sb);   // sv-aukot P7: näyttönimen apurit
+  vm.createContext(sb); vm.runInContext(['function _p7Kieli(', 'function _p7TtSv(', 'function _p7KonseptiNimi(', 'function _p7TaitoNimi(', 'function _p7SitKortti(', 'function _p7SitOk('].map(pura).join('\n') + '\n' + pura('function rMinaSitoumus()') + '\nthis.f = rMinaSitoumus;', sb);   // sv-aukot P7: näyttönimen apurit
   return sb.f();
 }
 
@@ -42,8 +42,8 @@ describe('P0.1 sitoumuskortin otsikko = jakson nimi', () => {
     expect(h).not.toContain('Jaksofokus:');
   });
   it('uusi jakso (vanhentunut): nimi otsikkona, alkamispäivä omalla rivillä; ei jaksoa → vanha otsikko + lempeä tyhjä tila', () => {
-    const v = sitoumus({ fokus: 'Syöttö', vanhentunut: true, alkoi: '2026-10-01', sit: { jakso_alkoi: '2026-08-01', fokus_nimi: 'Vanha' } });
-    expect(v).toMatch(/font-size:20px[^>]*>Syöttö<\/div>/); expect(v).toContain('📍 Alkoi 1.10.2026'); expect(v).not.toContain('Jaksofokus:');
+    const v = sitoumus({ fokus: 'Syöttö', vanhentunut: true, alkoi: '2026-12-20', jakso: { alku: '2026-12-20', kesto_vk: 4, konsepti_avain: 'x' }, sit: { jakso_alkoi: '2026-08-01', fokus_nimi: 'Vanha' } });
+    expect(v).toMatch(/font-size:20px[^>]*>Syöttö<\/div>/); expect(v).toContain('20.12.–17.1.'); expect(v).not.toContain('Alkoi'); expect(v).toContain('Uusi jakso alkoi. Vastaa nyt tähän jaksoon.'); expect(v).not.toContain('Vanha');   // uusi jakso kohta 1: väli, ei arkistoväitettä expect(v).not.toContain('Jaksofokus:');
     const e = sitoumus({});
     expect(e).toContain('🤝 Sinun äänesi & sitoumus</div>'); expect(e).toContain('Kun sinulle asetetaan jaksofokus'); expect(e).not.toMatch(/font-size:20px/);
   });
