@@ -115,14 +115,14 @@ describe('kohta 6 · viikon osa aina mukana (enintään 3 osaa)', () => {
     const jf = JF('2026-12-14', { viikon_osa: { koodi: 'd', pvm: '2026-12-28' } }), vo = VO.tmViikonOsaPelaajalle(jf, raaka, '2026-12-28'); expect(vo).toBe('d');
     expect(TK.tmOsatPelaajalle(raaka, vo).map((o) => o.k)).toEqual(['c', 'd', 'e']);
     expect(VK.tmVkKysymykset(jf, { kaanon: KAANON, tanaan: '2026-12-28' }).map((q) => q.osa)).toEqual(['C', 'D', 'E']);
-    expect(VK.tmVkKysymykset(JF('2026-12-14'), { kaanon: KAANON, tanaan: '2026-12-28' }).map((q) => q.osa)).toEqual(['A', 'B', 'C']);   // ei valintaa → kuten ennen
+    expect(VK.tmVkKysymykset(JF('2026-12-22'), { kaanon: KAANON, tanaan: '2026-12-28' }).map((q) => q.osa)).toEqual(['A', 'B', 'C']);   // ei valintaa → kuten ennen
   });
 });
 
 describe('kohta 7 · sunnuntain kysymykset pelaajan kielellä', () => {
   it('kysymysten teksti tulee annetusta (näyttö)kaanonista; tallennus käyttää raakaa', () => {
     const sv = () => ({ kpi: ['a', 'b', 'c'].map((k) => ({ koodi: k, teksti: 'SV ' + k })) }), fi = KAANON;
-    const jf = JF('2026-12-14'); expect(VK.tmVkKysymykset(jf, { kaanon: sv, tanaan: '2026-12-28' }).map((q) => q.teksti)).toEqual(['SV a', 'SV b', 'SV c']);
+    const jf = JF('2026-12-22'); expect(VK.tmVkKysymykset(jf, { kaanon: sv, tanaan: '2026-12-28' }).map((q) => q.teksti)).toEqual(['SV a', 'SV b', 'SV c']);
     expect(VK.tmVkKysymykset(jf, { kaanon: fi, tanaan: '2026-12-28' }).map((q) => q.teksti)).toEqual(['Osa A', 'Osa B', 'Osa C']);
   });
 });
