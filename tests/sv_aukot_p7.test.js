@@ -199,7 +199,7 @@ describe('P7 viimeiset sv (PM 29.10.): ydinasiat, vahvuus ja tukiosa samoilla ha
     vm.runInContext("var KIELI = '" + kieli + "'; function _p7Kieli() { return KIELI; }\n" + ['_p7TaitoNimi', '_p7TtSv', '_p7KonseptiNimi', '_p7KaanonNaytto', '_p7KaanonFn'].map(pala).join('\n'), sb);
     return sb;
   };
-  const jf = { konsepti_avain: 'y_h4', konsepti_nimi: 'HARHAUTTAMINEN', alkoi: '2026-10-19', kesto_vk: 4 };
+  const jf = { konsepti_avain: 'y_h4', konsepti_nimi: 'HARHAUTTAMINEN', alkoi: '2026-10-26', kesto_vk: 4 };
   it('ydinasiat A–C: sv-tilassa = Kehitystyöpöydän _kaanon (tmTtSv(kieli).konsepti(tmKonseptiKaanon)) — ei fi-tekstiä; koodit samat', () => {
     const sb = hiekka('sv'); sb.JF = jf;
     const p7 = vm.runInContext('TM_TANAAN_KENTTA.tmTanaanOsat(JF, { kaanon: _p7KaanonFn() })', sb);

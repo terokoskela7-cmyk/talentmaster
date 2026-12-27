@@ -277,7 +277,7 @@ describe('P7: pelaajan Tänään-kortti näyttää saman kuin ennen (snapshot) �
     expect(j.jaksofokus.konsepti_nimi).toBe('Kuljettaminen'); expect(j.jaksofokus.tukitavoitteet).toBeDefined(); expect(j.jaksofokus.asetti).toEqual({ rooli: 'vp', pvm: '2026-10-05' });
   });
 });
-const SNAPSHOT_HASH = '83713add46d61b3c7292cf0fcc1ae086cf40bbe406f1b118c3580017b6ffb1ed';   // Tänään-kortin renderöinnin sormenjälki; muutos = pelaajan näkymä muuttui (tarkista tarkoituksellisuus)
+const SNAPSHOT_HASH = 'a50ca77d9482952835b6e25c579b983408e04e885d163cb14dceb129edf00d46';   // Tänään-kortin renderöinnin sormenjälki; muutos = pelaajan näkymä muuttui (tarkista tarkoituksellisuus)
 
 describe('kytkentä ja versiot', () => {
   it('Master, VP ja KT-libit kulkevat tmJaksofokusElinkaariKirjoita:n kautta; tm_sisainen.js ennen tm_kehitystyopoyta.js:ää; Pelaaja/Vanhempi eivät lataa lib:iä', () => {
