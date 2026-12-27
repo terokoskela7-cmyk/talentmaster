@@ -559,6 +559,7 @@ input::placeholder,textarea::placeholder{color:#8C8B86;opacity:1}
 <script src="lib/tm_tukitavoitteet.js"></script>   <!-- K1: tmTukitavoitteet (vanha tukiosa-fallback) -->
 <script src="lib/tm_joukkuejakso.js"></script>   <!-- K1: tmJoukkuejaksoViikko (pelaajan snapshotista) -->
 <script src="lib/tm_taman_tueksi.js"></script>   <!-- K1: Tämän tueksi + Joukkueen jakso -->
+<script src="lib/tm_pelaajatekstit_data.js"></script><script src="lib/tm_pelaajatekstit.js"></script>   <!-- pelaajatekstit (sv-erä 115): ydinasioiden omat tekstit pelaajalle — ennen tm_tanaan_kentta -->
 <script src="lib/tm_kentta_spec.js"></script>   <!-- C: Kenttä-spec pelaajadokumentista (sama adapteri kuin henkilökunnalla, rooli pelaaja) — ennen tm_tanaan_kentta -->
 <script src="lib/tm_tanaan_kentta.js"></script>   <!-- K1: rA1Kentta-lohkot (tila, osat, päivän treeni, kuittaus) · C: tmKenttaPelaajalle -->
 <script src="lib/tm_mediaviesti.js"></script>   <!-- R6.4: linkin tunnistus + tyyppinimet (pelaajan klippi-ketju) -->
@@ -1413,7 +1414,7 @@ function _p7VkHTML(x, jf, tanaan, o) {
   const V = window._p7Vk; if (V.pvm !== tanaan) return '';
   if (V.tila === 'kiitos') return K4.tmVkKiitosHTML(o);
   if (V.tila !== 'auki') return '';       // lataa / virhe / jo vastattu aiemmin → kortti ei näy
-  V.kysymykset = K4.tmVkKysymykset(jf, { kaanon: _p7KaanonFn(), tanaan });   // kohta 7: kysymykset pelaajan kielellä (tallennus: raaka kaanon, _p7VkTallenna)
+  V.kysymykset = K4.tmVkKysymykset(jf, { kaanon: _p7KaanonFn(), pelaajaTeksti: _p7PtFn(), tanaan });   // kohta 7: kysymykset pelaajan kielellä (tallennus: raaka kaanon, _p7VkTallenna)
   return K4.tmVkKorttiHTML(V.kysymykset, V, o);
 }
 function _p7VkPiirra() {
@@ -1520,14 +1521,14 @@ function rA1Kentta() {
   const tanaan = _paivaIso(), o = { esc: _thEsc, t: _p7K1T, sisaltoT: (typeof _hT === 'function') ? _hT : null };   // sisaltoT: TM-kotiharjoitteen nimi/ohje (HARJOITE_I18N)
   const x = K.tmTanaanTila(_pelaaja, { tanaan, konseptiNimi: _p7KonseptiNimi, alkamaton: 'piilota' }), jakso = x.tila === 'jakso' || x.tila === 'sunnuntai', jf = _pelaaja.jaksofokus;
   if (x.vahvuus) x.vahvuus = _p7TaitoNimi(x.vahvuus);   // P7 viimeiset sv: "vahvuutesi: …" — tallennettu fi-nimi → taksonomian nimi_sv (tuntematon/valmentajan oma teksti sellaisenaan); vain näyttö
-  const kaikkiOsat = jakso ? K.tmTanaanOsat(jf, { kaanon: _p7KaanonFn(), max: 26 }) : [];   // P7 viimeiset sv: ydinasiat samasta sv-kaanonista kuin Kehitystyöpöytä
+  const kaikkiOsat = jakso ? K.tmTanaanOsat(jf, { kaanon: _p7KaanonFn(), pelaajaTeksti: _p7PtFn(), max: 26 }) : [];   // P7 viimeiset sv: ydinasiat samasta sv-kaanonista kuin Kehitystyöpöytä
   x.viikonOsa = (jakso && window.TM_VIIKON_OSA) ? window.TM_VIIKON_OSA.tmViikonOsaPelaajalle(jf, kaikkiOsat, tanaan) : null; x.osat = K.tmOsatPelaajalle(kaikkiOsat, x.viikonOsa);   // K1b/4 sama sääntö kuin valmentajalla · kohta 6: enintään 3 osaa, viikon osa aina mukana
   let treeni = ''; const tul = window.TM_P7_JAKSO ? window.TM_P7_JAKSO.tmTuleva(_pelaaja, tanaan, _p7KonseptiNimi) : null;   // kohta 8: jakso ei vielä alkanut → yksi rivi
   try {
     if (typeof valitsePaivanHarjoite === 'function' && window.PANKKI) {
       const h = valitsePaivanHarjoite(_pelaaja, window.PANKKI, tanaan, window._p7SeuraPankki || null, { jaksoEnsin: true });   // jakso ensin (konsepti_avain), sitten testit
       if (h && h.nimi) (window._p7HarjoiteNimi = window._p7HarjoiteNimi || {}).D = h.nimi;
-      treeni = K.tmPaivanTreeniHTML(h, Object.assign({ kirjausFn: '_kirjaaHarjoite' }, o));
+      treeni = K.tmPaivanTreeniHTML(h, Object.assign({ kirjausFn: '_kirjaaHarjoite', ikaryhma: window.TM_PELAAJATEKSTIT ? window.TM_PELAAJATEKSTIT.tmPelaajaIkaryhma(_laskeStage(_pelaaja.syntymaVuosi, _pelaaja)) : null }, o));
     }
   } catch (e) { console.warn('[K1 päivän treeni]', e && e.message); }
   const kentta = function (spec) { return (typeof window.tmKentta === 'function') ? window.tmKentta(spec, { wrap: true, t: _p7K1T }) : ''; };
@@ -2274,6 +2275,8 @@ function _p7KaanonNaytto(avain) {
   return (k && typeof window.tmTtSv === 'function') ? window.tmTtSv(_p7Kieli()).konsepti(k) : k;
 }
 function _p7KaanonFn() { return (typeof tmKonseptiKaanon === 'function') ? _p7KaanonNaytto : null; }
+/* Pelaajatekstit (lib/tm_pelaajatekstit.js, sv-erä 115): ydinasian oma teksti ikäversiolla (_laskeStage) ja kielellä; vain näyttöön — tallennus käyttää raakaa kaanonia (ei pelaajaTeksti-funktiota). */
+function _p7PtFn() { const P = window.TM_PELAAJATEKSTIT; return (P && _pelaaja) ? P.tmPelaajaTekstiFn({ stage: _laskeStage(_pelaaja.syntymaVuosi, _pelaaja), kieli: _p7Kieli() }) : null; }
 /* Sidecar-haku: '<avain>.<kenttä>' → sv | null. Vain sv-tilassa; puuttuva avain → null (fi jää). */
 function _p7TtSv(avain, kentta) {
   if (_p7Kieli() !== 'sv') return null;
@@ -2530,8 +2533,9 @@ window._p7KaavioPiirra = _p7KaavioPiirra;
 function rMinaKonseptiFokus() {
   const d = _pelaaja; if (!d || typeof tmTtPelaaja !== 'function') return '';
   const _kAvain = _konseptiFokusAvain(d); if (!_kAvain) return '';
-  const k = _p7KonseptiLokalisoi(_kAvain, tmTtPelaaja(_kAvain));
-  if (!k) return '';
+  const k0 = _p7KonseptiLokalisoi(_kAvain, tmTtPelaaja(_kAvain));
+  if (!k0) return '';
+  const _pm = window.TM_PELAAJATEKSTIT ? window.TM_PELAAJATEKSTIT.tmPelaajaMiksi(_kAvain, _p7Kieli()) : null, k = _pm ? Object.assign({}, k0, { miksi: _pm }) : k0;   // pelaajatekstit: "miksi tämä auttaa" (sv-erä 115)
   const esc = (typeof _thEsc === 'function') ? _thEsc : function (s) { return String(s == null ? '' : s); };
   let h = '<div style="background:var(--bg3);padding:18px 20px;margin:14px 20px 0;border:.5px solid rgba(40,176,144,.22)">';
   h += '<div style="font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#28B090;font-weight:600">⚽ ' + esc(_tKonsepti('eyebrow')) + '</div>';
@@ -3725,7 +3729,7 @@ function rMina() {
   var fiilisAction = !iaDone;
   var streak = (typeof _haeStreak === 'function') ? _haeStreak() : 0;
 
-  var _mt = (window.TM_TANAAN_KENTTA && _pelaaja) ? window.TM_TANAAN_KENTTA.tmMinaTavoiteRivit(_pelaaja, { kausitavoite: _p7TaitoNimi((_p7Tavoite && _p7Tavoite.fokus && _p7Tavoite.fokus.nimi) || (_pelaaja.idp_fokus && _pelaaja.idp_fokus.nimi) || null), konseptiNimi: _p7KonseptiNimi, tanaan: _paivaIso(), kaanon: _p7KaanonFn() }, { esc: esc, t: _p7K1T }) : { kauden: null, nyt: null, nytHTML: '' };   // K1d: kaksi lohkoa — Kauden tavoite · Nyt harjoittelet (ei sekoiteta tavoitetta ja jakson aihetta)
+  var _mt = (window.TM_TANAAN_KENTTA && _pelaaja) ? window.TM_TANAAN_KENTTA.tmMinaTavoiteRivit(_pelaaja, { kausitavoite: _p7TaitoNimi((_p7Tavoite && _p7Tavoite.fokus && _p7Tavoite.fokus.nimi) || (_pelaaja.idp_fokus && _pelaaja.idp_fokus.nimi) || null), konseptiNimi: _p7KonseptiNimi, tanaan: _paivaIso(), kaanon: _p7KaanonFn(), pelaajaTeksti: _p7PtFn() }, { esc: esc, t: _p7K1T }) : { kauden: null, nyt: null, nytHTML: '' };   // K1d: kaksi lohkoa — Kauden tavoite · Nyt harjoittelet (ei sekoiteta tavoitetta ja jakson aihetta)
   var groups = ''
     + _minaGrp({ id: 'g_matka', ic: '🎯', ey: T('sinun_matka'), ti: esc(_mt.kauden || T('kausitavoite_tulossa')),
         sub: _mt.nyt ? esc(_mt.nyt) : '', def: true, action: matkaAction,

@@ -231,7 +231,7 @@ describe('P7 viimeiset sv (PM 29.10.): ydinasiat, vahvuus ja tukiosa samoilla ha
     expect(teksti(TT.tmTamanTueksiHTML(rv(null), { t: tK, nimiFn: () => { throw new Error('x'); } }))).toContain('Lyhyt syöttö');
   });
   it('P7-kytkennät: Tänään (osat, viikon fokus, vahvuus, Tämän tueksi) + Minä; tallennusolio käyttää yhä raakaa kaanonia', () => {
-    for (const s of ["K.tmTanaanOsat(jf, { kaanon: _p7KaanonFn(), max: 26 })", 'if (x.vahvuus) x.vahvuus = _p7TaitoNimi(x.vahvuus);', 'TU.tmTamanTueksiHTML(TU.tmTamanTueksiRivit(jf), Object.assign({ nimiFn: _p7TaitoNimi }, o))', "kaanon: _p7KaanonFn() }, { esc: esc, t: _p7K1T })"]) expect(P7, s).toContain(s);
+    for (const s of ["K.tmTanaanOsat(jf, { kaanon: _p7KaanonFn(), pelaajaTeksti: _p7PtFn(), max: 26 })", 'if (x.vahvuus) x.vahvuus = _p7TaitoNimi(x.vahvuus);', 'TU.tmTamanTueksiHTML(TU.tmTamanTueksiRivit(jf), Object.assign({ nimiFn: _p7TaitoNimi }, o))', "kaanon: _p7KaanonFn(), pelaajaTeksti: _p7PtFn() }, { esc: esc, t: _p7K1T })"]) expect(P7, s).toContain(s);
     expect(P7).toMatch(/K4\.tmVkTallennusolio\(_pelaaja, V\.valinnat, V\.lause, \{ tanaan: V\.pvm, kaanon: \(typeof tmKonseptiKaanon === 'function'\) \? tmKonseptiKaanon : null \}\)/);
     expect(P7).toContain('<script src="lib/tm_tt_sv_valinta.js"></script>'); expect(lue('sw_pelaaja.js')).toContain("'/lib/tm_tt_sv_valinta.js'");
     expect(P7.indexOf('lib/tm_tt_sv_valinta.js')).toBeGreaterThan(P7.indexOf('lib/tm_teknistaktiset_sv.js'));

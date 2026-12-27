@@ -56,7 +56,7 @@ describe('pelaajan Viikko-kortti ja kenttäspec lukevat saman säännön', () =>
 describe('kytkennät: kaikki sivut jotka käyttävät sääntöä lataavat libin', () => {
   it('Pelaaja_v7 laskee x.viikonOsa saman libin kautta ja lataa sen tm_viikko.js:n jälkeen; Kehitystyöpöytä, Master ja VP lataavat libin ennen tm_kehitystyopoyta.js:ää', async () => {
     const { readFileSync } = await import('fs'), lue = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-    const pel = lue('TalentMaster_Pelaaja_v7.html'); expect(pel).toContain('window.TM_VIIKON_OSA.tmViikonOsaPelaajalle(jf, kaikkiOsat, tanaan)'); expect(pel).toContain('K.tmTanaanOsat(jf, { kaanon: _p7KaanonFn(), max: 26 })'); expect(pel.indexOf('lib/tm_viikon_osa.js')).toBeGreaterThan(-1); expect(pel.indexOf('lib/tm_viikon_osa.js')).toBeGreaterThan(pel.indexOf('lib/tm_viikko.js'));   // tm_viikko.js ENSIN (viikko_yksi_kaava-vartija); libit hakevat toisensa kutsuhetkellä
+    const pel = lue('TalentMaster_Pelaaja_v7.html'); expect(pel).toContain('window.TM_VIIKON_OSA.tmViikonOsaPelaajalle(jf, kaikkiOsat, tanaan)'); expect(pel).toContain('K.tmTanaanOsat(jf, { kaanon: _p7KaanonFn(), pelaajaTeksti: _p7PtFn(), max: 26 })'); expect(pel.indexOf('lib/tm_viikon_osa.js')).toBeGreaterThan(-1); expect(pel.indexOf('lib/tm_viikon_osa.js')).toBeGreaterThan(pel.indexOf('lib/tm_viikko.js'));   // tm_viikko.js ENSIN (viikko_yksi_kaava-vartija); libit hakevat toisensa kutsuhetkellä
     for (const f of ['TalentMaster_Kehitystyopoyta.html', 'TalentMaster_Master_v16.html', 'TalentMaster_VP_v25.html']) { const s = lue(f); expect(s.indexOf('lib/tm_viikon_osa.js'), f).toBeGreaterThan(-1); expect(s.indexOf('lib/tm_viikon_osa.js'), f).toBeLessThan(s.indexOf('lib/tm_kehitystyopoyta.js')); }
   });
 });
