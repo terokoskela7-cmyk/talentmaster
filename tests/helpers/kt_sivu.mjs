@@ -1,7 +1,7 @@
 /* B7 · selaintestien ja kuvien yhteinen harness: TalentMaster_Kehitystyopoyta.html OIKEA sivu file://-osoitteesta, Firebase-SDK korvataan muistissa olevalla stubilla (page.route) — ei verkkoa, ei oikeaa dataa.
    Sivua EI muokata: stubi vastaa gstatic-SDK-pyyntöihin. Fixture: keksitty "Demo FC", joukkue Demo U13 (demo_u13) + toinen joukkue; pelaajat vain keksityillä nimillä.
    Stub: where(FieldPath.documentId(), 'in'|'==', …) suodattaa doc-id:llä; kokoelman onSnapshot (1 vastaus); window.__dokit = kokoelmaluvuissa palautetut dokumentit polun mukaan (id-segmentit → *).
-   kaynnista(selain, { rooli:'valmentaja'|'vp'|'super_admin', lippu:bool, hash:'#pelaaja/p2/tanaan', leveys, korkeus, teema, dokit:{polku:data}, pelaajat:[...] }) → { sk, p, virheet, kirj, ... } */
+   kaynnista(selain, { rooli:'valmentaja'|'vp'|'super_admin', lippu:bool, hash:'#pelaaja/p2/tanaan', leveys, korkeus, teema, dokit:{polku:data}, pelaajat:[...], jaksoPv:päivää sitten (oletus 16) }) → { sk, p, virheet, kirj, ... } */
 import { existsSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
@@ -47,7 +47,9 @@ export const STUB = (cfg) => '(function(){var D=' + JSON.stringify(cfg.dokit) + 
 
 export async function kaynnista(selain, opts) {
   opts = Object.assign({ rooli: 'valmentaja', lippu: true, leveys: 1280, korkeus: 900, teema: 'dark', hash: '#pelaaja/p2/tanaan' }, opts || {});
-  const dokit = DOKIT(opts); (opts.pelaajat || PELAAJAT).forEach((p) => { dokit['seurat/demo/pelaajat/' + p.id] = p; });
+  const dokit = DOKIT(opts);
+  /* A (viikon osa kiertää): jaksoPv = montako päivää sitten p2:n jakso alkoi (oletus 16 = viikko 3). Osa-riippuvat testit valitsevat viikon, jolla osa on tiedossa (viisi osaa: viikko 1 ja 6 = a, 2 = b). */
+  (opts.pelaajat || PELAAJAT).forEach((p) => { dokit['seurat/demo/pelaajat/' + p.id] = opts.jaksoPv != null && p.id === 'p2' && p.jaksofokus ? Object.assign({}, p, { jaksofokus: Object.assign({}, p.jaksofokus, { alkoi: new Date(NYT - opts.jaksoPv * 86400000).toISOString() }) }) : p; });
   const rooli = opts.rooli === 'super_admin' ? 'super_admin' : opts.rooli;
   if (rooli === 'super_admin') dokit['admins/u1'] = { email: 'sa@example.test' };
   const cfg = { dokit, claims: rooli === 'super_admin' ? {} : { seuraId: 'demo', rooli }, kayttaja: {}, kirjautunut: opts.kirjautunut };

@@ -34,7 +34,7 @@ describe('tmViikonOsaKoodi / tmViikonOsa', () => {
 });
 
 describe('pelaajan Viikko-kortti ja kenttäspec lukevat saman säännön', () => {
-  const jf = (lisa) => Object.assign({ konsepti_avain: 'y_h1', alkoi: new Date(2026, 9, 5).toISOString(), kesto_vk: 6, osat: ['Käännä pää', 'Valitse suunta', 'Ota haltuun', 'Suuntaa kosketus'], osa_arviot: {} }, lisa || {});
+  const jf = (lisa) => Object.assign({ konsepti_avain: 'y_h1', alkoi: new Date(2026, 9, 19).toISOString(), kesto_vk: 6, osat: ['Käännä pää', 'Valitse suunta', 'Ota haltuun', 'Suuntaa kosketus'], osa_arviot: {} }, lisa || {});
   const raaka = (j) => TK.tmTanaanOsat(j, { max: 26 });
   it('tmViikonOsaPelaajalle: laskentasääntö ilman valintaa (ensimmäinen = a); valinta d tällä viikolla → d; viime viikon valinta → a', () => {
     expect(VO.tmViikonOsaPelaajalle(jf(), raaka(jf()), NYT)).toBe('a');
@@ -69,7 +69,7 @@ describe.skipIf(!CHROME_PAALLA)('Tämän viikon fokus: Kehitystyöpöytä-sivu (
   it('Tänään: oletus b = "tällä viikolla"; napautus d → sheet → "Tämän viikon fokus" → YKSI update jaksofokus.viikon_osa {koodi:d, pvm:2026-10-19}, toast, d merkitään heti ja b ei; Polussa sama; sheetissa uudelleen avattuna nappi on valittu ja pois käytöstä; valinta jonka pvm on viime viikolta ei vaikuta', async () => {
     const selain = await selainKaynnista(); try {
       for (const rooli of ['valmentaja', 'vp']) {
-        const { sk, p, virheet } = await kaynnista(selain, { rooli, hash: '#pelaaja/p2/tanaan', pelaajat: pel() }); await p.waitForSelector('#ktSivu_tanaan [data-kt-osa]'); const nm = rooli;
+        const { sk, p, virheet } = await kaynnista(selain, { rooli, hash: '#pelaaja/p2/tanaan', pelaajat: pel(), jaksoPv: 9 }); await p.waitForSelector('#ktSivu_tanaan [data-kt-osa]'); const nm = rooli;
         expect(await rivi(p, 'b').getAttribute('class'), nm).toMatch(/\bon\b/); expect(await rivi(p, 'd').getAttribute('class'), nm).not.toMatch(/\bon\b/);
         await rivi(p, 'd').click(); await p.waitForSelector('[data-kt-viikon-fokus]'); expect(await p.locator('[data-kt-viikon-fokus]').innerText(), nm).toBe('Tämän viikon fokus'); expect(await p.locator('[data-kt-viikon-fokus]').isDisabled(), nm).toBe(false);
         await p.locator('[data-kt-viikon-fokus]').click(); await p.waitForFunction(() => window.__kirj.length === 1, null, { timeout: 8000 });
@@ -80,7 +80,7 @@ describe.skipIf(!CHROME_PAALLA)('Tämän viikon fokus: Kehitystyöpöytä-sivu (
         await p.locator('[data-kt-valilehti="polku"]').click(); await p.waitForSelector('#ktSivu_polku [data-kt-osa="d"]'); expect(await p.locator('#ktSivu_polku [data-kt-osa="d"]').getAttribute('class'), nm + ' Polku').toMatch(/\bon\b/);
         expect(virheet.filter((e) => !/sentry|integrity|Failed to load resource|net::ERR/i.test(e)), nm).toEqual([]); await sk.close();
       }
-      const v = await kaynnista(selain, { rooli: 'valmentaja', hash: '#pelaaja/p2/tanaan', pelaajat: pel({ viikon_osa: { koodi: 'd', pvm: '2026-10-12' } }) }); await v.p.waitForSelector('#ktSivu_tanaan [data-kt-osa]');
+      const v = await kaynnista(selain, { rooli: 'valmentaja', hash: '#pelaaja/p2/tanaan', pelaajat: pel({ viikon_osa: { koodi: 'd', pvm: '2026-10-12' } }), jaksoPv: 9 }); await v.p.waitForSelector('#ktSivu_tanaan [data-kt-osa]');
       expect(await rivi(v.p, 'b').getAttribute('class')).toMatch(/\bon\b/); expect(await rivi(v.p, 'd').getAttribute('class')).not.toMatch(/\bon\b/);   // viime viikon valinta ei voimassa
       await v.sk.close();
       const w = await kaynnista(selain, { rooli: 'valmentaja', hash: '#pelaaja/p2/tanaan', pelaajat: pel({ viikon_osa: { koodi: 'e', pvm: '2026-10-19' } }) }); await w.p.waitForSelector('#ktSivu_tanaan [data-kt-osa]');
