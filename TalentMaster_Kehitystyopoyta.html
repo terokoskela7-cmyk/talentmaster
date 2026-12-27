@@ -407,7 +407,7 @@ async function _ktSessiot(jf, alkoi, loppu) {   // jakson väliin osuneet teemah
   const v = { alku: new Date(alkoi + 'T00:00:00').getTime(), loppu: new Date(loppu + 'T23:59:59').getTime() };
   const docs = await L.tmLataaIkkuna(_db, _seuraId, [v], firebase.firestore.Timestamp);
   return L.tmLatausSuodata(docs.map(function (d) { const x = d.data(), a = x.alkaa && x.alkaa.toDate ? x.alkaa.toDate() : null; return Object.assign({ id: d.id }, x, { pvm: a ? tmPaivaIso(a) : '' }); }))
-    .filter(function (t) { return t.treeniteema && t.treeniteema.avain === jf.konsepti_avain && t.pvm >= alkoi && t.pvm <= loppu; })
+    .filter(function (t) { return t.treeniteema && window.TM_JAKSOKOOSTE.tmTreeniteemaOsuu(t.treeniteema, jf.konsepti_avain) && t.pvm >= alkoi && t.pvm <= loppu; })   // PR 1b: avain TAI konseptit
     .map(function (t) { return { id: t.id, treeniteema: t.treeniteema, pelaajat_id: t.pelaajat_id || [], pvm: t.pvm }; });
 }
 /* K3a (inventaario #1, #2): K3-tarjouksen kortit = sama tmJaksoEhdotukset → tmTarjousKortit kuin Masterissa; sallitut konseptit TM_NAYTTO_LOHKOT.ttItems:llä, konsepti tmKonseptiResolvoi:lla (kaanon + seuran oma), pelaajan ikä/positio tmKtPp:llä (sama kuin Aloita jakso) */

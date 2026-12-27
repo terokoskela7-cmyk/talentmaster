@@ -22,7 +22,9 @@ describe('erä 19 — koonti', () => {
     // ovat nyt erässä 80. Sallitaan vain rivit joiden fi on k1d_fi_korvaukset-fixturen "vanha".
     const K1D = require('./helpers/k1d_korvaukset.cjs'), korvatut = [];
     for (const [osio, o] of Object.entries(p.osiot)) for (const a of Object.keys(o.rivit)) if (!(K19.osiot[osio] && K19.osiot[osio].rivit[a])) korvatut.push(a);
-    expect(korvatut.filter((a) => !K1D.KARTTA.has(a))).toEqual([]);
+    // PR 1b (27.12.2026): Täytä viikko -esikatselun ohje sai lisäyksen "ja teemaa" → vanha fi-rivi on nyt erässä jakson_teema_1b (PM:n sv). Sama periaate kuin K1d.
+    const PR1B = new Set(['Ehdotukset näkyvät katkoviivalla; napauta korttia muokataksesi aikaa ja paikkaa.']);
+    expect(korvatut.filter((a) => !K1D.KARTTA.has(a) && !PR1B.has(a))).toEqual([]);
     expect(Object.keys(p.osiot).sort()).toEqual(Object.keys(K19.osiot).sort()); expect(p._rivit_yhteensa).toBe(K19.yht + korvatut.length);
     for (const [osio, o] of Object.entries(p.osiot)) { expect(typeof o._konteksti, osio).toBe('string'); for (const [a, r] of Object.entries(o.rivit)) { expect(r.sv, osio + a).toBe(''); expect(typeof r.fi).toBe('string'); expect(typeof r.en).toBe('string'); } }
     expect(Object.values(p.osiot).reduce((s, o) => s + Object.keys(o.rivit).length, 0)).toBe(p._rivit_yhteensa);
