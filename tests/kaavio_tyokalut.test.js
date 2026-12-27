@@ -154,7 +154,7 @@ describe('C — VP: työkalutila vaihtaa vedon merkityksen', () => {
   it('pointerup luo liikkeen ja kirjaa historian (Kumoa toimii)', () => {
     const pu = runko('_kaavioPointerUp');
     expect(pu).toContain('kaavioLisaaLiike(m.spec, _kaavioTila.tyokalu, alku, loppu)');
-    expect(pu).toContain('kaavioHistoriaLisaa');
+    expect(pu).toContain('_kaavioHistLisaa');   // PR 1a: yhteinen apuri (tyhjentää myös Tee uudelleen -pinon)
   });
   it('nollapituinen veto EI luo näkymätöntä liikettä', () => {
     const pu = runko('_kaavioPointerUp');
@@ -162,14 +162,18 @@ describe('C — VP: työkalutila vaihtaa vedon merkityksen', () => {
   });
   it('selite ja poisto toimivat klikkauksella, molemmat historiaan', () => {
     const pd = runko('_kaavioPointerDown');
-    expect(pd).toContain('kaavioLisaaSelite(s, sx, sy, teksti)');
+    // PR 1a: selite ilman window.promptia — klikkaus muistaa kohdan, lisäys tapahtuu _kaavioSeliteVahvista:ssa
+    expect(pd).toContain('_kaavioTila.seliteOdottaa = { x: sx, y: sy }');
+    expect(pd).not.toMatch(/prompt\(/);
+    expect(runko('_kaavioSeliteVahvista')).toContain('kaavioLisaaSelite(m.spec, o.x, o.y, teksti)');
+    expect(runko('_kaavioSeliteVahvista')).toContain('_kaavioHistLisaa(m.spec)');
     expect(pd).toContain('kaavioOsuma(s, sx, sy, 5)');
     expect(pd).toContain('kaavioAsetaPallo(s, op.ref)');
     // Klikkaustyökalut (selite, poista) kirjaavat historian pointerDOWNissa; liike vasta
     // pointerUPissa, koska sitä ennen ei ole vielä mitään lisättävää.
-    // selite · poista · pallo + luokka C: peittovarjo · korkeuslinja · vyöhyke
-    expect((pd.match(/kaavioHistoriaLisaa/g) || []).length).toBe(6);
-    expect(runko('_kaavioPointerUp')).toContain('kaavioHistoriaLisaa');
+    // poista · pallo + luokka C: peittovarjo · korkeuslinja · vyöhyke (selite siirtyi _kaavioSeliteVahvista:an)
+    expect((pd.match(/_kaavioHistLisaa/g) || []).length).toBe(5);
+    expect(runko('_kaavioPointerUp')).toContain('_kaavioHistLisaa'); 
   });
   it('sama nappi uudelleen palauttaa raahaukseen (moodista pääsee ulos)', () => {
     expect(runko('_kaavioValitseTyokalu')).toMatch(/_kaavioTila\.tyokalu === k\) \? null : k/);
