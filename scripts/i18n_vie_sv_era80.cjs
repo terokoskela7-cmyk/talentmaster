@@ -33,6 +33,7 @@ function lisaaKarttaan(src, rivit, otsake) {   // fi-/lib-avaimiset kartat: sv-l
   const ind = src.slice(loppu + 1).startsWith('    }') ? '      ' : '    ';
   return src.slice(0, loppu) + '\n' + ind + '// ' + otsake + '\n' + rivit.map(([x, y]) => ind + q(x) + ': ' + q(y) + ',').join('\n') + src.slice(loppu);
 }
+const B_POISTETUT = require('./aloitussivu_b_poistetut.cjs');
 function vie(opts) {
   opts = opts || {}; const juuri = opts.juuri || ROOT, lue = (f) => LL.lueTied(juuri, f), virheet = [], ohitettu = [];
   const P = JSON.parse(lue(PALAUTUS)).osiot, G = JSON.parse(lue(LAHETYS)).osiot;
@@ -42,6 +43,7 @@ function vie(opts) {
     if (!P[osio]) { virheet.push('osio puuttuu palautuksesta: ' + osio); continue; }
     if (JSON.stringify(Object.keys(P[osio].rivit).sort()) !== JSON.stringify(Object.keys(G[osio].rivit).sort())) virheet.push(osio + ': avaimet ≠ lähetetty erä');
     for (const [a, r] of Object.entries(P[osio].rivit)) {
+      if (B_POISTETUT.has(a)) continue;   // ALOITUSSIVU B: avain poistettu koodista
       if (r.fi !== (G[osio].rivit[a] || {}).fi) { virheet.push(osio + ' :: ' + a + ': fi ≠ lähetetty'); continue; }
       const syy = sopii(r.fi, r.sv); if (syy) { virheet.push(osio + ' :: ' + a + ': ' + syy); continue; }
       if (osio === 'tm_lang') { const [u, n] = korvaaLang(lang, a, r.sv); if (!n) { virheet.push('tm_lang-avainta ei löydy sv-lohkosta: ' + a); continue; } lang = u; korvattu += n; odotus.push(['lang', a, r.sv]); continue; }
