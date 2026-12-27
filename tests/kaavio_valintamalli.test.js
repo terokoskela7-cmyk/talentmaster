@@ -51,8 +51,8 @@ describe('A — valinta on pysyvä ja klikkaus valitsee', () => {
   });
   it('klikkaus erotetaan raahauksesta liikkeen perusteella', () => {
     const pd = runko('_kaavioPointerDown');
-    expect(pd).toContain('_kaavioTila.klikAlku = { x: sx, y: sy, liikkui: false, ennen:');   // PR 1a: tila ENNEN raahausta talteen
-    expect(runko('_kaavioPointerMove')).toMatch(/>= 3\) _kaavioTila\.klikAlku\.liikkui = true/);
+    expect(pd).toContain('_kaavioTila.klikAlku = { x: sx, y: sy, cx: e.clientX, cy: e.clientY, liikkui: false, ennen:');   // PR 1a: tila ENNEN raahausta talteen
+    expect(runko('_kaavioPointerMove')).toMatch(/< 6\) return;\s*ka\.liikkui = true/)   // 6 näyttöpikseliä, ei spec-yksiköitä;
     const pu = runko('_kaavioPointerUp');
     expect(pu).toMatch(/_kaavioTila\.klikAlku\.liikkui\) \{[\s\S]*_kaavioHistLisaa\(_kaavioTila\.klikAlku\.ennen\)/);
   });

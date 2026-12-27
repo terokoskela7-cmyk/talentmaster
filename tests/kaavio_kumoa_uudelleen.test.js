@@ -37,6 +37,7 @@ function luoUi(s, host) {
     console, Math, JSON, Object, Array, String, Number, Date, parseInt, parseFloat,
     document: { getElementById: () => null, createElementNS: () => ({ setAttribute() {}, addEventListener() {}, appendChild() {} }), body: { insertAdjacentHTML() {} } },
     drawSpec: () => ({}),
+    setTimeout: () => 0,
     _kuiToast: (v) => toastit.push(v),
     toastit
   };
@@ -103,6 +104,56 @@ describe('Kumoa peruu raahauksen (virheen toisto)', () => {
     expect(pos(sb, 'O1')).toEqual([60, 40]);
     vm.runInContext('_kaavioKumoa()', sb);
     expect(pos(sb, 'O1')).toEqual([35, 74]);
+  });
+});
+
+// Raahaus näyttöpikseleinä: pointerdown (x0,y0) → pointermove +dpx → pointerup. clientX/Y = näyttöpx.
+function raahaaPx(sb, id, dpx) {
+  const p = vm.runInContext('_kaavioTila.muokkaus.spec', sb).pelaajat.find((q) => q.id === id);
+  const e0 = ev(p.x, p.y);
+  const mk = (dx) => { const e = ev(p.x, p.y); e.clientX = e0.clientX + dx; e.currentTarget.createSVGPoint = () => { const q = { x: 0, y: 0 }; q.matrixTransform = () => ({ x: q.x, y: q.y }); return q; }; return e; };
+  const aja = (nimi, e) => { sb._e = e; vm.runInContext('_kaavio' + nimi + '(_e)', sb); };
+  aja('PointerDown', mk(0)); aja('PointerMove', mk(dpx)); aja('PointerUp', mk(dpx));
+}
+describe('Pieni raahaus: raja 6 näyttöpikseliä', () => {
+  it('3 px → ei siirry, ei historiaa', () => {
+    const sb = luoUi(spec());
+    const ennen = pos(sb, 'O1');
+    raahaaPx(sb, 'O1', 3);
+    expect(pos(sb, 'O1')).toEqual(ennen);
+    expect(vm.runInContext('_kaavioTila.historia.length', sb)).toBe(0);
+  });
+  it.each([8, 13])('%i px → siirtyy ja Kumoa palauttaa', (px) => {
+    const sb = luoUi(spec());
+    const ennen = pos(sb, 'O1');
+    raahaaPx(sb, 'O1', px);
+    expect(pos(sb, 'O1')).not.toEqual(ennen);
+    expect(vm.runInContext('_kaavioTila.historia.length', sb)).toBe(1);
+    vm.runInContext('_kaavioKumoa()', sb);
+    expect(pos(sb, 'O1')).toEqual(ennen);
+  });
+  it('siirto → Kumoa → 13 px siirto → Tee uudelleen -pino on tyhjä', () => {
+    const sb = luoUi(spec());
+    raahaaPx(sb, 'O1', 8);
+    vm.runInContext('_kaavioKumoa()', sb);
+    expect(vm.runInContext('_kaavioTila.tulevat.length', sb)).toBe(1);
+    raahaaPx(sb, 'O1', 13);
+    expect(vm.runInContext('_kaavioTila.tulevat.length', sb)).toBe(0);
+  });
+});
+
+describe('Suunta-työkalun lyhyt klikkaus', () => {
+  it('ei historiariviä (mikään ei muutu)', () => {
+    const sb = luoUi(spec());
+    vm.runInContext("_kaavioTila.tyokalu = 'suunta'; _kaavioTila.veto = { pelaaja: 'O1', x: 0, y: 0 };", sb);
+    osoitin(sb, 'PointerUp', 35, 74);
+    expect(vm.runInContext('_kaavioTila.historia.length', sb)).toBe(0);
+  });
+});
+
+describe('Selitekentän fokus', () => {
+  it('focus() ajetaan setTimeoutilla (hiiren mousedown veisi sen muuten pois)', () => {
+    expect(UI_SRC).toMatch(/setTimeout\(function \(\) \{ var _sk = document\.getElementById\('_kvSeliteTeksti'\)/);
   });
 });
 
@@ -216,7 +267,7 @@ describe('Editorin napit ≥ 44 px, piirtoalue skaalautuu', () => {
   });
   it('SVG ei ole kiinteä 300 px; säiliö enintään 560 px', () => {
     expect(UI_SRC).not.toMatch(/setAttribute\('style', 'width:300px/);
-    expect(UI_SRC).toMatch(/id="_kvCanvas"[^>]*max-width:560px/);
+    expect(UI_SRC).toMatch(/id="_kvCanvas"[^>]*max-width:min\(560px,max\(240px,calc\(\(100vh - 200px\) \* \.667\)\)\)/);   // mahtuu näytön korkeuteen, 560 on yläraja
     expect(edNapit.length).toBeGreaterThan(0);
   });
 });
