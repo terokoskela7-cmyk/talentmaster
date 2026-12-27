@@ -63,12 +63,11 @@ const REKISTERI = [
   { tiedosto: 'TalentMaster_Kehitystyopoyta.html', n: 1, kohdat: [{ haku: 'pelaaja/viikkokatsaukset where jakso_alkoi', raja: 6, luokka: 'RAJATTU', huom: '' }] },
   { tiedosto: 'TalentMaster_Testaus_v9.html', n: 1, kohdat: [{ haku: 'testitapahtumat orderBy pvm desc', raja: 50, luokka: 'LEIKKAA', mittaa: 'testitapahtumat', huom: 'vanhemmat testitapahtumat eivät valittavissa' }] },
   // ── Pelaaja / Vanhempi ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-  { tiedosto: 'TalentMaster_Pelaaja_v7.html', n: 6, kohdat: [
+  { tiedosto: 'TalentMaster_Pelaaja_v7.html', n: 5, kohdat: [
     { haku: 'notifikaatiot orderBy luotu desc', raja: 20, luokka: 'UUSIMMAT', huom: '' },
     { haku: 'kehut orderBy luotu desc', raja: 10, luokka: 'UUSIMMAT', huom: '' },
     { haku: 'kirjaukset (EI järjestystä) → snap.size', raja: 60, luokka: 'LEIKKAA', mittaa: 'kirjaukset_pelaaja', huom: 'laskuri katkeaa 60:een; yli 60 kirjausta → luku aina 60' },
     { haku: 'kirjaukset orderBy paivitetty desc', raja: 60, luokka: 'UUSIMMAT', huom: '' },
-    { haku: 'kirjaukset orderBy paivitetty desc', raja: 30, luokka: 'UUSIMMAT', huom: '' },
     { haku: 'havainnot where tila == valmis, nakyvyys == pelaaja (onSnapshot)', raja: 50, luokka: 'LEIKKAA', mittaa: 'havainnot_pelaajalle', huom: 'EI järjestystä; yli 50 → mielivaltaiset 50' } ] },
   { tiedosto: 'TalentMaster_Vanhempi_v2.html', n: 3, kohdat: [
     { haku: 'notifikaatiot orderBy luotu desc', raja: 20, luokka: 'UUSIMMAT', huom: '' },
