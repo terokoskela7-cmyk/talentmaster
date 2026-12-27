@@ -28,7 +28,9 @@ function laske(jaksot, omat) {
 module.exports = { laske, VL };
 
 if (require.main === module) (async () => {
-  const admin = require(path.join(__dirname, '..', 'functions', 'node_modules', 'firebase-admin'));
+  // Worktreessä ei ole functions/node_modules: kokeile ensin skriptin omaa repoa, sitten ajohakemistoa (aja pääkansiosta: cd ~/talentmaster && node <polku>)
+  const admin = [path.join(__dirname, '..', 'functions', 'node_modules', 'firebase-admin'), path.join(process.cwd(), 'functions', 'node_modules', 'firebase-admin')].reduce((a, p) => a || (require('fs').existsSync(p) ? require(p) : null), null);
+  if (!admin) { console.error('firebase-admin puuttuu: aja pääkansiosta (cd ~/talentmaster) tai asenna functions/node_modules'); process.exit(1); }
   const argv = process.argv.slice(2);
   const arg = (n, d) => { const o = argv.find((a) => a.indexOf('--' + n + '=') === 0); return o ? o.split('=').slice(1).join('=') : d; };
   const projekti = arg('projekti', 'talentmaster-pilot'), vainSeura = arg('seura', null);

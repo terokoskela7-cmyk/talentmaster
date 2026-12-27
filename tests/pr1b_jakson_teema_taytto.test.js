@@ -178,11 +178,14 @@ describe('Master: "Mitä harjoitellaan" uudessa ja muokattavassa harjoituksessa'
   it('kenttä vain harjoitukselle; oletus jakson teema luotavan päivän mukaan; poisto FieldValue.delete; ladataan tm_harjoitepankki.js', () => {
     expect(M).toContain('<script src="lib/tm_harjoitepankki.js">');
     expect(M).toMatch(/tmKalTeemaKentta\(\{[^}]*pvm: pvm, nayta: valittuTyyppi === 'harjoitus'/);
-    expect(M).toMatch(/_tk0\.arvo\(pvmVal, _calCadence === 'kerran'\)/);
+    expect(M).toMatch(/_tk0\.arvo\(pvmVal\)/);   // kertatapahtuma
+    expect(M).toMatch(/teema: \(valittuTyyppi === 'harjoitus' && _tk0\) \? _tk0\.arvo : null/);   // sarja: jokainen tapahtuma oman päivänsä teeman
+    expect(M).toMatch(/pvmInp\.onchange = function \(\) \{ if \(_tk0\) _tk0\.paivita\(pvmInp\.value\)/);
     expect(M).toMatch(/_tk0\.nayta\(valittuTyyppi === 'harjoitus'\)/);
-    expect(M).toMatch(/_tk1\.muuttui\(\)\) yhteiset\.treeniteema = _tk1\.arvo\(\) \|\| firebase\.firestore\.FieldValue\.delete\(\)/);
+    expect(M).toMatch(/_tk1\.kasittele\(_siirtoPv\)\) upd\.treeniteema = _tk1\.arvo\(_uusiPv\) \|\| firebase\.firestore\.FieldValue\.delete\(\)/);   // per tapahtuma, ei yhteiset-oliossa
+    expect(M).not.toMatch(/yhteiset\.treeniteema/);
     expect(M).toMatch(/teema: tk\.value/);
-    const L = lue('lib/tm_kalenteri_taytto.js'); expect(L).toMatch(/v === 'jakso' && kerta\) \? _teemaNyt\(o, pvm\)\.jt : null/);   // 'jakso' vain kertatapahtumalle
+    const L = lue('lib/tm_kalenteri_taytto.js'); expect(L).toMatch(/v === 'jakso' \? _teemaNyt\(o, pvm\)\.jt : null/);   // 'jakso' lasketaan aina annetun päivän mukaan
   });
 });
 
@@ -234,7 +237,7 @@ describe('teemojen lataus (Masterin _mLataaTeemat + Täytä viikko)', () => {
     const a = ohjain(() => 0); delete a.env; const src = lue('lib/tm_kalenteri_taytto.js'); expect(src).toMatch(/if \(!env\.lataaTeemat\) return _historia0\(ma, jatka\)/);
   });
   it('Masterin _mLataaTeemat (vm): kaksi kutsua samaan lupaukseen, yksi luku; virhe → false + virheliput; onnistuminen → true', async () => {
-    const h = lue('TalentMaster_Master_v16.html'), a = h.indexOf('async function _mLataaTeemat()'), b = h.indexOf('function _mTeemaRivi(p)', a), koodi = h.slice(a, b);
+    const h = lue('TalentMaster_Master_v16.html'), a = h.indexOf('async function _mLataaTeemat('), b = h.indexOf('function _mTeemaRivi(p)', a), koodi = h.slice(a, b);
     const aja = async (virhe) => {
       let luettu = 0, avaa; const portti = new Promise((r) => { avaa = r; });
       const sb = { window: { TM_VALMENNUSLINJA: { tmTeemaKerros: (x, y) => ({ hyvaksytty: { jaksot: x ? x.jaksot : [] }, luonnos: { jaksot: [] } }) } }, _seuraId: 'demo', _demo: false, console: { warn() {} }, _mIdpReRender() {},
@@ -245,6 +248,19 @@ describe('teemojen lataus (Masterin _mLataaTeemat + Täytä viikko)', () => {
     };
     const ok = await aja(false); expect([ok.r1, ok.r2, ok.p3]).toEqual([true, true, true]); expect(ok.luettu).toBe(2); expect(ok.sb.window._mTeemat.hyvaksytty.jaksot.length).toBe(1);
     const vika = await aja(true); expect([vika.r1, vika.r2, vika.p3]).toEqual([false, false, false]); expect(vika.sb.window._mTeemaVirhe).toBe(true); expect(vika.sb.window._mTeemat).toBeDefined();
+  });
+  it('_mLataaTeemat: lukuvirhe jää voimaan istunnoksi; vain Täytä/Monista (env.lataaTeemat → uudelleen===true) yrittää uudelleen, ei automaattista toistoa', async () => {
+    const h = lue('TalentMaster_Master_v16.html'), a = h.indexOf('async function _mLataaTeemat('), b = h.indexOf('function _mTeemaRivi(p)', a), koodi = h.slice(a, b);
+    let luettu = 0, virhe = true;
+    const sb = { window: { TM_VALMENNUSLINJA: { tmTeemaKerros: (x) => ({ hyvaksytty: { jaksot: x ? x.jaksot : [] }, luonnos: { jaksot: [] } }) } }, _seuraId: 'demo', _demo: false, console: { warn() {} }, _mIdpReRender() {},
+      _db: { collection: () => ({ doc: () => ({ collection: () => ({ doc: (id) => ({ get: async () => { luettu++; if (virhe) throw new Error('x'); return { exists: true, data: () => ({ jaksot: [{ id }] }) }; } }) }) }) }) } };
+    vm.createContext(sb); vm.runInContext(koodi + '\nthis.f = _mLataaTeemat;', sb);
+    expect(await sb.f()).toBe(false); expect(luettu).toBe(2);
+    expect(await sb.f()).toBe(false); expect(await sb.f()).toBe(false); expect(luettu).toBe(2);   // automaattiset kutsut (ilman parametria) eivät lue uudelleen
+    expect(await sb.f(true)).toBe(false); expect(luettu).toBe(4); expect(sb.window._mTeemaVirhe).toBe(true);   // Täytä yrittää, yhä virhe → yhä false
+    virhe = false; const p1 = sb.f(true), p2 = sb.f(true); expect(await p1).toBe(true); expect(await p2).toBe(true); expect(luettu).toBe(6);   // yksi uusi luku (2 dokumenttia), rinnakkaiset jakavat lupauksen
+    expect(sb.window._mTeemaVirhe).toBe(false); expect(sb.window._mTeemat.hyvaksytty.jaksot.length).toBe(1); expect(await sb.f(true)).toBe(true); expect(luettu).toBe(6);   // onnistuneen jälkeen ei lueta enää
+    const h2 = lue('TalentMaster_Master_v16.html'); expect(h2).toMatch(/lataaTeemat: function \(\) \{ return _mLataaTeemat\(true\); \}/);
   });
   it('sv/en-käännökset: Ei teemaa, jakson teema, Teemoja ei saatu ladattua', () => {
     const C = require('../lib/tm_i18n_common.js').TM_I18N_COMMON;
@@ -286,5 +302,96 @@ describe('sisältöavain ja VP:n viikon esitäyttö', () => {
     expect(M).toMatch(/_tav = window\.TM_JAKSOKOOSTE\.tmTreeniteemaSisaltoAvain\(_tt\)/); expect(M).toMatch(/_mTtKysNayta\(_tav\)/); expect(M).toMatch(/_mTtHarjNayta\(_tav\)/); expect(M).toMatch(/_all\[_i\]\.avain === _tav/); expect(M).not.toMatch(/_mTtKysNayta\(_tt\.avain\)|_mTtHarjNayta\(_tt\.avain\)/);
     expect(V).toMatch(/_tav = window\.TM_JAKSOKOOSTE\.tmTreeniteemaSisaltoAvain\(_tt\)/); expect(V).toMatch(/_ttLoytaTeema\(_tav\)/); expect(V).toMatch(/_ttKys\(_tav\)/); expect(V).toMatch(/_ttHarj\(_tav\)/); expect(V).not.toMatch(/_ttKys\(_tt\.avain\)|_ttHarj\(_tt\.avain\)|_ttLoytaTeema\(_tt\.avain\)/);
     expect(M).toMatch(/jakso: masterT\('jakson teema'\)/); expect(V).toMatch(/jakso: vpT\('jakso'\), teemakeskittyma/);
+  });
+});
+
+
+/* ── PR 1b katselmointi: sarjat, sarjan muokkaus, päivänvaihto, ohjeteksti ── */
+function fakeDoc() {
+  const mk = (tag) => ({ tag, children: [], style: {}, listeners: {}, selected: false, _v: '',
+    appendChild(c) { this.children.push(c); return c; }, removeChild(c) { this.children.splice(this.children.indexOf(c), 1); },
+    get firstChild() { return this.children[0] || null; }, addEventListener(e, f) { (this.listeners[e] = this.listeners[e] || []).push(f); },
+    get value() { if (this.tag !== 'select') return this._v; const s = this.children.find((c) => c.selected); return s ? s.value : (this.children[0] ? this.children[0].value : ''); },
+    set value(v) { if (this.tag === 'select') this.children.forEach((c) => { c.selected = c.value === v; }); else this._v = v; } });
+  return { createElement: mk };
+}
+const valitse = (sel, v) => { sel.value = v; (sel.listeners.change || []).forEach((f) => f()); };
+const nimet = (sel) => sel.children.map((c) => c.textContent);
+const TLAHDE = { doc: fakeDoc(), t: (x) => x, joukkue: 'Demo U13', jd: null, teemat: { hyvaksytty: TEEMAT }, seuraId: null };
+const KAL = require('../lib/tm_kalenteri.js');
+
+describe('Korjaus 1: uusi toistuva harjoitus — jokainen tapahtuma oman päivänsä jakson teeman', () => {
+  const sarja = (kentta, aamu) => { const r = KAL.tmKalenteriOccurrences('2027-01-12', 'viikoittain', '2027-03-02', 60); return KM.tmSarjaDokit({ joukkue: 'j', joukkueet: ['j'], nimi: 'Harjoitus' }, { tyyppi: 'harjoitus', aamu: !!aamu, pvmt: r.pvmt, alkaa: '17:30', paattyy: '19:00', kadenssi: 'viikoittain', paiva: 2, paattyyPvm: '2027-03-02', sarjaId: 's1', teema: kentta.arvo }); };
+  it('sarja 12.1.–2.3., jaksot vaihtuvat 15.2.: ennen y_h2 (p13_tammi), sen jälkeen y_h3 (p13_helmi); oletusvalinta "jakson teema"', () => {
+    const k = TT.tmKalTeemaKentta(Object.assign({}, TLAHDE, { pvm: '2027-01-12', nayta: true }));
+    expect(k.wrap.children[1].value).toBe('jakso');
+    const r = sarja(k); expect(r.ok).toBe(true); expect(r.docs.length).toBe(8);
+    const per = KAL.tmKalenteriOccurrences('2027-01-12', 'viikoittain', '2027-03-02', 60).pvmt;
+    r.docs.forEach((d, i) => {
+      if (per[i] < '2027-02-15') expect(d.treeniteema).toMatchObject({ avain: 'p13_tammi', konseptit: ['y_h2'], lahde: 'jakso' });
+      else expect(d.treeniteema).toMatchObject({ avain: 'p13_helmi', konseptit: ['y_h3'], lahde: 'jakso' });
+    });
+    expect(r.docs.filter((d) => d.treeniteema.konseptit[0] === 'y_h2').length).toBe(5); expect(r.docs.filter((d) => d.treeniteema.konseptit[0] === 'y_h3').length).toBe(3);
+  });
+  it('päivä jakson ulkopuolella → ei teemaa (myös pohjan teema poistuu); aamutreeni sama polku', () => {
+    const k = TT.tmKalTeemaKentta(Object.assign({}, TLAHDE, { pvm: '2027-03-23', nayta: true }));   // 23.3. = p13_helmi
+    const r = KM.tmSarjaDokit({ joukkue: 'j', joukkueet: ['j'], treeniteema: { avain: 'pohjan' } }, { tyyppi: 'harjoitus', aamu: true, pvmt: ['2027-03-23', '2027-03-30', '2027-04-06'], alkaa: '07:00', paattyy: '08:30', kadenssi: 'viikoittain', paiva: 2, paattyyPvm: '2027-04-06', sarjaId: 's2', teema: k.arvo });
+    expect(r.docs[0].treeniteema).toMatchObject({ avain: 'p13_helmi', konseptit: ['y_h3'] });
+    expect(r.docs[1].treeniteema).toMatchObject({ avain: 'p13_tuntematon', konseptit: [] });   // jakso on, mutta konsepti tuntematon → ei arvausta
+    const k2 = TT.tmKalTeemaKentta(Object.assign({}, TLAHDE, { pvm: '2027-03-23', nayta: true })), r2 = KM.tmSarjaDokit({ joukkue: 'j', joukkueet: ['j'], treeniteema: { avain: 'pohjan' } }, { tyyppi: 'harjoitus', pvmt: ['2027-06-01'], alkaa: '17:30', paattyy: '19:00', kadenssi: 'viikoittain', paiva: 2, paattyyPvm: '2027-06-01', sarjaId: 's3', teema: k2.arvo });
+    expect(r2.docs[0].treeniteema).toBeUndefined();   // 1.6.: ei jaksoa → ei teemaa, pohjan teema ei kopioidu
+  });
+  it("'k:<avain>' → sama teema kaikille; 'Ei teemaa' → ei kenttää; ilman o.teema-funktiota pohja kopioituu ennallaan", () => {
+    const k = TT.tmKalTeemaKentta(Object.assign({}, TLAHDE, { pvm: '2027-01-12', nayta: true })), per = ['2027-01-12', '2027-02-16', '2027-06-01'];
+    valitse(k.wrap.children[1], 'k:y_h4');
+    const d = KM.tmSarjaDokit({ joukkue: 'j', joukkueet: ['j'] }, { tyyppi: 'harjoitus', pvmt: per, alkaa: '17:30', paattyy: '19:00', kadenssi: 'viikoittain', paiva: 2, paattyyPvm: '2027-06-01', sarjaId: 's4', teema: k.arvo }).docs;
+    d.forEach((x) => expect(x.treeniteema).toMatchObject({ lahde: 'manuaalinen', konseptit: ['y_h4'] }));
+    valitse(k.wrap.children[1], ''); KM.tmSarjaDokit({ joukkue: 'j', joukkueet: ['j'] }, { tyyppi: 'harjoitus', pvmt: per, alkaa: '17:30', paattyy: '19:00', kadenssi: 'viikoittain', paiva: 2, paattyyPvm: '2027-06-01', sarjaId: 's5', teema: k.arvo }).docs.forEach((x) => expect(x.treeniteema).toBeUndefined());
+    expect(KM.tmSarjaDokit({ joukkue: 'j', joukkueet: ['j'], treeniteema: { avain: 'x' } }, { tyyppi: 'harjoitus', pvmt: per, alkaa: '17:30', paattyy: '19:00', sarjaId: 's6' }).docs[2].treeniteema).toEqual({ avain: 'x' });
+  });
+});
+
+describe('Korjaus 2: sarjan muokkaus — jakso lasketaan jokaisen tapahtuman omasta päivästä', () => {
+  const avattu = { pvm: '2027-02-10', treeniteema: null };
+  it("muokkaus 10.2., koko sarja, valinta 'jakso' → 10.2. y_h2, 16.2. y_h3; siirto laskee uuden päivän mukaan", () => {
+    const m = TT.tmKalTeemaMuokkaus(Object.assign({}, TLAHDE, { tapahtuma: avattu })); expect(m.sel.value).toBe('');
+    valitse(m.sel, 'jakso'); expect(m.muuttui()).toBe(true); expect(m.kasittele(0)).toBe(true);
+    expect(m.arvo('2027-02-10')).toMatchObject({ avain: 'p13_tammi', konseptit: ['y_h2'] });
+    expect(m.arvo('2027-02-16')).toMatchObject({ avain: 'p13_helmi', konseptit: ['y_h3'] });
+    expect(m.arvo('2027-06-01')).toBeNull();   // jakson ulkopuolella → poistetaan
+    const siirretty = ['2027-02-10', '2027-02-17'].map((p) => KM.tmKalSiirraPaiva(p, 5));   // siirto +5 vrk: 15.2. ja 22.2.
+    expect(siirretty.map((p) => m.arvo(p).konseptit[0])).toEqual(['y_h3', 'y_h3']);
+  });
+  it("'k:' ja poisto ennallaan kaikille; ei muutosta → ei kosketa; 'jakso' + päivän siirto → lasketaan uudelleen", () => {
+    const m = TT.tmKalTeemaMuokkaus(Object.assign({}, TLAHDE, { tapahtuma: avattu }));
+    expect(m.kasittele(0)).toBe(false); expect(m.kasittele(3)).toBe(false);   // ei teemaa, ei muutosta
+    valitse(m.sel, 'k:y_h4'); ['2027-02-10', '2027-02-16'].forEach((p) => expect(m.arvo(p)).toMatchObject({ lahde: 'manuaalinen', konseptit: ['y_h4'] }));
+    const poisto = TT.tmKalTeemaMuokkaus(Object.assign({}, TLAHDE, { tapahtuma: { pvm: '2027-02-10', treeniteema: { avain: 'p13_tammi', nimi: 'Syöttäminen', konseptit: ['y_h2'], lahde: 'jakso' } } }));
+    valitse(poisto.sel, ''); expect(poisto.muuttui()).toBe(true); expect(poisto.kasittele(0)).toBe(true); ['2027-02-10', '2027-02-16'].forEach((p) => expect(poisto.arvo(p)).toBeNull());   // poisto kaikille
+    const jo = TT.tmKalTeemaMuokkaus(Object.assign({}, TLAHDE, { tapahtuma: { pvm: '2027-02-10', treeniteema: { avain: 'p13_tammi', nimi: 'Syöttäminen', konseptit: ['y_h2'], lahde: 'jakso' } } }));
+    expect(jo.sel.value).toBe('jakso'); expect(jo.kasittele(0)).toBe(false); expect(jo.kasittele(7)).toBe(true); expect(jo.arvo('2027-02-17').konseptit).toEqual(['y_h3']);
+  });
+});
+
+describe('Korjaus 3: uuden tapahtuman lomake — päivän vaihtuessa valinnan nimi seuraa päivää', () => {
+  it('oletusvalinnan nimi päivittyy uuden päivän jakson teemaan; käsin valittua ei vaihdeta; jakson ulkopuolella oletus → Ei teemaa', () => {
+    const k = TT.tmKalTeemaKentta(Object.assign({}, TLAHDE, { pvm: '2027-01-12', nayta: true })), sel = k.wrap.children[1];
+    expect(nimet(sel)[1]).toBe('Syöttäminen · jakson teema'); expect(sel.value).toBe('jakso');
+    k.paivita('2027-02-16'); expect(nimet(sel)[1]).toBe('Kuljettaminen · jakson teema'); expect(sel.value).toBe('jakso'); expect(k.arvo('2027-02-16')).toMatchObject({ avain: 'p13_helmi' });
+    k.paivita('2027-06-10'); expect(sel.value).toBe(''); expect(nimet(sel).some((n) => /jakson teema/.test(n))).toBe(false);
+    k.paivita('2027-01-12'); expect(sel.value).toBe('jakso');
+    valitse(sel, 'k:y_h4'); k.paivita('2027-02-16'); expect(sel.value).toBe('k:y_h4');   // käsin valittu säilyy
+    valitse(sel, ''); k.paivita('2027-01-12'); expect(sel.value).toBe('');                // käsin "Ei teemaa" säilyy
+    valitse(sel, 'jakso'); k.paivita('2027-02-16'); expect(sel.value).toBe('jakso'); expect(nimet(sel)[1]).toBe('Kuljettaminen · jakson teema');   // käsin valittu "jakson teema": nimi seuraa päivää
+  });
+});
+
+describe('Korjaus 5: esikatselun ohje mainitsee teeman', () => {
+  it('fi-teksti, sv (PM) ja en; vanha teksti poissa koodista', () => {
+    const N = lue('lib/tm_kalenteri_nakyma.js'), uusi = 'Ehdotukset näkyvät katkoviivalla; napauta korttia muokataksesi aikaa, paikkaa ja teemaa.';
+    expect(N).toContain(uusi); expect(N).not.toContain('muokataksesi aikaa ja paikkaa');
+    const C = require('../lib/tm_i18n_common.js').TM_I18N_COMMON;
+    expect(C.sv[uusi]).toBe('Förslagen visas med streckad linje; tryck på kortet för att ändra tid, plats och tema.'); expect(C.en[uusi]).toBeTruthy();
+    const B = JSON.parse(lue('docs/i18n/sv_kaannoserae_jakson_teema_1b_gemini.json')); expect(B.osiot.tm_i18n_common.rivit[uusi].sv).toBe(C.sv[uusi]);
   });
 });

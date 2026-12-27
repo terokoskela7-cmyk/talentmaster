@@ -69,6 +69,8 @@ describe.skipIf(!KAYTOSSA)('PR 1b · selain: jakson teema Täytä viikossa', () 
       await p.waitForSelector('#uusiTeemaWrap', { state: 'attached', timeout: 15000 });
       expect(await p.evaluate(() => getComputedStyle(document.getElementById('uusiTeemaWrap')).display)).toBe('block');   // oletustyyppi harjoitus
       expect(await p.locator('#uusiTeemaWrap select').inputValue()).toBe('jakso'); expect((await p.locator('#uusiTeemaWrap label').textContent())).toBe('Mitä harjoitellaan'); await kuva(p, 'uusi_harjoitus_1280_dark');
+      await p.locator('#tapahtumaPvm').fill('2027-06-10'); expect(await p.locator('#uusiTeemaWrap select').inputValue()).toBe('');   // päivä jakson ulkopuolella → oletus Ei teemaa (korjaus 3)
+      await p.locator('#tapahtumaPvm').fill('2026-10-21'); expect(await p.locator('#uusiTeemaWrap select').inputValue()).toBe('jakso');   // takaisin → jakson teema
       await p.getByRole('button', { name: 'Ottelu', exact: true }).first().click(); expect(await p.evaluate(() => getComputedStyle(document.getElementById('uusiTeemaWrap')).display)).toBe('none');   // ei harjoitus → piiloon
       await p.getByRole('button', { name: 'Harjoitus', exact: true }).first().click(); expect(await p.evaluate(() => getComputedStyle(document.getElementById('uusiTeemaWrap')).display)).toBe('block');
       await p.getByRole('button', { name: 'Tallenna tapahtuma', exact: true }).first().click(); await p.waitForFunction(() => window.__kirj.length >= 1, null, { timeout: 8000 });
