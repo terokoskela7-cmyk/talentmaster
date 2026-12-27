@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TalentMaster™ — Valmentaja v16</title>
 <script>/* Versio-tarkistus (cache): pakottaa reloadin kun uusi versio deployattu. APP_VERSION leimataan scripts/bump_version.js:llä. */
-(function(){var APP_VERSION='1798400109508';var RK='tm-reload-to';function check(){fetch('version.json?cb='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(d){if(!d||!d.v||d.v===APP_VERSION)return;if(sessionStorage.getItem(RK)===d.v)return;sessionStorage.setItem(RK,d.v);var u=new URL(location.href);u.searchParams.set('_v',d.v);location.replace(u.toString());}).catch(function(){});}check();document.addEventListener('visibilitychange',function(){if(!document.hidden)check();});setInterval(check,300000);})();</script>
+(function(){var APP_VERSION='1798403369878';var RK='tm-reload-to';function check(){fetch('version.json?cb='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(d){if(!d||!d.v||d.v===APP_VERSION)return;if(sessionStorage.getItem(RK)===d.v)return;sessionStorage.setItem(RK,d.v);var u=new URL(location.href);u.searchParams.set('_v',d.v);location.replace(u.toString());}).catch(function(){});}check();document.addEventListener('visibilitychange',function(){if(!document.hidden)check();});setInterval(check,300000);})();</script>
 <style>/* K1b: kirjautumislomaketta ei näytetä ennen kuin Firebase on kertonut istunnon tilan (deeplink ?ws=…&toiminto=… ei saa vilauttaa "kirjautumista ulos"). _naytaLogin() poistaa luokan. */
 html.tm-auth-odottaa #sLogin{display:none!important}
 html.tm-auth-odottaa body::after{content:"";position:fixed;left:50%;top:50%;width:28px;height:28px;margin:-14px 0 0 -14px;border:2px solid rgba(128,128,120,.3);border-top-color:#28B090;border-radius:50%;animation:tmAuthSpin .8s linear infinite}
@@ -196,7 +196,7 @@ window.TM_KAAVIO_HOST = {
 <script src="lib/tm_kalenteri_tyypit.js"></script>   <!-- K35-1: kalenterin tyyppirekisteri (D186) -->
 <script src="lib/tm_kalenteri_malli.js"></script>   <!-- K35-2: kalenterimalli (tuntiväli, oletuspaikka, kauden loppu, lähteen omistajuus; D181/D185) -->
 <script src="lib/tm_kalenteri_kyselyt.js"></script>   <!-- K35-1: tauko + seuraava tapahtuma (D193) -->
-<script src="lib/tm_viikkopohja.js"></script>   <!-- K35-3: viikkopohjat + Täytä viikko -laskenta -->
+<script src="lib/tm_harjoitepankki.js"></script><script src="lib/tm_viikkopohja.js"></script>   <!-- K35-3: viikkopohjat + Täytä viikko -laskenta; PR 1b: tm_harjoitepankki.js = tmJaksonTeema/tmTeemanKonseptit -->
 <script src="lib/tm_kalenteri_kuukausi.js"></script>   <!-- K35-11b: kuukausinäkymä -->
 <script src="lib/tm_kalenteri_nakyma.js"></script>   <!-- K35-6a: viikkonäkymä päiväsarakkeina (D182) -->
 <script src="lib/tm_lasnaolo.js"></script>   <!-- K35-6e: läsnäolon oletus kaikki paikalla (esivalinta) + yhteenveto -->
@@ -6742,7 +6742,7 @@ function _msSessiot(jf, alkoi, loppu) {
   var avain = (alkoi || '') + '|' + loppu, ok = _kalLadattu && alkoi && new Date(alkoi + 'T00:00:00').getTime() >= _kalLadattu.alku && new Date(loppu + 'T23:59:59').getTime() <= _kalLadattu.loppu;
   if (!ok && !_msJaksoData[avain]) _msLataaJakso(avain, alkoi, loppu);
   return (ok ? _kalenteriTapahtumat : (_msJaksoData[avain] || _kalenteriTapahtumat) || []).filter(function (t) {
-    if (t.poistettu || !t.treeniteema || t.treeniteema.avain !== jf.konsepti_avain) return false;
+    if (t.poistettu || !t.treeniteema || !window.TM_JAKSOKOOSTE.tmTreeniteemaOsuu(t.treeniteema, jf.konsepti_avain)) return false;   // PR 1b: avain TAI konseptit
     var pvm = t.pvm || '';
     if (alkoi && pvm < alkoi) return false;
     if (pvm > loppu) return false;
@@ -8021,13 +8021,12 @@ window._mIdpVtAktivoi = async function (pid, i) {
 };
 // Kortti (portattu _vpKausitavoiteHTML). editable=false → read-only (ei nappeja/textareoita; source-chip + kaari näkyvät).
 /* Joukkueen teema (seurat/{id}/valmennuslinja/teemat = hyväksytyt; teemat_luonnos = luonnos, vain henkilökunta) → tmJoukkueenTeema. Ladataan kerran; ilman linjaa rivi puuttuu (null-turvallinen, D16). */
-async function _mLataaTeemat() {
-  if (window._mTeemat !== undefined || window._mTeemaLataa || !_seuraId || _demo || !window.TM_VALMENNUSLINJA) return;
-  window._mTeemaLataa = true;
-  const lue = async function (id) { try { const d = await _db.collection('seurat').doc(_seuraId).collection('valmennuslinja').doc(id).get(); return d.exists ? d.data() : null; } catch (e) { console.warn('[v16] teemat:', id, e && e.message); return null; } };
+async function _mLataaTeemat(uudelleen) {   // PR 1b: palauttaa lupauksen (kaikki kutsujat samaan) → true = luettu, false = lukuvirhe (Täytä/Monista ilmoittaa). Virhe jää voimaan istunnoksi; vain uudelleen===true (Täytä/Monista) yrittää lukea uudestaan, ei automaattista toistoa
+  if (window._mTeemaLupaus) return window._mTeemaLupaus; if (window._mTeemat !== undefined && !(uudelleen === true && window._mTeemaVirhe)) return !window._mTeemaVirhe; if (!_seuraId || _demo || !window.TM_VALMENNUSLINJA) return;
+  window._mTeemaLupaus = (async function () { window._mTeemaVirhe = false;
+  const lue = async function (id) { try { const d = await _db.collection('seurat').doc(_seuraId).collection('valmennuslinja').doc(id).get(); return d.exists ? d.data() : null; } catch (e) { console.warn('[v16] teemat:', id, e && e.message); window._mTeemaVirhe = true; return null; } };
   const r = await Promise.all([lue('teemat'), lue('teemat_luonnos')]);
-  window._mTeemat = window.TM_VALMENNUSLINJA.tmTeemaKerros(r[0], r[1]); window._mTeemaLataa = false;
-  if (typeof _mIdpReRender === 'function') _mIdpReRender();
+  window._mTeemat = window.TM_VALMENNUSLINJA.tmTeemaKerros(r[0], r[1]); window._mTeemaLupaus = null; if (typeof _mIdpReRender === 'function') _mIdpReRender(); return !window._mTeemaVirhe; })(); return window._mTeemaLupaus;
 }
 function _mTeemaRivi(p) {
   const L = window.TM_VALMENNUSLINJA; if (!L || !p) return '';
@@ -9950,7 +9949,7 @@ function renderKuorma() {
   el.innerHTML = h;
 }
 
-/* K35-6a — Täytä viikko -ohjain: logiikka lib/tm_kalenteri_taytto.js, tässä vain kytkentä (env) */
+/* K35-6a — Täytä viikko -ohjain: logiikka lib/tm_kalenteri_taytto.js, tässä vain kytkentä (env) */ function _calJoukkueDoc() { return (_joukkue && _mJoukkueDocs.length) ? tmKanonisoiJoukkue(_joukkue, _mJoukkueDocs) : null; }   // PR 1b
 function _calJoukkueId() {   // oman joukkueen docin id (kanonisoitu) — K35-6d: vapaa/erikoisohjelma tallennetaan id:llä (Rules v3.58)
   const k = (_joukkue && _mJoukkueDocs.length) ? tmKanonisoiJoukkue(_joukkue, _mJoukkueDocs) : null;
   return k ? k.id : (_joukkue ? _mKaavioJoukkueId(_joukkue) : null);
@@ -9987,7 +9986,7 @@ function _calTayttoOhjain() {
     db: _db, seuraId: () => _seuraId, uid: () => _uid, demo: () => !!_demo, joukkue: joukkueNimi, joukkueDocit: () => _mJoukkueDocs, lataaJoukkueDocit: _mLataaJoukkueDocs,
     tapahtumat: () => _kalenteriTapahtumat || [], pelaajat: () => (_pelaajatData || []).filter(p => !_joukkue || _mOnJoukkueessa(p, _joukkue)).map(p => p.id), johto: () => !!_superAdmin || _calJohtoRooli(), saaKirjoittaa: () => _saaMerkitaLasnaolo(),
     ts: (pvm, hhmm) => firebase.firestore.Timestamp.fromDate(new Date(pvm + 'T' + hhmm + ':00')), palvelinAika: () => firebase.firestore.FieldValue.serverTimestamp(), toast: toast, t: masterT,
-    rerender: () => renderCal(), lataaTapahtumat: _lataaKalenteriTapahtumat, varmistaHistoria: _calVarmistaHistoria, avaaUusi: pvm => _avaaUusiTapahtuma(pvm, '17:00'), avaaEhdotus: _calEhdotusMuokkaa,
+    teemaLahde: jd => window.TM_KALENTERI_TAYTTO.tmKalTeemaLahde(jd, _seuraId, window._mTeemat), lataaTeemat: function () { return _mLataaTeemat(true); }, rerender: () => renderCal(), lataaTapahtumat: _lataaKalenteriTapahtumat, varmistaHistoria: _calVarmistaHistoria, avaaUusi: pvm => _avaaUusiTapahtuma(pvm, '17:00'), avaaEhdotus: _calEhdotusMuokkaa,
     maanantai: () => { const d = new Date(), dow = (d.getDay() + 6) % 7; d.setDate(d.getDate() - dow + _calWkOffset * 7); return tmPaivaIso(d); }
   });
   return window._calTaytto;
@@ -10001,12 +10000,12 @@ function _calEhdotusMuokkaa(idx, e) {
   const runko = document.createElement('div'); runko.className = 'cal-modal-runko';
   const inp = (tyyppi, arvo) => { const i = document.createElement('input'); i.type = tyyppi; i.value = arvo || ''; i.style.cssText = 'width:100%;padding:9px 12px;border:0.5px solid var(--border);border-radius:6px;background:var(--surface);color:var(--ink);font-size:14px;box-sizing:border-box'; return i; };
   const kentta = (otsikko, el) => { const w = document.createElement('div'); const l = document.createElement('label'); l.style.cssText = 'font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.06em;color:var(--ink3);display:block;margin-bottom:4px'; l.textContent = masterT(otsikko); w.appendChild(l); w.appendChild(el); runko.appendChild(w); return el; };
-  const a = kentta('Alkaa', inp('time', e.alkaa)), p = kentta('Päättyy', inp('time', e.paattyy)), pl = kentta('Paikka', inp('text', e.paikka));
+  const a = kentta('Alkaa', inp('time', e.alkaa)), p = kentta('Päättyy', inp('time', e.paattyy)), pl = kentta('Paikka', inp('text', e.paikka)), tv = _calTayttoOhjain().teemaValinnat(idx), tk = kentta(masterT('Mitä harjoitellaan'), window.TM_KALENTERI_TAYTTO.tmKalTeemaSelect({ doc: document, t: masterT }, tv.vaihtoehdot, tv.valittu));   // PR 1b: teema näkyy, vaihdettavissa/poistettavissa ennen vahvistusta
   const ala = document.createElement('div'); ala.className = 'cal-modal-ala';
   const poista = document.createElement('button'); poista.textContent = masterT('Poista ehdotus'); poista.style.cssText = 'padding:10px;background:var(--surface);border:0.5px solid var(--border);border-radius:6px;color:var(--ink2);cursor:pointer';
   const tall = document.createElement('button'); tall.textContent = masterT('Tallenna'); tall.style.cssText = 'padding:10px;background:var(--teal);color:var(--bg);border:none;border-radius:6px;cursor:pointer;font-weight:500';
   poista.onclick = () => { modal.remove(); _calTayttoOhjain().poista(idx); };
-  tall.onclick = () => { modal.remove(); _calTayttoOhjain().paivita(idx, { alkaa: a.value, paattyy: p.value, paikka: pl.value.trim() }); };
+  tall.onclick = () => { modal.remove(); _calTayttoOhjain().paivita(idx, { alkaa: a.value, paattyy: p.value, paikka: pl.value.trim(), teema: tk.value }); };
   ala.appendChild(poista); ala.appendChild(tall); ikk.appendChild(yla); ikk.appendChild(runko); ikk.appendChild(ala); modal.appendChild(ikk);
   modal.addEventListener('click', ev => { if (ev.target === modal) modal.remove(); }); _calModalEsc(modal); document.body.appendChild(modal);
 }
@@ -10177,20 +10176,20 @@ function calEventClick(tapahtumaId) {
 
   // ── Vaihe 4d — treeniteema (luku): harjoitussuunnitelma = teema + cue + harjoite libistä (§7b/§34) ──
   if (t.treeniteema && t.treeniteema.nimi) {
-    var _tt = t.treeniteema;
-    var _lLbl = { teemakeskittyma: masterT('teemakeskittymä (4c)'), jaksofokus: masterT('jaksofokus'), tki_gap: masterT('TKI-gap'), manuaalinen: masterT('manuaalinen') }[_tt.lahde] || _tt.lahde || '';
+    var _tt = t.treeniteema, _tav = window.TM_JAKSOKOOSTE.tmTreeniteemaSisaltoAvain(_tt);   // PR 1b: sisältö konseptista, ei teemarivin tunnisteesta
+    var _lLbl = { jakso: masterT('jakson teema'), teemakeskittyma: masterT('teemakeskittymä (4c)'), jaksofokus: masterT('jaksofokus'), tki_gap: masterT('TKI-gap'), manuaalinen: masterT('manuaalinen') }[_tt.lahde] || _tt.lahde || '';
     var _teemaBox = document.createElement('div');
     _teemaBox.style.cssText = 'margin-top:8px;border-top:0.5px solid var(--border);padding-top:10px';
     var _th = '<span style="display:inline-flex;align-items:center;gap:4px;font-size:11px;background:rgba(40,176,144,.13);color:var(--teal);border:.5px solid rgba(40,176,144,.3);border-radius:999px;padding:2px 9px" title="' + masterT('Treeniteema · lähde: ') + _mEsc(_lLbl) + '">⚽ ' + _mEsc(_tt.nimi) + '</span>';
-    if (_tt.avain) {
+    if (_tav) {
       var _fnd = null;
       try {
         var _all = ((typeof TM_TT_YOUTH !== 'undefined' ? TM_TT_YOUTH : []).concat(typeof TM_TT_JOUKKUE !== 'undefined' ? TM_TT_JOUKKUE : []))
           .map(_mKonsepti).concat((typeof tmKonseptiOmat === 'function') ? tmKonseptiOmat(_mSeuraId()) : []);   // TIER 1
-        for (var _i = 0; _i < _all.length; _i++) { if (_all[_i].avain === _tt.avain) { _fnd = _ttS().konsepti(_all[_i]); break; } }
+        for (var _i = 0; _i < _all.length; _i++) { if (_all[_i].avain === _tav) { _fnd = _ttS().konsepti(_all[_i]); break; } }
       } catch (e) {}
-      var _kys = _mTtKysNayta(_tt.avain);
-      var _harj = _mTtHarjNayta(_tt.avain);
+      var _kys = _mTtKysNayta(_tav);
+      var _harj = _mTtHarjNayta(_tav);
       if (_fnd && _fnd.pelitilanne) _th += '<div style="font-style:italic;font-size:12.5px;color:var(--ink2);margin-top:6px">”' + _mEsc(_fnd.pelitilanne) + '”</div>';
       if (_kys.length) _th += '<div style="font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink3);margin-top:6px">Cue</div><div style="font-size:12.5px;color:var(--teal);margin-top:2px">' + _mEsc(_kys[0]) + '</div>';
       if (_harj.length) { var _h0 = _harj[0]; var _ht = _h0.konseptipeli || _h0.painopisteet || _h0.teema || ''; var _pm = _h0.pelimuoto || ''; _th += '<div style="font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink3);margin-top:6px">' + masterT('Harjoite') + '</div><div style="font-size:12.5px;color:var(--ink2);margin-top:2px">' + _mEsc(_ht) + (_pm ? ' · ' + _mEsc(_pm) : '') + '</div>'; }
@@ -10541,7 +10540,7 @@ function _calMuokkaaTapahtuma(t) {
     ['suunniteltu', 'vahvistettu', 'valmis', 'peruttu'].forEach(function(v) { var o = document.createElement('option'); o.value = v; o.textContent = masterT(v); if ((t.tila || 'suunniteltu') === v) o.selected = true; tilaI.appendChild(o); });
     box.appendChild(lbl(masterT('Tila'))); box.appendChild(tilaI);
   }
-  var muistI = document.createElement('textarea'); muistI.rows = 3; muistI.value = ''; muistI.style.cssText = inpCss + ';resize:vertical';
+  var _tk1 = (full && t.tyyppi === 'harjoitus' && window.TM_HARJOITEPANKKI) ? window.TM_KALENTERI_TAYTTO.tmKalTeemaMuokkaus({ doc: document, t: masterT, joukkue: _joukkue, jd: _calJoukkueDoc(), teemat: window._mTeemat, seuraId: _seuraId, tapahtuma: t }) : null; if (_tk1) { box.appendChild(lbl(masterT('Mitä harjoitellaan'))); box.appendChild(_tk1.sel); } /* PR 1b */ var muistI = document.createElement('textarea'); muistI.rows = 3; muistI.value = ''; muistI.style.cssText = inpCss + ';resize:vertical';
   var muistLadattu = false; muistI.disabled = true;   // TIETOSUOJA: teksti henkilokunta-alikokoelmasta (vanha kenttä varalla); ei tallenneta ennen kuin luku onnistui → ei tyhjennä vahingossa
   _calMuistiinpanoHae(t).then(function (s) { muistI.value = s; muistI.disabled = false; muistLadattu = true; }, function () { muistI.placeholder = masterT('Muistiinpanon lukeminen epäonnistui — muistiinpanoa ei muuteta'); });
   box.appendChild(lbl(masterT('Muistiinpanot'))); box.appendChild(muistI);
@@ -10571,7 +10570,7 @@ function _calMuokkaaTapahtuma(t) {
         docit.forEach(function(d) {
           var upd = Object.assign({}, yhteiset);
           if (full) {
-            var _uusiPv = _siirtoPv ? KM.tmKalSiirraPaiva(d._pvmISO, _siirtoPv) : d._pvmISO;
+            var _uusiPv = _siirtoPv ? KM.tmKalSiirraPaiva(d._pvmISO, _siirtoPv) : d._pvmISO; if (_tk1 && _tk1.kasittele(_siirtoPv)) upd.treeniteema = _tk1.arvo(_uusiPv) || firebase.firestore.FieldValue.delete();   // PR 1b: teema jokaisen tapahtuman OMAN (siirretyn) päivän mukaan; vain jos valinta muuttui
             if (_kokoPv) {   // koko päivän tapahtuma / tauko: aikakentät eivät päde; päivän vaihto siirtää alun ja säilyttää keston (ei hiljaista katoamista)
               if (!lk.alkaa && _siirtoPv) {
                 var _a0 = new Date(_uusiPv + 'T' + (t.alkaa || '00:00') + ':00'); upd.alkaa = firebase.firestore.Timestamp.fromDate(_a0);
@@ -10681,7 +10680,7 @@ function _avaaUusiTapahtuma(pvm, klo) {
       valittuTyyppi = t.id;
       tyypit.forEach(t2 => _tyyliValittu(document.getElementById('tapahtumatyyppi_' + t2.id), t2.id === t.id, t2.color));
       // Näkyvyystoggle klikkaushetkellä (elementit ovat closuressa; korvaa build-aikaisen getElementById-toggle-bugin).
-      if (mentWrap) mentWrap.style.display = valittuTyyppi === 'mentorointitapaaminen' ? 'block' : 'none';
+      if (mentWrap) mentWrap.style.display = valittuTyyppi === 'mentorointitapaaminen' ? 'block' : 'none'; if (typeof _tk0 !== 'undefined' && _tk0) _tk0.nayta(valittuTyyppi === 'harjoitus');   // PR 1b
       if (typeof logWrap !== 'undefined' && logWrap) logWrap.style.display = valittuTyyppi === 'ottelu' ? 'block' : 'none';   // P7-c.2
       if (typeof _mKnTyyppiMuuttui === 'function') _mKnTyyppiMuuttui();   // R1 PR 2
       if (typeof _calPaikkaOletus === 'function') _calPaikkaOletus();   // D185: paikan oletus = joukkueen viimeisin saman tyypin tapahtuma
@@ -10737,7 +10736,7 @@ function _avaaUusiTapahtuma(pvm, klo) {
   }
   mentWrap.appendChild(mentLabel);
   mentWrap.appendChild(mentSel);
-  box.appendChild(mentWrap);
+  box.appendChild(mentWrap); var _tk0 = window.TM_HARJOITEPANKKI ? window.TM_KALENTERI_TAYTTO.tmKalTeemaKentta({ doc: document, t: masterT, joukkue: _joukkue, jd: _calJoukkueDoc(), teemat: window._mTeemat, seuraId: _seuraId, pvm: pvm, nayta: valittuTyyppi === 'harjoitus' }) : null; if (_tk0) box.appendChild(_tk0.wrap);   // PR 1b: Mitä harjoitellaan, oletus = luotavan päivän jakson teema
 
   // ── P7-c.2 — Logistiikka (ottelu; puuttuva kenttä = ei näytetä kuluttajalle). Additiivinen. ──
   var _mInp = 'width:100%;padding:9px 12px;border:0.5px solid var(--border);border-radius:6px;background:var(--surface);color:var(--ink);font-size:14px;box-sizing:border-box';
@@ -10768,7 +10767,7 @@ function _avaaUusiTapahtuma(pvm, klo) {
   box.appendChild(pvmL);
   var pvmInp = document.createElement('input'); pvmInp.type = 'date'; pvmInp.id = 'tapahtumaPvm'; pvmInp.value = pvm || tmPaivaIso(new Date());
   pvmInp.style.cssText = 'width:100%;padding:9px 12px;border:0.5px solid var(--border);border-radius:6px;background:var(--surface);color:var(--ink);font-size:14px;box-sizing:border-box';
-  pvmInp.onchange = function () { if (typeof _calToistEsik === 'function') _calToistEsik(); };   // toistuvuus-esikatselu päivittyy
+  pvmInp.onchange = function () { if (_tk0) _tk0.paivita(pvmInp.value); if (typeof _calToistEsik === 'function') _calToistEsik(); };   // toistuvuus-esikatselu päivittyy
   box.appendChild(pvmInp);
 
   // Kellonaika
@@ -10924,7 +10923,7 @@ function _avaaUusiTapahtuma(pvm, klo) {
           viimeisin_synkka: null,
           mentoroitava_uid: mentUid,
           mentoroitava_nimi: mentNimi
-        };
+        }; if (valittuTyyppi === 'harjoitus' && _tk0) { var ttv = _tk0.arvo(pvmVal); if (ttv) doc.treeniteema = ttv; }   // PR 1b
         // R1 PR 2: Kenelle → kohdekentät (joukkue/joukkueet/pelaajat_id/kohde/nakyvyys); ryhmätapahtumassa pelaajat_id = ryhmän jäsenet nyt (elävä kunnes jäädytetään läsnäolossa)
         if (_om) { Object.assign(doc, _om.doc, { alkaa: firebase.firestore.Timestamp.fromDate(new Date(_om.alkaa + ':00')), paattyy: firebase.firestore.Timestamp.fromDate(new Date(_om.paattyy + ':00')) }); }
         else { var _kv = window.TM_RYHMAT.tmKenelleLue(knWrap), _jn = {}, _jid = _calJoukkueId(); (_mJoukkueDocs || []).forEach(function (d) { _jn[d.id] = d.nimi; }); if (_jid && !_jn[_jid]) _jn[_jid] = _joukkue; if (_kv.tapa === 'joukkue_hk') { _jn = {}; _jn[_calJoukkueId()] = _joukkue; } var _rr0 = (window._mRyLista || []).filter(function (x) { return x.id === _kv.ryhma_id; })[0];
@@ -10947,7 +10946,7 @@ function _avaaUusiTapahtuma(pvm, klo) {
           _starts.forEach(function(st) {
             var _rr = TM_KALENTERI.tmKalenteriOccurrences(st, _calCadence, _pv, 60), _sid = TM_KALENTERI.tmSarjaId(Date.now(), Math.random().toString(36).slice(2, 8)), _pn = TM_KALENTERI.tmToistuvuusPaiva(st);   // Bugi 1b — valittu alkupäivä
             _n += _rr.pvmt.length; _kat = _kat || _rr.katkaistu;
-            var _sd = window.TM_KALENTERI_MALLI.tmSarjaDokit(doc, { tyyppi: valittuTyyppi, aamu: _aamu, pvmt: _rr.pvmt, alkaa: alkaa, paattyy: paattyy, kadenssi: _calCadence, paiva: _pn, paattyyPvm: _pv, sarjaId: _sid, ts: function(d) { return firebase.firestore.Timestamp.fromDate(d); } });   // K35-13 #2: joukkue-pakko jokaiseen sarjan tapahtumaan
+            var _sd = window.TM_KALENTERI_MALLI.tmSarjaDokit(doc, { tyyppi: valittuTyyppi, aamu: _aamu, pvmt: _rr.pvmt, alkaa: alkaa, paattyy: paattyy, kadenssi: _calCadence, paiva: _pn, paattyyPvm: _pv, sarjaId: _sid, teema: (valittuTyyppi === 'harjoitus' && _tk0) ? _tk0.arvo : null, ts: function(d) { return firebase.firestore.Timestamp.fromDate(d); } });   // K35-13 #2: joukkue-pakko jokaiseen sarjan tapahtumaan
             if (!_sd.ok) { _sarjaVirhe = true; return; } _sd.docs.forEach(function(d2) { _batch.set(_col.doc(), d2); });
           });
           if (_sarjaVirhe) { toast(masterT(window.TM_RYHMAT.tmKenelleVirhe('joukkue', { t: masterT })), 'err'); tallBtn.disabled = false; tallBtn.textContent = masterT('Tallenna'); return; }

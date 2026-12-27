@@ -128,6 +128,7 @@ describe('Täytä-viikko-mappaus laajenee (monidomeeni → oma nimi, ei pakoteta
     expect(HTML).toContain('teemaNimi: (t.treeniteema && t.treeniteema.nimi) || null');
     expect(HTML).toContain('else if (ev.teemaNimi) { row.tavoite_tag = null; row.konsepti_avain = ev.teemaAvain || null; row.fokus_nimi = ev.teemaNimi; }');
     // A/B/C-logiikka ennallaan: jaksofokus-teema matchaa yhä tavoitteeseen
-    expect(HTML).toContain('const m = ev.teemaAvain ? st.tavoitteet.find(function (t) { return t.avain === ev.teemaAvain; }) : null;');
+    // PR 1b: osuma = yksi yhteinen funktio (avain TAI konseptit) → tavoite ev.tavoite; ks. pr1b_jakson_teema_taytto.test.js
+    expect(HTML).toContain('tmTeemaTavoitteelle(tt, st.tavoitteet)'); expect(HTML).toContain('const m = ev.tavoite;');
   });
 });

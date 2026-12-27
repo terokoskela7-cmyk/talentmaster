@@ -11452,10 +11452,10 @@ function _vpSulkuJaksovali(jf) {
   const loppuD = alkoi ? new Date(new Date(alkoi).getTime() + vk * 7 * 86400000) : new Date();
   return { alkoi: alkoi, loppu: alkoi ? loppuD.toISOString().slice(0, 10) : tmPaivaIso(loppuD) };
 }
-// Teemaharjoitukset (kalenteri) joilla treeniteema.avain === jf.konsepti_avain jaksovälillä.
+// Teemaharjoitukset (kalenteri) joiden treeniteema osuu jakson konseptiin (avain tai konseptit; tmTreeniteemaOsuu) jaksovälillä.
 function _vpSulkuSessiot(jf, alkoi, loppu) {
   return (_kalenteriTapahtumat || []).filter(function (t) {
-    if (t.poistettu || !t.treeniteema || t.treeniteema.avain !== jf.konsepti_avain) return false;
+    if (t.poistettu || !t.treeniteema || !window.TM_JAKSOKOOSTE.tmTreeniteemaOsuu(t.treeniteema, jf.konsepti_avain)) return false;   // PR 1b: avain TAI konseptit (yksi osumafunktio, lib/tm_jaksokooste.js)
     const pvm = (t.alkaa && t.alkaa.toDate) ? tmPaivaIso(t.alkaa.toDate()) : (t.pvm || '');
     if (alkoi && pvm < alkoi) return false;
     if (pvm > loppu) return false;
@@ -14633,8 +14633,8 @@ window._vpViikkoTayta = async function (pid) {
     if (!viikonIsot[iso]) return;
     const kuuluu = (t.joukkue && String(t.joukkue).toLowerCase() === jkl) || (Array.isArray(t.pelaajat_id) && t.pelaajat_id.indexOf(p.id) >= 0);
     if (!kuuluu) return;
-    const teemaAvain = (t.treeniteema && t.treeniteema.avain) || null;
-    treeniPvm[iso] = { kesto: t.kesto_min || 75, teemaAvain: teemaAvain, teemaNimi: (t.treeniteema && t.treeniteema.nimi) || null, sessioId: t.id };   // R5.1 — teemaNimi mukaan (monidomeeni)
+    const tt = t.treeniteema || null, tv = window.TM_JAKSOKOOSTE.tmTeemaTavoitteelle(tt, st.tavoitteet);   // PR 1b: avain TAI konseptit; konsepti_avain ei koskaan teemarivin tunniste
+    treeniPvm[iso] = { kesto: t.kesto_min || 75, tavoite: tv.tavoite, teemaAvain: tv.konsepti_avain, teemaNimi: (t.treeniteema && t.treeniteema.nimi) || null, sessioId: t.id };   // R5.1 — teemaNimi mukaan (monidomeeni)
   });
   const onKalenteria = Object.keys(treeniPvm).length > 0;
   st.days.forEach(function (d, i) {
@@ -14645,7 +14645,7 @@ window._vpViikkoTayta = async function (pid) {
       if (ev) {
         // tag = jaksofokuksen tavoite jonka konsepti = teeman avain (A/B/C). R5.1 — muu domeeni / oma teema (ei matchaa
         // jaksofokusta) → näytä teeman OMA nimi, ei pakoteta pääfokuksen (A) nimeä. Viimeisenä fallback pääfokus.
-        const m = ev.teemaAvain ? st.tavoitteet.find(function (t) { return t.avain === ev.teemaAvain; }) : null;
+        const m = ev.tavoite;
         row.lepo = false; row.kesto_min = ev.kesto; row.sessioId = ev.sessioId; row.vahvistettu = false;
         if (m) { row.tavoite_tag = m.tag; row.konsepti_avain = m.avain; row.fokus_nimi = m.nimi; }
         else if (ev.teemaNimi) { row.tavoite_tag = null; row.konsepti_avain = ev.teemaAvain || null; row.fokus_nimi = ev.teemaNimi; }
@@ -17813,7 +17813,7 @@ function _vpTeemaSiruLbl(t) {
 }
 function _vpTeemaSiruHTML(t) {
   var tt = t && t.treeniteema; if (!tt || !tt.nimi) return '';
-  var lahde = { teemakeskittyma: vpT('teemakeskittymä (4c)'), jaksofokus: vpT('jakso'), tki_gap: 'TKI-gap', manuaalinen: 'manuaalinen' }[tt.lahde] || tt.lahde || '';
+  var lahde = { jakso: vpT('jakso'), teemakeskittyma: vpT('teemakeskittymä (4c)'), jaksofokus: vpT('jakso'), tki_gap: 'TKI-gap', manuaalinen: 'manuaalinen' }[tt.lahde] || tt.lahde || '';
   return vpT('<span style="display:inline-flex;align-items:center;gap:4px;font-size:11px;background:rgba(40,176,144,.13);color:var(--teal);border:.5px solid rgba(40,176,144,.3);border-radius:999px;padding:2px 9px" title="Treeniteema · lähde:') + ' ' + _vpEsc(lahde) + '">⚽ ' + _vpEsc(tt.nimi) + '</span>';
 }
 // Vaihe 4d §3 — teemakattavuus-paneeli: jaksofokukset (4c) vs suunnitellut teemaharjoitukset (4d) tällä jaksolla.
@@ -18258,14 +18258,14 @@ function avaaKalenteriTapahtuma(tapahtumaId) {
   html += '<div data-kal-muist="' + _jsvEsc(t.id || '') + '"></div>';   // TIETOSUOJA: täytetään henkilokunta-alikokoelmasta (vanha kenttä varalla) heti renderin jälkeen
   setTimeout(function () { _vpKalMuistiinpanoNayta(t); }, 0);
   // Vaihe 4d §2.3 — harjoitussuunnitelma: teemasiru + konsepti→cue→harjoite libistä (§7b/§34).
-  var _tt = t.treeniteema;
+  var _tt = t.treeniteema, _tav = window.TM_JAKSOKOOSTE.tmTreeniteemaSisaltoAvain(_tt);   // PR 1b: sisältö konseptista, ei teemarivin tunnisteesta
   if (_tt && _tt.nimi) {
     html += '<div style="margin-top:8px;border-top:0.5px solid var(--border);padding-top:10px">';
     html += '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">' + _vpTeemaSiruHTML(t) + '</div>';
-    if (_tt.avain && typeof _ttLoytaTeema === 'function') {
-      var _m = _ttLoytaTeema(_tt.avain);
-      var _kys = _ttKys(_tt.avain);
-      var _harj = _ttHarj(_tt.avain);
+    if (_tav && typeof _ttLoytaTeema === 'function') {
+      var _m = _ttLoytaTeema(_tav);
+      var _kys = _ttKys(_tav);
+      var _harj = _ttHarj(_tav);
       if (_m && _m.item && _m.item.pelitilanne) html += '<div style="font-style:italic;font-size:12.5px;color:var(--ink2);margin-bottom:5px">”' + _vpEsc(_m.item.pelitilanne) + '”</div>';
       if (_kys.length) html += '<div style="font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink3)">Cue</div><div style="font-size:12.5px;color:var(--teal);margin:2px 0 6px">' + _vpEsc(_kys[0]) + '</div>';
       if (_harj.length) { var _h0 = _harj[0]; var _ht = _h0.konseptipeli || _h0.painopisteet || _h0.teema || ''; var _pm = _h0.pelimuoto || ''; html += '<div style="font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink3)">' + vpT('Harjoite') + '</div><div style="font-size:12.5px;color:var(--ink2)">' + _vpEsc(_ht) + (_pm ? ' · ' + _vpEsc(_pm) : '') + '</div>'; }
