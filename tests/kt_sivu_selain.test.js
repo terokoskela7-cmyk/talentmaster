@@ -78,7 +78,7 @@ describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('B7 · Kehitys
   it('B2 · VIIKKOHAVAINTO YHDELLÄ NAPAUTUKSELLA (VP ja valmentaja): napit suoraan signaalikortissa; yksi napautus kirjoittaa osa_havainnot oman uid:n alle; "Tallennettu · Kumoa"; välilehti ei vaihdu', async () => {
     await avaa(); try {
       for (const rooli of ['valmentaja', 'vp']) {
-        const { sk, p } = await kaynnista(selain, { rooli, hash: '#pelaaja/p2/tanaan' }); await odota(p);
+        const { sk, p } = await kaynnista(selain, { rooli, hash: '#pelaaja/p2/tanaan', jaksoPv: 37 }); await odota(p);
         expect(await p.locator('.kt-sig [data-kt-havainto-inline] [data-kt-havainto-arvo]').allInnerTexts()).toEqual(['Ei vielä', 'Ohjatusti', 'Itsenäisesti']);   // ei "Merkitse havainto" -väliaskelta
         await p.locator('.kt-sig [data-kt-havainto-arvo="2"]').click(); await p.waitForFunction(() => (window.__batch || []).length > 0, null, { timeout: 8000 });
         // sisainen/tiedot dual-write samassa batchissa (#1144–#1147): yksi napautus = yksi commit, ei suoria kirjoituksia
@@ -92,7 +92,7 @@ describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('B7 · Kehitys
   }, 120000);
   it('B2 · KUMOA (5 s): palauttaa oman rivin (ei ollut → poistetaan) ja voimassa olevan arvon; toast katoaa 5 s jälkeen; kumottu-ilmoitus', async () => {
     await avaa(); try {
-      const { sk, p } = await kaynnista(selain, { hash: '#pelaaja/p2/tanaan' }); await odota(p);
+      const { sk, p } = await kaynnista(selain, { hash: '#pelaaja/p2/tanaan', jaksoPv: 37 }); await odota(p);
       await p.locator('.kt-sig [data-kt-havainto-arvo="3"]').click(); await p.waitForSelector('[data-kt-kumoa]');
       await p.locator('[data-kt-kumoa]').click(); await p.waitForFunction(() => (window.__batch || []).length === 2, null, { timeout: 8000 });
       expect(await p.evaluate(() => window.__kirj)).toEqual([]);   // kumoa = toinen batch (pelaaja + sisainen/tiedot, #1144–#1147)
@@ -100,7 +100,7 @@ describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('B7 · Kehitys
       await p.waitForFunction(() => /Kumottu/.test(document.querySelector('#toast-wrap').innerText), null, { timeout: 5000 });
       expect(await p.locator('.kt-sig [data-kt-havainto-arvo="3"].q').count()).toBe(1);   // paikallinen tila palasi: valinta ei enää korostettu
       await sk.close();
-      const r2 = await kaynnista(selain, { hash: '#pelaaja/p2/tanaan' }); await odota(r2.p); await r2.p.locator('.kt-sig [data-kt-havainto-arvo="1"]').click(); await r2.p.waitForSelector('[data-kt-kumoa]');
+      const r2 = await kaynnista(selain, { hash: '#pelaaja/p2/tanaan', jaksoPv: 37 }); await odota(r2.p); await r2.p.locator('.kt-sig [data-kt-havainto-arvo="1"]').click(); await r2.p.waitForSelector('[data-kt-kumoa]');
       await r2.p.waitForFunction(() => !document.querySelector('[data-kt-kumoa]'), null, { timeout: 7000 });   // 5 s → toast pois, Kumoa ei enää tarjolla
       expect(await r2.p.evaluate(() => window.__batch.length)).toBe(1); expect(await r2.p.evaluate(() => window.__kirj)).toEqual([]); await r2.sk.close();   // ei kumousta → vain tallennuksen batch
     } finally { await selain.close(); }
@@ -108,7 +108,7 @@ describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('B7 · Kehitys
   it('B2 · KUMOA palauttaa EDELLISEN arvon: valmentajan aiempi rivi säilyy kun VP kirjoittaa ja kumoaa (VP ei korvaa valmentajaa)', async () => {
     await avaa(); try {
       const pel = JSON.parse(JSON.stringify(PELAAJAT)); pel[1].jaksofokus.osa_havainnot = { y_h1: { a: { valm9: { arvo: 2, pvm: '2026-09-25', rooli: 'valmentaja' } } } }; pel[1].jaksofokus.osa_arviot = { y_h1: { a: 2 } };
-      const { sk, p } = await kaynnista(selain, { rooli: 'vp', hash: '#pelaaja/p2/tanaan', pelaajat: pel }); await odota(p);
+      const { sk, p } = await kaynnista(selain, { rooli: 'vp', hash: '#pelaaja/p2/tanaan', jaksoPv: 37, pelaajat: pel }); await odota(p);
       await p.locator('.kt-sig [data-kt-havainto-arvo="3"]').click(); await p.waitForSelector('[data-kt-kumoa]');
       const k1 = await batchPelaaja(p, 0); expect(k1['jaksofokus.osa_arviot.y_h1']).toBeUndefined();   // pelaajaop batchista (#1144–#1147)   // VP ei kirjoita voimassa olevaa arvoa valmentajan päälle
       await p.locator('[data-kt-kumoa]').click(); await p.waitForFunction(() => (window.__batch || []).length === 2, null, { timeout: 8000 });
@@ -118,7 +118,7 @@ describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('B7 · Kehitys
   }, 60000);
   it('B2 · "+ Lause tai klippi" → lyhyt alasheet: valinta + lause tallentuu samaan omaan riviin; KIELLETYT-sana ja yli 140 merkkiä estetään; valinta pakollinen', async () => {
     await avaa(); try {
-      const { sk, p } = await kaynnista(selain, { hash: '#pelaaja/p2/tanaan' }); await odota(p);
+      const { sk, p } = await kaynnista(selain, { hash: '#pelaaja/p2/tanaan', jaksoPv: 37 }); await odota(p);
       await p.locator('[data-kt-havainto-lisaa]').click(); await p.waitForSelector('[data-ts-sheet]');
       expect(await p.locator('.ts-lyhyt').count()).toBe(1); await p.locator('[data-kt-havainto-sheet-tallenna]').click(); expect(await p.locator('[data-kt-havainto-virhe]').innerText()).toBe('Valitse ensin, näkyikö osa.');
       await p.locator('input[name="ktHavArvo"][value="2"]').check(); await p.locator('#ktHavLause').fill('Tämä on heikkous'); await p.locator('[data-kt-havainto-sheet-tallenna]').click(); expect(await p.locator('[data-kt-havainto-virhe]').innerText()).toMatch(/heikkou/);

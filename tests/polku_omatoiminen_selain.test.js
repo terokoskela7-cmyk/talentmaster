@@ -23,7 +23,7 @@ describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('PR E · Polku
   }, 90000);
   it('osatasolla: viikon osan (a) rivi voittaa konseptitason rivin; muun osan (e) rivi ei', async () => {
     try {
-      const { p } = await avaa({ dokit: PANKKI([{ nimi: 'Konseptiliike' }, { nimi: 'Osa-A-liike', konsepti_osa: 'a' }, { nimi: 'Osa-E-liike', konsepti_osa: 'e' }]) });
+      const { p } = await avaa({ dokit: PANKKI([{ nimi: 'Konseptiliike' }, { nimi: 'Osa-A-liike', konsepti_osa: 'a' }, { nimi: 'Osa-E-liike', konsepti_osa: 'e' }]), jaksoPv: 37 });
       await p.waitForFunction(() => /Osa-A-liike/.test((document.querySelector('[data-kt-omatoiminen]') || {}).textContent || ''), null, { timeout: 25000 });
       expect((await tekstit(p)).r).toMatch(/Osa-A-liike$/);
     } finally { await selain.close(); selain = null; }

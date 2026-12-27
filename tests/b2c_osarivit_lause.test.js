@@ -39,7 +39,7 @@ describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('selain: uusi 
   const pel = () => PELAAJAT.map((x) => x.id === 'p2' ? Object.assign({}, x, { jaksofokus: Object.assign({}, x.jaksofokus, { osa_arviot: { y_h1: { a: 3, b: 2, c: 1 } }, osa_havainnot: { y_h1: { a: { v1: { arvo: 3, pvm: '2026-10-19', rooli: 'valmentaja', lause: 'Katsoi ylös ennen vastaanottoa' } }, b: { v1: { arvo: 1, pvm: '2026-10-14', rooli: 'valmentaja' } } } }, osa_havainnot_vk: VK }) }) : x);
   it('ULKOASU: osaa jo = turkoosi reuna + ✓ + himmeä tausta; myöhemmin himmeämpi (väri); lause näkyy avattaessa merkinnän alla', async () => {
     await avaa(); try {
-      const { sk, p } = await kaynnista(selain, { rooli: 'valmentaja', hash: '#pelaaja/p2/tanaan', pelaajat: pel() }); await p.waitForSelector('.kt-nimi');
+      const { sk, p } = await kaynnista(selain, { rooli: 'valmentaja', hash: '#pelaaja/p2/tanaan', pelaajat: pel(), jaksoPv: 9 }); await p.waitForSelector('.kt-nimi');
       const st = await p.evaluate(() => { const cs = (s) => getComputedStyle(document.querySelector(s)); const probe = document.createElement('i'); probe.style.color = 'var(--teal)'; document.body.appendChild(probe); const teal = getComputedStyle(probe).color; probe.remove();
         return { teal, okBorder: cs('.kt-osa-r.ok').borderTopColor, okBg: cs('.kt-osa-r.ok').backgroundColor, okTxt: document.querySelector('.kt-osa-r.ok .kt-osa-st').textContent, neutraaliBg: cs('.kt-osa-r:not(.ok):not(.on):not(.ei)').backgroundColor, eiColor: cs('.kt-osa-r.ei .kt-osa-st').color, normaaliColor: cs('.kt-osa-r:not(.ei) .kt-osa-k').color }; });
       expect(st.okBorder).toBe(st.teal); expect(st.okTxt).toMatch(/^✓ /); expect(st.okBg).not.toBe(st.neutraaliBg); expect(st.eiColor).not.toBe(st.normaaliColor);
@@ -51,7 +51,7 @@ describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('selain: uusi 
   }, 60000);
   it('Jakson arviointi -sheet näyttää viikkojen lauseet viikoittain ennen "Lause pelaajalle" -kenttää', async () => {
     await avaa(); try {
-      const { sk, p } = await kaynnista(selain, { rooli: 'valmentaja', hash: '#pelaaja/p2/tanaan', pelaajat: pel() }); await p.waitForSelector('.kt-nimi');
+      const { sk, p } = await kaynnista(selain, { rooli: 'valmentaja', hash: '#pelaaja/p2/tanaan', pelaajat: pel(), jaksoPv: 9 }); await p.waitForSelector('.kt-nimi');
       await p.locator('.kt-valikko > summary').click(); await p.locator('[data-kt-valikko="sulje"]').click(); await p.waitForSelector('[data-kvk-viikkolauseet]');
       expect(await p.locator('[data-kvk-vk]').evaluateAll((e) => e.map((x) => x.getAttribute('data-kvk-vk')))).toEqual(['2026-W42', '2026-W43']);
       expect(await p.locator('[data-kvk-viikkolauseet]').innerText()).toMatch(/Katsoi vasta lopussa[^]*Katsoi ylös ennen vastaanottoa/);

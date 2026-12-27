@@ -7,7 +7,7 @@ const P = require('../lib/tm_kt_polku.js'), AJ = require('../lib/tm_aloita_jakso
 const teksti = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const NYT = new Date('2026-10-19T09:00:00+03:00'), TANAAN = '2026-10-19';
 const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const JF = { konsepti_avain: 'y_h1', konsepti_nimi: 'Ensimmäinen kosketus', alkoi: '2026-10-03', kesto_vk: 6, domeeni: 'teknis_taktinen' };
+const JF = { konsepti_avain: 'y_h1', konsepti_nimi: 'Ensimmäinen kosketus', alkoi: '2026-10-17', kesto_vk: 6, domeeni: 'teknis_taktinen' };
 const KAANON = () => ({ kpi: ['Käännä pää ennen vastaanottoa', 'Vastaanotto poispäin paineesta', 'Ensimmäinen syöttö eteenpäin'].map((teksti, i) => ({ teksti, koodi: 'abc'[i] })) });
 const pel = (o) => Object.assign({ id: 'p2', etunimi: 'Bertta', sukunimi: 'Bergh', syntymaVuosi: 2013, seuraId: 'kpv', luotu: '2026-03-01', suostumusTila: 'annettu', joukkue: 'Demo U13', joukkueet: ['demo_u13'], jaksofokus: JF }, o || {});
 const H = (o) => Object.assign({ nimi: 'Seuran seinäpeli', tyyppi: 'T', lahde: 'seura', tila: 'hyvaksytty', kaytto: 'koti', konsepti: 'y_h1', ohje: 'o', kesto_min: 10 }, o || {});
