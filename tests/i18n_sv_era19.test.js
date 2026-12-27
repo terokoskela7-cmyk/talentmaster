@@ -22,7 +22,9 @@ describe('erä 19 — koonti', () => {
     // ovat nyt erässä 80. Sallitaan vain rivit joiden fi on k1d_fi_korvaukset-fixturen "vanha".
     const K1D = require('./helpers/k1d_korvaukset.cjs'), korvatut = [];
     for (const [osio, o] of Object.entries(p.osiot)) for (const a of Object.keys(o.rivit)) if (!(K19.osiot[osio] && K19.osiot[osio].rivit[a])) korvatut.push(a);
-    expect(korvatut.filter((a) => !K1D.KARTTA.has(a))).toEqual([]);
+    // ALOITUSSIVU B: vahvistusvaihe poistettu → sen fi-avaimet ovat poistuneet koodista (erän 19 paketti säilyy ennallaan)
+    const B_POISTETUT = new Set(['ts_askel_sitoumus_nappi', 'ts_askel_sitoumus', 'ts_sitoumus_odottaa', 'kt_v_sitoumus_odottaa', 'kt_v_sitoumus_vahvistamatta', 'kt_v_sitoumus_vahvistettu', 'kt_v_sitoutui', 'kt_l_vahvista', 'kt_l_vahvista_nappi', 'ktp_s_ots', 'ktp_s_sitoutui', 'ktp_s_vahvistettu', 'ktp_s_odottaa', 'ts_miksi_sitoumus', 'sitoumus vahvistamatta', 'Sitoumus vahvistettu (demo)', 'Sitoumusta ei löytynyt', 'Sitoumus on edelliseltä jaksolta', 'Sitoumus vahvistettu ✓']);
+    expect(korvatut.filter((a) => !K1D.KARTTA.has(a) && !B_POISTETUT.has(a))).toEqual([]);
     expect(Object.keys(p.osiot).sort()).toEqual(Object.keys(K19.osiot).sort()); expect(p._rivit_yhteensa).toBe(K19.yht + korvatut.length);
     for (const [osio, o] of Object.entries(p.osiot)) { expect(typeof o._konteksti, osio).toBe('string'); for (const [a, r] of Object.entries(o.rivit)) { expect(r.sv, osio + a).toBe(''); expect(typeof r.fi).toBe('string'); expect(typeof r.en).toBe('string'); } }
     expect(Object.values(p.osiot).reduce((s, o) => s + Object.keys(o.rivit).length, 0)).toBe(p._rivit_yhteensa);

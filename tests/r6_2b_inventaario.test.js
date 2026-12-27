@@ -22,7 +22,6 @@ const KOHTEET = [
   ['pdcHTML',  'B', SRC.VP, /function _pdcPaatosHTML\(/,               'renderöi _pdcPaatos-tuloksen'],
   ['askelHTML','B', SRC.VP, /function _vpKehSeuraavaAskelHTML\(/,      'cockpit-askelrivi (renderöi _pdcPaatos)'],
   ['askelNappi','B', SRC.VP, /function _vpAskelNappi\(/,               'askeleen painike (semanttinen avain → fn)'],
-  ['rvcSit',   'B', SRC.VP, /function _rvcSitoumusOdottaa\(/,          'bulk-signaali (syöte säännölle 3)'],
   ['msUmp',    'B', SRC.MA, /_msJfLib\.tmJfUmpeutunut\(jf\)/,          'Master "Tee jakson yhteenveto" -nappi umpeutuneelle (UI; sääntö 4 lukee samaa libiä)'],
   ['msSilta',  'B', SRC.MA, /TM_ARVIOINTI_SILTA\.tmSiltaEhdota\(p\.arviointi_havaittu, \{\s*\n\s*sallitutKonseptit: items/, 'Master lähde-vihje kun jaksofokus puuttuu (UI-vihje)'],
   ['pelMina',  'B', SRC.PE, /T\('[\w.]*seuraava_askel'\) \+ '<\/b>/,                    'Pelaaja tki_kehityskohde / sekuntitavoite -muotoilu'],
@@ -35,14 +34,14 @@ const SIGNAALIT = [
   [SRC.VP, /\.tmSiltaEhdota\(/g, 1], [SRC.MA, /\.tmSiltaEhdota\(/g, 1],   // sulku-kääreet käyttävät libiä; jäljellä vain Masterin UI-vihje (B) / VP:n ehdotus-render
   [SRC.VP, /\.tmFyysEhdota\(|_vpFyysEhdotus\(/g, 6], [SRC.MA, /\.tmFyysEhdota\(|_msFyysEhdotus\(/g, 4],
   [SRC.VP, /\.tmJfUmpeutunut\(/g, 5], [SRC.MA, /\.tmJfUmpeutunut\(/g, 1],
-  [SRC.VP, /laskeReviewKadenssi\(/g, 2], [SRC.VP, /\bidpJumissa\(/g, 1], [SRC.VP, /_rvcSitoumusOdottaa\(/g, 2],   // A1: määrittely + cockpit-rivit (Kysymysten/Polun tilan sitoumus päätellään lib/tm_sitoumus.js:stä)
+  [SRC.VP, /laskeReviewKadenssi\(/g, 2], [SRC.VP, /\bidpJumissa\(/g, 1],   // ALOITUSSIVU B: _rvcSitoumusOdottaa poistettu (vahvistusvaihe pois)
       // _pdcPaatos ei enää laske itse (cockpit-rivit + UI jäävät)
 ];
 
 describe('R6.2b inventaario — luokitellut ankkurit olemassa', () => {
   KOHTEET.forEach(([id, luokka, f, re, kuv]) => it(`${luokka} ${id}: ${kuv}`, () => { expect(re.test(lue(f)), `${id} ankkuri puuttuu → luokittelu vanhentunut`).toBe(true); }));
-  it('luokkien lukumäärät: A=4 · B=8 (C-kohdat ovat tarkoituksella ankkuroimatta: staattiset CTA:t, heroInsight, reflektiopäiväkirja, ADAR-rubriikit, omaKehitysKooste)', () => {
-    const n = (l) => KOHTEET.filter((k) => k[1] === l).length; expect(n('A')).toBe(4); expect(n('B')).toBe(8);
+  it('luokkien lukumäärät: A=4 · B=7 (C-kohdat ovat tarkoituksella ankkuroimatta: staattiset CTA:t, heroInsight, reflektiopäiväkirja, ADAR-rubriikit, omaKehitysKooste)', () => {
+    const n = (l) => KOHTEET.filter((k) => k[1] === l).length; expect(n('A')).toBe(4); expect(n('B')).toBe(7);
   });
 });
 

@@ -151,7 +151,7 @@ describe('kohta 8 (PM 28.10.): taidon nimi taksonomian nimi_sv:stä, tuntematon 
     expect(P7).toContain('<script src="lib/tm_taito_nimi.js"></script>'); expect(lue('sw_pelaaja.js')).toContain("'/lib/tm_taito_nimi.js'");
     for (const s of ["idpPelaajaKaari(t, { t: _p7K1T, taitoNimi: _p7TaitoNimi })", "idpPelaajaKonsepti(t, { t: _p7K1T, taitoNimi: _p7TaitoNimi })", 'var pikaFokus = _p7TaitoNimi(', 'kausitavoite: _p7TaitoNimi(', 'kausi: fi ? kausi : _p7TaitoNimi(kausi)']) expect(P7, s).toContain(s);
     const i = P7.indexOf('function _p7FokusNimi()'), f = P7.slice(i, P7.indexOf('\n}', i));
-    expect(f).not.toMatch(/_p7TaitoNimi|_p7KonseptiNimi/); expect(f).toContain('_p7SitKortti(true)'); expect(P7).toContain('fokus_nimi: _p7FokusNimi(),');   // uusi jakso: tallennettava = fi-nimi (sanasto), näyttö kääntää
+    expect(f).not.toMatch(/_p7TaitoNimi|_p7KonseptiNimi/); expect(f).toContain('_p7SitKortti(true)'); expect(P7).toContain('fokusNimi: _p7FokusNimi()');   // uusi jakso: tallennettava = fi-nimi (sanasto), näyttö kääntää
   });
 });
 

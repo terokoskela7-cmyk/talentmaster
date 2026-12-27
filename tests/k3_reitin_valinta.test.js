@@ -205,7 +205,7 @@ function ymp({ p = P(), tanaan = '2026-11-17', demo = false, stage = '2_rakentaj
   sb.window = sb; sb._p7Sitoumus = sit; sb._p7IdpLuettu = idpLuettu; sb.document = { getElementById: () => null };
   vm.createContext(sb);
   const alustus = /^window\._p7K3 = \{[^\n]*\};/m.exec(SRC); expect(alustus, 'window._p7K3 alustus').toBeTruthy();
-  const fnt = ['function _p7K3Lisa(', 'function _p7K3Avaa(', 'function _p7K3Takaisin(', 'function _p7K3Valitse(', 'function _p7K3Oma(', 'function _p7K3OmaTeksti(', 'function rValinta(', 'async function _p7K3Tallenna(', 'function _p7K3SitoumusHTML('];
+  const fnt = ['function _p7K3Lisa(', 'function _p7K3Avaa(', 'function _p7K3Takaisin(', 'function _p7K3Valitse(', 'function _p7K3Oma(', 'function _p7K3OmaTeksti(', 'function rValinta(', 'async function _p7K3Tallenna(', 'function _p7KonseptiNimi(', 'function _p7JvO(', 'function _p7JvLoppuPaatos(', 'function _p7JvLoppuNappi('];
   vm.runInContext([alustus[0], 'function _p7K1T(k) { const v = T(k); return (v === \'pelaaja.\' + k) ? k : v; }'].concat(fnt.map(pura)).join(';\n') + ';\n' + fnt.map((f) => /function (\w+)\(/.exec(f)[1]).map((n) => 'this.' + n + '=' + n + ';').join(''), sb);
   return { sb, log };
 }
@@ -244,19 +244,12 @@ describe('Pelaaja_v7 — valintaruutu ja kirjoitus', () => {
     const n = ymp({ p: P({ jaksofokus: null }) }); n.sb._p7K3.valittu = 'y_h1'; await n.sb._p7K3Tallenna(); expect(n.log.updates).toEqual([]);
     const k = ymp(); k.sb._p7K3.valittu = 'y_h1'; k.sb._p7K3.tallentaa = true; await k.sb._p7K3Tallenna(); expect(k.log.updates).toEqual([]);
   });
-  it('sitoumus Tänäänissä: ensin luku (ei korttia), luvun jälkeen kortti 1. viikolla; sitoutuneelle ei; Leikkijälle ei', () => {
-    const ALKOI = new Date(2026, 10, 9).toISOString(), p = P({ jaksofokus: { konsepti_avain: 'y_h1', konsepti_nimi: 'Haltuunotto', alkoi: ALKOI, kesto_vk: 4 } });
-    const a = ymp({ p, tanaan: '2026-11-11' }); expect(a.sb._p7K3SitoumusHTML('2026-11-11')).toBe(''); expect(a.log.idpLataus).toBe(1);
-    const b = ymp({ p, tanaan: '2026-11-11', idpLuettu: true }); expect(b.sb._p7K3SitoumusHTML('2026-11-11')).toContain('SITOUMUS'); expect(b.log.idpLataus).toBe(0);
-    const c = ymp({ p, tanaan: '2026-11-11', idpLuettu: true, sit: { sitoumus_pvm: '2026-11-10T10:00:00.000Z', jakso_alkoi: ALKOI } }); expect(c.sb._p7K3SitoumusHTML('2026-11-11')).toBe('');
-    expect(ymp({ p, tanaan: '2026-11-11', idpLuettu: true, stage: '1_leikkija' }).sb._p7K3SitoumusHTML('2026-11-11')).toBe('');
-  });
 });
 
 describe('Kytkennät (lähdetarkistukset): lippu pois → ennallaan; kirjoituspolut; järjestys', () => {
   it('Pelaaja_v7: K3 vain rA1Kentta-polussa — rA1() (lippu pois) ei sisällä K3:a; script-tagi + SW-allowlist + cache-bumppi', () => {
     const rA1 = SRC.slice(SRC.indexOf('function rA1() {'), SRC.indexOf('function rA1() {') + 20000); expect(rA1).not.toMatch(/_p7K3|TM_REITIN_VALINTA/);
-    const kentta = SRC.slice(SRC.indexOf('function rA1Kentta() {'), SRC.indexOf('function rA1Kentta() {') + 6000); expect(kentta).toContain('_p7K3SitoumusHTML(tanaan)'); expect(kentta).toContain('_p7VkHTML(x, jf, tanaan, o)');
+    const kentta = SRC.slice(SRC.indexOf('function rA1Kentta() {'), SRC.indexOf('function rA1Kentta() {') + 6000); expect(kentta).toContain('_p7JvKortti(tanaan)'); expect(kentta).toContain('_p7VkHTML(x, jf, tanaan, o)');
     expect(SRC).toMatch(/<script src="lib\/tm_reitin_valinta\.js"><\/script>/); expect(lue('sw_pelaaja.js')).toContain("/lib/tm_reitin_valinta.js"); expect(lue('sw_pelaaja.js')).toContain("const CACHE = 'tm-pelaaja-dev';");
   });
   it('Pelaaja_v7: K3-lohko kirjoittaa VAIN ydinvahvuus_valinta (ei jaksofokus-/historia-kirjoitusta, ei set/merge)', () => {

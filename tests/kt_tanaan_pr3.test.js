@@ -27,7 +27,7 @@ describe('PR 3 · 1 — ei tyhjää kenttää (D98)', () => {
 });
 
 describe('PR 3 · 2 — signaalikortti', () => {
-  const ctx = { vkEiVastattu: true, askel: { avain: 'yllapito' }, tila: { tila: 'kaynnissa' }, nyt: Date.UTC(2026, 9, 11) };
+  const ctx = { vkEiVastattu: true, valintaPuuttuu: false, askel: { avain: 'yllapito' }, tila: { tila: 'kaynnissa' }, nyt: Date.UTC(2026, 9, 11) };   // valintaPuuttuu:false = pelaaja on valinnut (muuten vk 1:llä "valinta puuttuu" voittaa)
   it('"Viikkokatsaus ei vastattu" → yksi nappi paikallaan: Merkitse havainto (kuoressa ei muistutuksen lähetyspolkua)', () => {
     const s = TS.tmTanaanSignaali(pel(), ctx).ensisijainen; expect(s.avain).toBe('vk_ei_vastattu'); expect(s.nappi).toEqual({ avain: 'havainto', teksti: 'Merkitse havainto' });
   });

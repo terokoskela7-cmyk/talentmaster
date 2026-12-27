@@ -566,6 +566,7 @@ input::placeholder,textarea::placeholder{color:#8C8B86;opacity:1}
 <script src="lib/tm_klippi_perhe.js"></script>   <!-- R6.4 PR 2: Valmentajalta klippi (Tänään) -->
 <script src="lib/tm_merkki_nakyma.js"></script>   <!-- palaute-näkyvyys 0a: merkkisääntö + oma mittaus (Kohti seuraavaa, oma parannus; ei rajoja) -->
 <script src="lib/tm_viikkokatsaus.js"></script>   <!-- K4: viikkokatsaus + jakson päätöskortti (Kenttä-lipun takana) -->
+<script src="lib/tm_sitoumus.js"></script><script src="lib/tm_jakson_valinta.js"></script><script src="lib/tm_jakson_valinta_ui.js"></script>   <!-- ALOITUSSIVU B: jakson valinta -->
 <script src="lib/tm_reitin_valinta.js"></script>   <!-- K3: pelaaja valitsee seuraavan reitin + sitoumus Tänään-sivulla (Kenttä-lipun takana) -->
 <script src="lib/tm_kotiharjoitteet.js"></script>   <!-- B 3/3: jakson kotiharjoitteet (jaksofokus.tukiosa.harjoitteet snapshot) + seuran nimi lähdemerkintänä -->   <!-- K0: Kenttä-komponentti (ei vielä käytössä näkymissä) -->
 <script src="lib/tm_viikko.js"></script>   <!-- YKSI ISO 8601 -viikkolasku (D140) — ENNEN viikkoa käyttäviä kirjastoja --><script src="lib/tm_viikon_osa.js"></script>   <!-- K1b/4: viikon osa (Tämän viikon fokus) — sama sääntö kuin valmentajalla -->
@@ -794,7 +795,7 @@ if (typeof window.tmLangLataa === 'function') {   // draw():n portti kutsuu tmLa
 
 function draw(){
   if (typeof tmLangValmis === 'function' && !tmLangValmis()) { tmLangLataa().then(function () { draw(); }); return; }   // erä (a): sv/en-haarukka ennen renderiä (ei fi-vilahdusta); fi → ei tee mitään
-  const hideTabs=_sc==='pin'||_sc==='train'||_sc==='lataa';
+  const hideTabs=_sc==='pin'||_sc==='train'||_sc==='lataa'||_sc==='jvalinta'||_sc==='jloppu';
   let html='';
   if(_sc==='lataa')      html=rLataa();
   else if(_sc==='pin')   html=rPin();
@@ -804,6 +805,8 @@ function draw(){
   else if(_sc==='parent')html=rParent();
   else if(_sc==='vapaa') html=rVapaa();
   else if(_sc==='haaste')html=rHaaste();
+  else if(_sc==='jvalinta')html=rJakso();   // ALOITUSSIVU B: jakson valinta (koko näyttö)
+  else if(_sc==='jloppu')html=rJaksoLoppu();   // ALOITUSSIVU B: lopun arvio
   else if(_sc==='valinta')html=rValinta();   // K3: valintaruutu (vain Kenttä-lipulla; rA1Kentta avaa)
   else {
     if      (_tab==='mina')   html=rMina();
@@ -1343,7 +1346,7 @@ function _p7K1KehuHTML() {
 window._p7K3 = { valittu: null, omaAuki: false, oma: '', tallentaa: false };
 function _p7K3Lisa(o) {   // "Hyvä jakso" -kortin lisä: nappi "Valitse seuraava reitti" | "Valintasi on valmentajalla"
   const RV = window.TM_REITIN_VALINTA; if (!RV || !_pelaaja || _stage === '1_leikkija') return '';
-  return RV.tmValintaLisaHTML(RV.tmValintaTila(_pelaaja), Object.assign({}, o, { valitseFn: '_p7K3Avaa()' }));
+  return RV.tmValintaLisaHTML(RV.tmValintaTila(_pelaaja), Object.assign({}, o, { valitseFn: '_p7K3Avaa()' })) + _p7JvLoppuNappi(_paivaIso());   // + ALOITUSSIVU B: paluu valintaan 7 pv
 }
 function _p7K3Avaa() { window._p7K3 = { valittu: null, omaAuki: false, oma: '', tallentaa: false }; go('valinta'); }
 function _p7K3Takaisin() { tab('tanaan'); }
@@ -1382,12 +1385,6 @@ async function _p7K3Tallenna() {
     console.warn('[K3] valinta:', e && (e.code || e.message));
     S.tallentaa = false; _naytaKirjausVirhe(_p7KirjausVirheTeksti(e)); draw();   // älä niele: toimintaohje-toast, valinta jää ruutuun
   }
-}
-function _p7K3SitoumusHTML(tanaan) {   // P6: sitoumus myös Tänäänissä jakson 1. viikolla, kunnes sitouduttu
-  const RV = window.TM_REITIN_VALINTA; if (!RV || !_pelaaja || _stage === '1_leikkija') return '';
-  if (!window._p7IdpLuettu) { if (typeof _p7LataaTavoite === 'function') _p7LataaTavoite(); return ''; }   // luetaan kerran; draw() kun valmis
-  if (!RV.tmSitoumusTanaan(_pelaaja, { tanaan: tanaan, sitoumus: window._p7Sitoumus || null, ladattu: true })) return '';
-  return '<div data-k3-sitoumus>' + rMinaSitoumus() + '</div>';
 }
 /* ═══ K4 — sunnuntain viikkokatsaus + jakson päätöskortti (docs/CODE_BRIEF_K4_VIIKKOKATSAUS.md; design 09, 10 K4, 12 D21). Vain Kenttä-lipun takana (rA1Kentta); rA1() ennallaan.
    Tallennus: seurat/{sid}/pelaajat/{pid}/viikkokatsaukset/{sunnuntain pvm} (Rules v3.44; ei kirjaukset/{pvm}). OMA writer — ei _tmKirjaa. Yksi vastaus per sunnuntai: ei korjausta, ei päivitystä (Rules: create vain).
@@ -1543,11 +1540,12 @@ function rA1Kentta() {
   ${_p7VkHTML(x, jf, tanaan, o)}
   ${tul && tul.aihe ? '<div class="k1-tuleva" data-k1-tuleva style="margin:12px 20px;padding:12px 16px;background:var(--card);border:.5px solid var(--border);border-radius:12px;font-size:14px;color:var(--text);line-height:1.4">' + _thEsc(T('pelaaja.uusi_jakso_alkaa', { pvm: tul.pvm, aihe: tul.aihe })) + '</div>' : ''}
   ${tul ? '' : K.tmTanaanKenttaHTML(x, Object.assign({ kentta: kentta, kenttaSpec: kenttaSpec, ilmanKenttaa: !kenttaSpec }, o))}
+  ${tul ? '' : _p7JvViikolla()}
   ${jakso ? TU.tmTamanTueksiHTML(TU.tmTamanTueksiRivit(jf), Object.assign({ nimiFn: _p7TaitoNimi }, o)) : ''}
   ${jakso ? TU.tmJoukkueenJaksoRiviHTML(jf && jf.joukkuejakso_viite, tanaan, o) : ''}
   ${treeni}
   ${K.tmKuittausHTML(Object.assign({ leikkija: _stage === '1_leikkija' }, o))}
-  ${_p7K3SitoumusHTML(tanaan)}
+  ${_p7JvKortti(tanaan)}
   ${_p7KpHTML('ala')}
   ${rae}
   ${(typeof _p7NotifHTML === 'function') ? _p7NotifHTML() : ''}
@@ -3030,17 +3028,7 @@ function _p7Vanhentunut(tietueAlkoi) {
 function _p7SitKortti(fi) { var kausi = (_p7Tavoite && _p7Tavoite.fokus && _p7Tavoite.fokus.nimi) || (_pelaaja && _pelaaja.idp_fokus && _pelaaja.idp_fokus.nimi) || null, J = window.TM_P7_JAKSO;
   return J ? J.tmSitoumusKortti(_pelaaja, _paivaIso(), { kausi: fi ? kausi : _p7TaitoNimi(kausi), nimiFn: fi ? function (a, n) { return J.tmSanastoNimi(a, n, 'fi'); } : _p7KonseptiNimi }) : { aihe: null, kausi: kausi, vali: '', kaynnissa: false, fokusNimi: kausi }; }
 function _p7FokusNimi() { return _p7SitKortti(true).fokusNimi || null; }   // TALLENNETAAN (sitoumus.fokus_nimi) fi-nimellä; näyttö kääntää (rMinaSitoumus)
-function _p7SitOk(ia) { return window.TM_P7_JAKSO.tmAktiivinenSitoumusNappi([ia.q1, ia.q2, ia.q3]); } function _p7SitNappi() { var b = document.getElementById('p7sitBtn'), ok = window.TM_P7_JAKSO.tmAktiivinenSitoumusNappi(['q1', 'q2', 'q3'].map(function (i) { var e = document.getElementById('p7sit_' + i); return e ? e.value : ''; })); if (b) { b.disabled = !ok; b.style.opacity = ok ? '1' : '.45'; } return ok; }   // kohta 9: nappi vasta kun jotain kirjoitettu (kuten itsearviossa)
-// Kuuluuko vahvistus NYKYISEEN jaksoon (E/per-jakso-scope). PIN-pelaaja ei saa Rules-vartijan takia nollata
-// vahvistettu_pvm:ää → vahvistus sidotaan jaksoon vahvistettu_jakso_alkoi-leimalla ja invalidoituu näytössä kun
-// jakso vaihtuu (→ "odottaa"), kunnes valmentaja vahvistaa uudelleen. Legacy-puuttuva leima → luota (ei rikota vanhaa).
-function _p7VahvistusNyky(sit) {
-  if (!sit || !sit.vahvistettu_pvm) return false;
-  if (sit.vahvistettu_jakso_alkoi == null) return true;   // legacy vahvistus ilman jakso-leimaa
-  var nyt = _p7JaksoAlkoi();
-  if (!nyt) return true;                                   // ei nykyjakso-identiteettiä → älä invalidoi
-  return sit.vahvistettu_jakso_alkoi === nyt;
-}
+
 
 function rMinaItsearvio() {
   var d = _pelaaja;
@@ -3103,130 +3091,83 @@ window.rMinaItsearvio = rMinaItsearvio;
 window._minaD3Valitse = _minaD3Valitse;
 window._tallennaItsearvio = _tallennaItsearvio;
 
-// ── IDP-kortti v2 §4 — pelaajan itsearvio (3 kysymystä) + "Sitoudun tähän jaksoon" (kaksivaiheinen: pelaaja → valmentaja vahvistaa) ──
-// §7.22 EHDOTON: ei tasoja/arvosanoja/vertailua/deltoja/uhkaa — vain pelaajan oma ääni + sitoutuminen. Tallennus idp_kausi/<vuosi>.
+// ── ALOITUSSIVU B — jakson valinta (lib/tm_jakson_valinta.js + _ui.js; korvaa vanhan sitoumuslomakkeen). Valinta tehty = valmis, ei valmentajan vahvistusta. §7.22: vain pelaajan oma ääni. ──
 window._p7Sitoumus = window._p7Sitoumus || null;
-// Äänirekisteri ikävaiheesta (design-handoff renderVals): showcase U16+ · rakentaja U13–15 ja nuoremmat.
-function _p7SitoumusRekisteri() {
-  var stage = (typeof _laskeStage === 'function') ? _laskeStage(_pelaaja && _pelaaja.syntymaVuosi, _pelaaja) : '2_rakentaja';
-  if (stage === '3_showcase') {
-    return { rekisteri: 'showcase', q1: T('vaikeinta_juuri_nyt'), q2: T('viime_jaksolla_onnistui'), q3: T('oma_tavoitteeni') };
-  }
-  return { rekisteri: 'rakentaja', q1: T('mika_tuntuu_nyt_vaikealta'), q2: T('missa_onnistuit_viime_jaksolla'), q3: T('mita_sina_haluat') };
+window._p7Jv = { valittu: null, oma: '', teko: '', vaihda: false, tallentaa: false, arvio: null, lTeksti: '', loppuAlkoi: null };
+function _p7JvO() { return { esc: _thEsc, t: function (k) { const v = T(k); return v === 'pelaaja.' + k ? k : v; } }; }
+function _p7JvOsat() { const jf = _pelaaja && _pelaaja.jaksofokus; return jf ? window.TM_TANAAN_KENTTA.tmTanaanOsat(jf, { kaanon: _p7KaanonFn(), pelaajaTeksti: _p7PtFn(), max: 26 }).map(function (o) { return { koodi: o.koodi || o.k, teksti: o.teksti }; }) : []; }
+function _p7JvTanaan() { const J = window.TM_JAKSON_VALINTA; if (!J || !_pelaaja || !_pelaaja.jaksofokus) return null; if (!window._p7IdpLuettu) { if (typeof _p7LataaTavoite === 'function') _p7LataaTavoite(); return null; } return J.tmJvLue(window._p7Sitoumus, J.tmJvAvain(_pelaaja.jaksofokus)); }
+function _p7JvPuuttuu(tanaan) { const J = window.TM_JAKSON_VALINTA; return !!(J && _pelaaja && _stage !== '1_leikkija' && J.tmJvPuuttuu(_pelaaja, { tanaan: tanaan, leikkija: false })); }   // 8–12 v: ei valintaa
+function _p7JvKortti(tanaan) {   // Alku: treenin alla lyhyt kortti jakson 1. viikolla, kunnes valinta on tehty
+  const U = window.TM_JAKSON_VALINTA_UI, x = _p7JvTanaan(); if (!U || !x || x.valinta || !_p7JvPuuttuu(tanaan)) return '';
+  return U.tmJvKorttiHTML(Object.assign(_p7JvO(), { aihe: _p7JvAihe(), avaaFn: '_p7JvAvaa()' }));
 }
-function _p7SitoumusPvmFi(iso) {
-  if (!iso) return '';
-  var d = new Date(iso); if (isNaN(d.getTime())) return '';
-  return d.getDate() + '.' + (d.getMonth() + 1) + '.' + d.getFullYear();
+function _p7JvAihe() { const x = window.TM_TANAAN_KENTTA.tmTanaanTila(_pelaaja, { tanaan: _paivaIso(), konseptiNimi: _p7KonseptiNimi, alkamaton: 'piilota' }); return x.nimi || ''; }
+function _p7JvTeksti(x) { return x && x.valinta ? window.TM_JAKSON_VALINTA.tmJvValintaTeksti(x.valinta, _p7JvOsat()) : ''; }
+function _p7JvViikolla() { const U = window.TM_JAKSON_VALINTA_UI, x = _p7JvTanaan(); return U && x && x.valinta ? U.tmJvViikollaHTML(Object.assign(_p7JvO(), { teksti: _p7JvTeksti(x), teko: x.viikkoteko })) : ''; }
+function rMinaSitoumus() {   // Minä: valinta luettavana; vaihto jakson 1. viikon ajan (ei vanhaa lomaketta)
+  const U = window.TM_JAKSON_VALINTA_UI, x = _p7JvTanaan(); if (!U || !x || !x.valinta) return '';
+  const vk = window.TM_TANAAN_KENTTA.tmTanaanTila(_pelaaja, { tanaan: _paivaIso(), alkamaton: 'piilota' }).viikko;
+  return U.tmJvLukuHTML(Object.assign(_p7JvO(), { teksti: _p7JvTeksti(x), teko: x.viikkoteko, vaihdaFn: vk && vk.n === 1 && _stage !== '1_leikkija' ? '_p7JvAvaa(true)' : '' }));
 }
-function rMinaSitoumus() {
-  if (!_pelaaja) return ''; var d = _pelaaja, kk = _p7SitKortti(), fokusNimi = kk.fokusNimi;   // kohta 1: otsikko = jakson aihe, kauden tavoite aiheen alla; kohta 9: lomake vain kun jakso käynnissä, tauolla vastaukset luettavina
-  var reg = _p7SitoumusRekisteri();
-  if (!window._p7Sitoumus) { try { var ls = localStorage.getItem('tm_p7_sitoumus'); if (ls) window._p7Sitoumus = JSON.parse(ls); } catch (e) { /* estetty */ } }
-  var sit = window._p7Sitoumus || {};
-  var vanhentunut = _p7Vanhentunut(sit.jakso_alkoi);   // B3 — uusi jakso: tyhjä lomake + banneri
-  var ia = vanhentunut ? {} : (sit.itsearvio || {});   // ei esitäyttöä vanhoilla vastauksilla uudella jaksolla
-  var esc = _thEsc;
-  var h = '<div style="background:var(--bg3);padding:20px;margin:14px 20px 0;border:.5px solid rgba(242,239,230,.08);border-radius:14px">';
-  if (fokusNimi) {
-    h += '<div style="font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#8C8B86;margin-bottom:4px">' + T('sinun_aanesi_sitoumus') + '</div>';
-    h += '<div style="font-family:\'Cormorant Garamond\',serif;font-size:20px;font-weight:400;color:var(--text);margin-bottom:6px">' + esc(fokusNimi) + '</div>';
-    if (kk.aihe && kk.kausi) h += '<div style="font-size:11.5px;color:#8C8B86;margin-bottom:8px">' + esc((_p7K1T('k1_kauden_tavoite_rivi').indexOf('{nimi}') < 0 ? window.TM_TANAAN_KENTTA.FI.k1_kauden_tavoite_rivi : _p7K1T('k1_kauden_tavoite_rivi')).replace('{nimi}', kk.kausi)) + '</div>';
-  } else {
-    h += '<div style="font-family:\'Cormorant Garamond\',serif;font-size:18px;font-weight:400;color:var(--text);margin-bottom:4px">' + T('sinun_aanesi_sitoumus') + '</div>';
-  }
-  if (!fokusNimi) {
-    h += '<div style="font-size:12.5px;color:#8C8B86;line-height:1.5;margin-top:6px">' + T('kun_sinulle_asetetaan_jaksofokus_v') + '</div></div>';
-    return h;
-  }
-  if (!kk.kaynnissa) {   // tauko / kausi ilman jaksoa: ei lomaketta; tauolla annetut vastaukset luettavina
-    var edv = sit.itsearvio || {}, luet = [{ id: 'q1', label: reg.q1 }, { id: 'q2', label: reg.q2 }, { id: 'q3', label: reg.q3 }].filter(function (k) { return edv[k.id]; });
-    h += luet.length ? luet.map(function (k) { return '<div data-sit-luku style="padding:10px 0;border-top:.5px solid rgba(242,239,230,.06)"><div style="font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#8C8B86;margin-bottom:4px">' + esc(k.label) + '</div><div style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:15.5px;line-height:1.35;color:var(--text)">' + esc(edv[k.id]) + '</div></div>'; }).join('')
-      : '<div style="font-size:12.5px;color:#8C8B86;line-height:1.5;margin-top:6px">' + T('kun_sinulle_asetetaan_jaksofokus_v') + '</div>';
-    return h + '</div>';
-  }
-  if (vanhentunut) {   // kohta 1: ei jakson nimeä eikä arkistointiväitettä; alkupäivän tilalle väli (26.12.–6.2.)
-    if (kk.vali) h += '<div style="font-size:11px;color:#8C8B86;margin-bottom:10px">' + esc(kk.vali) + '</div>';
-    h += '<div style="display:flex;align-items:flex-start;gap:9px;background:rgba(40,176,144,.09);border:.5px solid rgba(40,176,144,.3);border-radius:12px;padding:11px 13px;margin-bottom:14px">'
-      + '<span style="font-size:15px;flex-shrink:0">✨</span>'
-      + '<span data-sit-uusi-jakso style="font-size:12.5px;color:var(--text);line-height:1.45">' + T('pelaaja.sitoumus_uusi_jakso') + '</span></div>';
-  } else {
-    h += '<div style="font-size:12px;color:#8C8B86;margin-bottom:12px">' + T('kerro_rehellisesti_se_auttaa_enite') + '</div>';
-  }
-  // 3 kysymystä (äänirekisteri)
-  var kysy = [{ id: 'q1', label: reg.q1 }, { id: 'q2', label: reg.q2 }, { id: 'q3', label: reg.q3 }];
-  kysy.forEach(function (k) {
-    h += '<div style="padding:10px 0;border-top:.5px solid rgba(242,239,230,.06)">'
-      + '<div style="font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#8C8B86;margin-bottom:6px">' + esc(k.label) + '</div>'
-      + '<textarea id="p7sit_' + k.id + '" oninput="_p7SitNappi()" placeholder="' + T('omin_sanoin') + '" '
-      + 'style="width:100%;min-height:52px;background:var(--bg);color:var(--text);border:.5px solid rgba(242,239,230,.15);border-radius:9px;padding:10px 12px;'
-      + 'font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:15.5px;line-height:1.35;resize:vertical">' + esc(ia[k.id] || '') + '</textarea></div>';
-  });
-  // Sitoumus-tila — vanhentuneella (uusi jakso) EI vanhaa tilalaatikkoa: näytä tuore "Sitoudun tähän jaksoon".
-  if (!vanhentunut && sit.sitoumus_pvm) {
-    var _vahvNyky = _p7VahvistusNyky(sit);   // per-jakso-scope: vanhan jakson vahvistus näkyy "odottaa" (E)
-    var vahv = _vahvNyky
-      ? '<span style="color:#28B090">' + T('valmentaja_vahvisti_pvm', { pvm: esc(_p7SitoumusPvmFi(sit.vahvistettu_pvm)) }) + '</span>'
-      : '<span style="color:#8C8B86">' + T('odottaa_valmentajan_vahvistusta') + '</span>';
-    var ikoni = _vahvNyky ? '✓' : '◔';
-    h += '<div style="display:flex;align-items:center;gap:10px;background:rgba(40,176,144,.08);border:.5px solid rgba(40,176,144,.28);border-radius:10px;padding:12px 14px;margin-top:14px">'
-      + '<span style="width:24px;height:24px;border-radius:50%;background:#28B090;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0">' + ikoni + '</span>'
-      + '<span style="font-size:12.5px;color:#C9C7BE;line-height:1.4">' + T('sitouduit_jaksoon') + ' ' + esc(_p7SitoumusPvmFi(sit.sitoumus_pvm)) + ' ' + vahv + '</span></div>';
-    h += '<button id="p7sitBtn" onclick="_tallennaSitoumus()"' + (_p7SitOk(ia) ? '' : ' disabled') + ' style="display:block;width:100%;margin-top:10px;background:transparent;color:#28B090;border:.5px solid rgba(40,176,144,.4);border-radius:10px;padding:12px;font-size:13.5px;font-weight:600;cursor:pointer;min-height:44px;font-family:\'DM Sans\',sans-serif' + (_p7SitOk(ia) ? '' : ';opacity:.45') + '">' + T('paivita_vastaukseni') + '</button>';
-  } else {
-    h += '<button id="p7sitBtn" onclick="_tallennaSitoumus()"' + (_p7SitOk(ia) ? '' : ' disabled') + ' style="display:block;width:100%;margin-top:14px;background:#28B090;color:#fff;border:none;border-radius:10px;padding:14px;font-size:15px;font-weight:600;cursor:pointer;min-height:48px;font-family:\'DM Sans\',sans-serif' + (_p7SitOk(ia) ? '' : ';opacity:.45') + '">' + T('sitoudun_tahan_jaksoon') + '</button>';
-  }
-  h += '<div style="font-size:9.5px;color:#8A887F;text-align:center;margin-top:8px">' + T('sinun_sanasi_sinun_sitoumuksesi_va') + '</div>';
-  h += '</div>';
-  return h;
+function _p7JvAvaa(vaihda) { const J = window.TM_JAKSON_VALINTA, x = J.tmJvLue(window._p7Sitoumus, J.tmJvAvain(_pelaaja.jaksofokus)), v = x.valinta; window._p7Jv = { valittu: v ? (v.oma ? '__oma' : v.koodi) : null, oma: (v && v.oma) || '', teko: x.viikkoteko || '', vaihda: false, tallentaa: false }; go('jvalinta'); }
+function rJakso() {
+  const U = window.TM_JAKSON_VALINTA_UI; if (!U || !_pelaaja || !_pelaaja.jaksofokus) return rA1();
+  return '<div class="scroll" style="background:var(--bg);padding-bottom:0;scroll-padding-bottom:0">' + U.tmJvNayttoHTML(Object.assign(_p7JvO(), { aihe: _p7JvAihe(), n: _pelaaja.jaksofokus.kesto_vk, osat: _p7JvOsat(), showcase: _stage === '3_showcase', st: window._p7Jv,
+    fn: { valitse: '_p7JvValitse', oma: '_p7JvOma', omaTeksti: '_p7JvOmaTeksti', teko: '_p7JvTeko', tallenna: '_p7JvTallenna', takaisin: '_p7JvTakaisin', vaihda: '_p7JvVaihda' } })) + '</div>';
 }
-async function _tallennaSitoumus() {
-  if (_pelaaja && _pelaaja.id && _pelaaja.seuraId && window._db && typeof idpKausivuosi !== 'function') { if (!(await _p7IdpVarmista(false, 'sitoumusta_ei_juuri_nyt_saatu'))) return; }   // K2: lib laiska (ENNEN tilan muutosta); epäonnistui → ohjetoast, ei paikallista "tallennettu"-polkua
-  var reg = _p7SitoumusRekisteri();
-  var val = function (id) { var el = document.getElementById('p7sit_' + id); return el ? el.value.trim() : ''; };
-  if (!window.TM_P7_JAKSO.tmAktiivinenSitoumusNappi([val('q1'), val('q2'), val('q3')])) return;   // kohta 9: tyhjää ei tallenneta (nappi on pois käytöstä kunnes jotain kirjoitettu)
-  var prev = window._p7Sitoumus || {};
-  // B2 — sama jakso (tai legacy-puuttuva jakso_alkoi) → säilytä alkuperäinen sitoutumispäivä. Uusi jakso
-  // (vanhentunut per A) → tuore sitoumus_pvm (itsearvio-tekstit tulevat tyhjistä kentistä, B3).
-  var samaJakso = !_p7Vanhentunut(prev.jakso_alkoi);
-  var sit = {
-    itsearvio: { q1: val('q1'), q2: val('q2'), q3: val('q3') },
-    rekisteri: reg.rekisteri,
-    fokus_nimi: _p7FokusNimi(),                                    // arkistobannerin "edellinen fokus" (B3)
-    jakso_alkoi: _p7JaksoAlkoi(),                                  // B1 — jakson identiteetti (pelaaja_sitoumus-olion sisällä)
-    sitoumus_pvm: samaJakso ? (prev.sitoumus_pvm || new Date().toISOString()) : new Date().toISOString(),
-    // Rules-turva: PIN-pelaaja EI saa muuttaa vahvistettu_pvm:ää (idp_kausi anonymous-update-vartija) → säilytä prev AINA.
-    // Vahvistuksen per-jakso-reset hoidetaan vahvistettu_jakso_alkoi-vertailulla näytössä (_p7VahvistusNyky): uudella
-    // jaksolla leima ≠ nykyinen → "odottaa valmentajan vahvistusta" kunnes valmentaja vahvistaa uudelleen.
-    vahvistettu_pvm: prev.vahvistettu_pvm || null,
-    vahvistettu_jakso_alkoi: prev.vahvistettu_jakso_alkoi || null,
-    vahvistaja_rooli: prev.vahvistaja_rooli || null
-  };
-  var _kv = (window.TM_IDP_PELAAJA_DOK && window.TM_IDP_PELAAJA_DOK.tmIdpSitoumusKohde) ? window.TM_IDP_PELAAJA_DOK.tmIdpSitoumusKohde(window._p7SitoumusVuosi, typeof idpKausivuosi === 'function' ? idpKausivuosi(new Date()) : null, samaJakso, sit) : null; if (_kv) sit = _kv.sit;   // vuodenvaihde (lib): kirjoitus samaan vuoteen josta luettiin; uusi jakso → kuluva vuosi ilman vanhaa vahvistusta
-  window._p7Sitoumus = sit;
-  // Demo / ei-Firestore → localStorage-varmuus + toast (kuten muut Pelaaja-kirjoitukset degradoivat).
-  if (!_pelaaja || !_pelaaja.id || !_pelaaja.seuraId || !window._db || typeof idpKausivuosi !== 'function') {
-    try { localStorage.setItem('tm_p7_sitoumus', JSON.stringify(sit)); } catch (e) { /* estetty */ }
-    if (typeof draw === 'function') draw();
-    alert(T('kiitos_sitoumuksesi_on_tallennettu'));
-    return;
-  }
+function _p7JvValitse(k) { const S = window._p7Jv; if (S.tallentaa) return; S.valittu = k; S.vaihda = false; draw(); }
+function _p7JvOma() { const S = window._p7Jv; if (S.tallentaa) return; S.valittu = '__oma'; draw(); const e = document.getElementById('jvOma'); if (e) e.focus(); }
+function _p7JvOmaTeksti(v) { const S = window._p7Jv; S.oma = String(v || ''); const b = document.getElementById('jvTallenna'); if (b) { b.disabled = !!S.tallentaa || !S.oma.trim(); b.style.opacity = b.disabled ? '.45' : ''; } }
+function _p7JvTeko(v) { window._p7Jv.teko = String(v || ''); }
+function _p7JvVaihda() { window._p7Jv.vaihda = true; draw(); }
+function _p7JvTakaisin() { tab('tanaan'); }
+async function _p7JvKirjoita(sit, samaJakso) {   // yksi kirjoituspolku (valinta + loppu): vuodenvaihde lib:ssä, set+merge sisäkkäisenä oliona; demo/ei-db → vain lokaali
+  const IPD = window.TM_IDP_PELAAJA_DOK, kv = (IPD && IPD.tmIdpSitoumusKohde) ? IPD.tmIdpSitoumusKohde(window._p7SitoumusVuosi, typeof idpKausivuosi === 'function' ? idpKausivuosi(new Date()) : null, samaJakso, sit) : null; if (kv) sit = kv.sit;
+  if (_isDemoUser || !_pelaaja.id || !_pelaaja.seuraId || !window._db) { window._p7Sitoumus = sit; return sit; }
+  if (typeof idpKausivuosi !== 'function' && !(await _p7IdpVarmista(false, 'sitoumusta_ei_juuri_nyt_saatu'))) throw Object.assign(new Error('idp'), { code: 'tm/idp-lataus' });
+  if (!_p7Verkossa()) throw _p7EiYhteyttaVirhe();
+  const cu = window._auth ? window._auth.currentUser : null; if (cu) { try { await cu.getIdToken(true); } catch (e) { /* jatka silti */ } }
+  const vuosi = (kv && kv.vuosi) || idpKausivuosi(new Date()), ref = window._db.collection('seurat').doc(_pelaaja.seuraId).collection('pelaajat').doc(_pelaaja.id);
+  await _p7Aikaraja(IPD ? IPD.tmIdpSitoumusKirjoita(window._db, _pelaaja.seuraId, _pelaaja.id, vuosi, sit, {}) : ref.collection('idp_kausi').doc(vuosi).set({ pelaaja_sitoumus: sit }, { merge: true }));
+  window._p7Sitoumus = sit; window._p7SitoumusVuosi = vuosi; return sit;
+}
+async function _p7JvTallenna() {
+  const S = window._p7Jv, J = window.TM_JAKSON_VALINTA, RV = window.TM_REITIN_VALINTA; if (!J || !RV || S.tallentaa || !_pelaaja || !S.valittu) return;
+  const virhe = function (syy) { _naytaKirjausVirhe(RV.tmValintaVirhe(syy, { t: _p7K1T })); };
+  let v; if (S.valittu === '__oma') { const r = J.tmJvOmaKelpaa(S.oma, J.MAX_OMA); if (!r.ok) return virhe(r.syy); v = { koodi: null, oma: r.teksti, teksti: r.teksti }; }
+  else { const o = _p7JvOsat().filter(function (x) { return String(x.koodi) === String(S.valittu); })[0]; if (!o) return; v = { koodi: String(o.koodi), oma: null, teksti: o.teksti }; }
+  const tk = _stage === '3_showcase' ? J.tmJvVapaaTeksti(S.teko, J.MAX_TEKO) : { ok: true, teksti: '' }; if (!tk.ok) return virhe(tk.syy);
+  if (!window._p7IdpLuettu) await _p7LataaTavoite();
+  const alkoi = J.tmJvAvain(_pelaaja.jaksofokus), prev = window._p7Sitoumus, samaJakso = !prev || prev.jakso_alkoi == null || String(prev.jakso_alkoi) === String(alkoi);
+  const sit = J.tmJvKirjoitaValinta(prev, alkoi, { valinta: v, viikkoteko: tk.teksti }, { nyt: new Date().toISOString(), fokusNimi: _p7FokusNimi() }); if (!sit) return;
+  S.tallentaa = true; draw();
   try {
-    var cu = window._auth ? window._auth.currentUser : null;
-    if (cu) { try { await cu.getIdToken(true); } catch (e) { /* jatka silti */ } }
-    var vuosi = (_kv && _kv.vuosi) || idpKausivuosi(new Date());
-    var ref = window._db.collection('seurat').doc(_pelaaja.seuraId).collection('pelaajat').doc(_pelaaja.id);
-    if (window.TM_IDP_PELAAJA_DOK) await window.TM_IDP_PELAAJA_DOK.tmIdpSitoumusKirjoita(window._db, _pelaaja.seuraId, _pelaaja.id, vuosi, sit, {});   // 1f-3: idp_kausi + idp_pelaaja (lippu); lippu pois = vanha yksittäinen set
-    else await ref.collection('idp_kausi').doc(vuosi).set({ pelaaja_sitoumus: sit }, { merge: true });
-    // Kevyt pikakenttä pelaajadokkiin (VP-lista/kortti voi lukea ilman alikokoelmakyselyä).
-    try { await ref.set({ idp_sitoumus_pvm: sit.sitoumus_pvm }, { merge: true }); } catch (e) { /* ei-kriittinen */ }
-    _pelaaja.idp_sitoumus_pvm = sit.sitoumus_pvm; window._p7SitoumusVuosi = vuosi;
-    if (typeof draw === 'function') draw();
-    alert(T('kiitos_sitouduit_jaksoon_valmentaj'));
-  } catch (e) { console.warn('[sitoumus]', e && e.message); alert(T('sitoumusta_ei_juuri_nyt_saatu')); }
+    await _p7JvKirjoita(sit, samaJakso);
+    if (!_isDemoUser && window._db && _pelaaja.id && _pelaaja.seuraId) { try { await window._db.collection('seurat').doc(_pelaaja.seuraId).collection('pelaajat').doc(_pelaaja.id).set({ idp_sitoumus_pvm: sit.sitoumus_pvm }, { merge: true }); } catch (e) { /* pikakenttä ei-kriittinen */ } }
+    _pelaaja.idp_sitoumus_pvm = sit.sitoumus_pvm; S.tallentaa = false; _p7JvTakaisin();
+  } catch (e) { console.warn('[valinta]', e && (e.code || e.message)); S.tallentaa = false; _naytaKirjausVirhe(_p7KirjausVirheTeksti(e)); draw(); }   // älä niele: toimintaohje-toast, valinta jää ruutuun
+}
+// Loppu: "Hyvä jakso" -kortista 7 pv jakson päättymisestä (vain jos valinta tehty)
+function _p7JvLoppuPaatos(tanaan) { const K4 = window.TM_VIIKKOKATSAUS; return (K4 && _pelaaja && _stage !== '1_leikkija') ? K4.tmVkPaatos(_pelaaja, { tanaan: tanaan, konseptiNimi: _p7KonseptiNimi }) : null; }
+function _p7JvLoppuNappi(tanaan) { const J = window.TM_JAKSON_VALINTA, U = window.TM_JAKSON_VALINTA_UI, x = _p7JvLoppuPaatos(tanaan); if (!J || !U || !x || !window._p7IdpLuettu || !J.tmJvLoppuAuki(window._p7Sitoumus, x, tanaan)) return ''; return U.tmJvLoppuNappiHTML(Object.assign(_p7JvO(), { avaaFn: '_p7JvLoppuAvaa()' })); }
+function _p7JvLoppuAvaa() { const x = _p7JvLoppuPaatos(_paivaIso()); if (!x) return; window._p7Jv = { arvio: null, lTeksti: '', tallentaa: false, loppuAlkoi: x.alkoi, loppuNimi: x.nimi || '' }; go('jloppu'); }
+function rJaksoLoppu() {
+  const U = window.TM_JAKSON_VALINTA_UI, J = window.TM_JAKSON_VALINTA, S = window._p7Jv; if (!U || !J || !_pelaaja || S.loppuAlkoi == null) return rA1();
+  return '<div class="scroll" style="background:var(--bg);padding-bottom:0;scroll-padding-bottom:0">' + U.tmJvLoppuNayttoHTML(Object.assign(_p7JvO(), { aihe: S.loppuNimi, valintaTeksti: J.tmJvValintaTeksti(J.tmJvLue(window._p7Sitoumus, S.loppuAlkoi).valinta, []), st: S,
+    fn: { arvio: '_p7JvArvio', teksti: '_p7JvLoppuTeksti', laheta: '_p7JvLaheta', takaisin: '_p7JvTakaisin' } })) + '</div>';
+}
+function _p7JvArvio(a) { const S = window._p7Jv; if (S.tallentaa) return; S.arvio = a; draw(); }
+function _p7JvLoppuTeksti(v) { window._p7Jv.lTeksti = String(v || ''); }
+async function _p7JvLaheta() {
+  const S = window._p7Jv, J = window.TM_JAKSON_VALINTA, RV = window.TM_REITIN_VALINTA; if (!J || !RV || S.tallentaa || !S.arvio || S.loppuAlkoi == null) return;
+  const tk = J.tmJvVapaaTeksti(S.lTeksti, J.MAX_LOPPU); if (!tk.ok) { _naytaKirjausVirhe(RV.tmValintaVirhe(tk.syy, { t: _p7K1T })); return; }
+  const sit = J.tmJvKirjoitaLoppu(window._p7Sitoumus, S.loppuAlkoi, { arvio: S.arvio, teksti: tk.teksti }, { nyt: new Date().toISOString() }); if (!sit) return;
+  S.tallentaa = true; draw();
+  try { await _p7JvKirjoita(sit, true); S.tallentaa = false; _p7JvTakaisin(); }   // sama paikka kuin valinta (vuodenvaihteen yli: samaan dokumenttiin)
+  catch (e) { console.warn('[valinta-loppu]', e && (e.code || e.message)); S.tallentaa = false; _naytaKirjausVirhe(_p7KirjausVirheTeksti(e)); draw(); }
 }
 window.rMinaSitoumus = rMinaSitoumus;
-window._tallennaSitoumus = _tallennaSitoumus;
 
 /* ══════════════════════════════════════════════════════════
    KORTTI Vaihe 1a — datavetoinen kokoelma (docs/KORTTI_KATALOGI.md).
@@ -3724,8 +3665,7 @@ function rMina() {
   if (p && window.TM_D3_ITSEARVIO) { try { iaDone = Object.keys(window.TM_D3_ITSEARVIO.tmD3ItsearvioPisteet(p)).length > 0; } catch (e) {} }   // Vaihe 1 (1d): vain pelaajan oma itsearvio
   if (typeof _minaD3 !== 'undefined' && Object.keys(_minaD3).some(function (k) { return _minaD3[k] != null; })) iaDone = true;
   var fokusNimi = (typeof _p7FokusNimi === 'function') ? _p7FokusNimi() : null;
-  var sit = (window._p7Sitoumus) || {};
-  var matkaAction = !!fokusNimi && _p7SitKortti().kaynnissa && (!sit.sitoumus_pvm || (typeof _p7Vanhentunut === 'function' && _p7Vanhentunut(sit.jakso_alkoi)));
+  var matkaAction = !!fokusNimi && _p7JvPuuttuu(_paivaIso());   // valinta puuttuu (jakson 1. viikko, ei leikkijä): amber •
   var fiilisAction = !iaDone;
   var streak = (typeof _haeStreak === 'function') ? _haeStreak() : 0;
 
@@ -5941,9 +5881,8 @@ function _fcKorttiData(p) {
   // ── Avatar / nimi ──
   const ini = (((p.etunimi||'')[0]||'') + ((p.sukunimi||'')[0]||'')).toUpperCase() || 'TM';
   const nimi = (p.etunimi || T('pelaaja')) + (p.sukunimi ? (' ' + p.sukunimi[0] + '.') : '');
-  // ── Oma tavoite (autonomia, localStorage — kevyt) ──
-  const goalKey = 'tm_oma_tavoite_' + (p.id || p.pelaajaId || 'x');
-  const goal = p.oma_tavoite || localStorage.getItem(goalKey) || '';
+  // ── Minun tavoitteeni = jakson valinta (ALOITUSSIVU B; ei enää prompt-kenttää eikä paikallista oma-tavoite-avainta) ──
+  const goal = _p7JvTeksti(_p7JvTanaan());
   // ── Synttäri ──
   const synttari = (typeof _onkoSynttari === 'function') ? _onkoSynttari(p) : false;
   // ── Traits olemassa olevista signaaleista ──
@@ -5957,7 +5896,7 @@ function _fcKorttiData(p) {
   let jDelta = '';
   if (p.tki_edellinen != null && p.tki_viimeisin != null) { const dd = Math.round(p.tki_viimeisin - p.tki_edellinen); if (dd > 0) jDelta = T('tekniikka_kehittyi'); }   // ei TKI-pistemäärää (§7.22/§34)
 
-  return { ika, dims, mitatut, rakentuu, ovr, tier, tierNimi, seuraavaTier, kohtiTeksti, naytaPaikka, idoli, idolTeema, ini, nimi, goal, goalKey, synttari, traits, jDelta,
+  return { ika, dims, mitatut, rakentuu, ovr, tier, tierNimi, seuraavaTier, kohtiTeksti, naytaPaikka, idoli, idolTeema, ini, nimi, goal, synttari, traits, jDelta,
            ikavyohyke, nousiAlueet };
 }
 window._fcKorttiData = _fcKorttiData;
@@ -6054,7 +5993,7 @@ function naytaFcOverlay() {
             '</div>' +
             '<div class="jfoot">' + (rakentuu ? (p.etunimi ? T('hieno_alku_nimi_joka_treeni', { nimi: p.etunimi }) : T('hieno_alku_joka_treeni_avaa')) : T('vahvuutesi_vievat_eteenpain_kortti')) + '</div>' +
           '</div>' +
-          '<div class="fc-goal" onclick="_fcAsetaTavoite()"><span style="font-size:13px">🎯</span><div><div class="gl">' + T('minun_tavoitteeni') + '</div><div class="gm">' + (goal ? ('"' + goal + '"') : T('kosketa_ja_kirjoita_oma_tavoittees')) + '</div></div></div>' +
+          (goal ? '<div class="fc-goal"><span style="font-size:13px">🎯</span><div><div class="gl">' + T('minun_tavoitteeni') + '</div><div class="gm">"' + _thEsc(goal) + '"</div></div></div>' : '') +
         '</div>' +
       '</div>' +
       '<div class="fc-face fc-back tier-' + tier + '">' +
@@ -6081,15 +6020,6 @@ function naytaFcOverlay() {
         if (Math.random() > .6) { s.style.borderRadius = '50%'; s.style.width = '6px'; s.style.height = '6px'; }
         c.appendChild(s); } }
   }
-}
-
-// Oma tavoite — autonomia (§7.5), kevyt localStorage-tallennus, ei pakollinen
-function _fcAsetaTavoite() {
-  const p = _pelaaja || {};
-  const key = 'tm_oma_tavoite_' + (p.id || p.pelaajaId || 'x');
-  const nyky = localStorage.getItem(key) || '';
-  const uusi = window.prompt(T('oma_tavoitteesi_esim_opin_syottama'), nyky);
-  if (uusi != null) { localStorage.setItem(key, uusi.trim()); naytaFcOverlay(); }
 }
 
 async function tmFiilinki(arvo, btn) {

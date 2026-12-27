@@ -24,7 +24,7 @@ const laske = (joukkueet, pelaajat, ulk, meta) => { const a = K.tmKoosteAnalysoi
 describe('tilat → luvut (sama tmJaksoTila kuin työpöydällä)', () => {
   const P = [
     pel('a', { jaksofokus: jakso(ARVIO - 10 * DAY) }),                                        // käynnissä
-    pel('b', { jaksofokus: jakso(ARVIO - 2 * DAY) }),                                         // vahvistettu (vk 1, ei sitoumusta)
+    pel('b', { jaksofokus: jakso(ARVIO - 2 * DAY) }),                                         // käynnissä, vk 1 (ei valintaa — ei vaikuta tilaan eikä lukuihin)
     pel('c', { jaksofokus: { tila: 'valittavana' } }),                                        // valinta odottaa
     pel('d', { jaksofokus: { tila: 'valittavana' }, ydinvahvuus_valinta: { vaihtoehto: 'x' } }),   // valinta tehty
     pel('e', { jaksofokus: jakso(ARVIO - 40 * DAY) }),                                        // päättynyt (suljettava) — ikkuna ei vielä umpeutunut
@@ -36,10 +36,10 @@ describe('tilat → luvut (sama tmJaksoTila kuin työpöydällä)', () => {
     expect(u.n_pelaajat).toBe(6); expect(u.n_jaksolla).toBe(5); expect(u.n_valinta_odottaa).toBe(2); expect(u.n_katselmus).toBe(1);
     expect(u.n_valinta_odottaa + u.n_katselmus).toBeLessThanOrEqual(u.n_jaksolla);
   });
-  it('vastausperusta = vain käynnissä + vahvistettu (a, b); ehdokkaat haettavaksi = samat', () => { expect(u.n_vastausperusta).toBe(2); expect(a.ehdokkaat.sort()).toEqual(['a', 'b']); });
+  it('vastausperusta = käynnissä (a, b; vk 1 ilman valintaa lasketaan mukaan kuten ennenkin); ehdokkaat haettavaksi = samat', () => { expect(u.n_vastausperusta).toBe(2); expect(a.ehdokkaat.sort()).toEqual(['a', 'b']); });
   it('tila tulee TÄSMÄLLEEN tmJaksoTilasta (ei omaa kopiota säännöstä)', () => {
     const tilat = P.map((p) => AJ.tmJaksoTila(p, { nyt: ARVIO }).tila);
-    expect(tilat).toEqual(['kaynnissa', 'vahvistettu', 'valittavana', 'valinta_tehty', 'paattynyt', 'ei_jaksoa']);
+    expect(tilat).toEqual(['kaynnissa', 'kaynnissa', 'valittavana', 'valinta_tehty', 'paattynyt', 'ei_jaksoa']);
   });
   it('joukkue: jakso voimassa + teeman nimi; ikävaihe joukkueen nimestä', () => { expect(u.jakso).toBe(true); expect(u.jakso_nimi).toBe('Pelaaminen'); expect(u.ikavaihe).toBe('rakentaja'); expect(u.nimi).toBe('KPV U13'); });
 });

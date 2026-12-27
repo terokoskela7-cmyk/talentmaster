@@ -32,10 +32,8 @@ describe('tmPolunTila', () => {
     expect(kys(tmPolunTila({}, { blokit: { tehty: 0, suunniteltu: 0 } }), 'treenataanko').tieto).toBe(false);
     expect(kys(tmPolunTila({}, { blokit: { tehty: '2' } }), 'treenataanko').tieto).toBe(false);
   });
-  it('Onko mukana: sitoumus odottaa / vahvistettu (vain jos pvm olemassa) / muuten ei tietoa', () => {
-    expect(kys(tmPolunTila({}, { sitoumusOdottaa: true }), 'onko_mukana').vastaus).toBe('sitoumus_odottaa');
-    expect(kys(tmPolunTila({ idp_sitoumus_pvm: '2026-10-02' }, { sitoumusOdottaa: false }), 'onko_mukana')).toMatchObject({ vastaus: 'sitoumus_vahvistettu', pvm: '2026-10-02' });
-    expect(kys(tmPolunTila({}, { sitoumusOdottaa: false }), 'onko_mukana').tieto).toBe(false);
+  it('Onko mukana: valinta tehty (ctx.valintaTehty tai pvm olemassa) / muuten ei tietoa; vahvistusvaihetta ei ole', () => {
+    expect(kys(tmPolunTila({}, { valintaTehty: true }), 'onko_mukana').vastaus).toBe('valinta_tehty');
     expect(kys(tmPolunTila({}, {}), 'onko_mukana').tieto).toBe(false);
   });
 });

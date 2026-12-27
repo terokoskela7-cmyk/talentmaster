@@ -18,9 +18,9 @@ function ymp(db) {
   const win = { _db: db, TM_P7_JAKSO: require('../lib/tm_p7_jakso.js'), TM_IDP_PELAAJA_DOK: D, _auth: null, _p7Tavoite: null, _p7Sitoumus: null };
   const c = Object.assign({}, I, { console, Promise, JSON, Object, Array, String, Date, Number, Error, window: win, _ladattu: { idp: false }, _pelaaja: { id: 'p1', seuraId: 's1' }, idpKausivuosi: () => VUOSI, _p7IdpVarmista: () => Promise.resolve(true),
     _tab: 'x', _sc: 'main', draw() {}, localStorage: { setItem() {} }, alert() {}, T: (x) => x, document: { getElementById: () => ({ value: 'teksti' }) },   // kohta 9: tyhjää ei tallenneta
-    _p7SitoumusRekisteri: () => ({ rekisteri: 'a' }), _p7FokusNimi: () => 'Kiihdytys', _p7JaksoAlkoi: () => '2027-01-01', _p7Vanhentunut: () => false, _p7Tavoite: null });
+    _isDemoUser: false, _p7Verkossa: () => true, _p7Aikaraja: (x) => x, _p7EiYhteyttaVirhe: () => new Error('x'), _p7FokusNimi: () => 'Kiihdytys', _p7JaksoAlkoi: () => '2027-01-01', _p7Vanhentunut: () => false, _p7Tavoite: null });
   vm.createContext(c);
-  vm.runInContext(viipale('async function _p7LataaTavoite') + viipale('async function _tallennaSitoumus') + '\nthis.lataa = _p7LataaTavoite; this.sit = _tallennaSitoumus;', c);
+  vm.runInContext(viipale('async function _p7LataaTavoite') + viipale('async function _p7JvKirjoita') + '\nthis.lataa = _p7LataaTavoite; this.sit = (x) => _p7JvKirjoita(x, true);', c);
   return { c, win };
 }
 function laskuri(db) { const lue = []; const alku = db.collection; db.collection = (p) => { const r = alku(p); return r; }; return lue; }
@@ -56,22 +56,22 @@ describe('P7 _p7LataaTavoite', () => {
   });
 });
 
-describe('P7 _tallennaSitoumus', () => {
+describe('P7 _p7JvKirjoita (jakson valinnan kirjoitus)', () => {
   it('lippu pois (peruutus): vain idp_kausi (kuten ennen), ei idp_pelaaja:a', async () => {
     D.LIPPU.kirjoitus = false;
-    const { db, D: docs } = fakeDb({ [PK]: {} }); const { c } = ymp(db); await c.sit();
+    const { db, D: docs } = fakeDb({ [PK]: {} }); const { c } = ymp(db); await c.sit({ rekisteri: 'a' });
     expect(docs.get(PK + '/idp_kausi/' + VUOSI).pelaaja_sitoumus.rekisteri).toBe('a'); expect([...docs.keys()].some((k) => /idp_pelaaja/.test(k))).toBe(false);
   });
   it('lippu päällä: idp_kausi + idp_pelaaja samassa batchissa; idp_pelaaja:n tavoitteet säilyvät', async () => {
     D.LIPPU.kirjoitus = true;
-    const { db, D: docs, loki } = fakeDb({ [PK]: {}, [PK + '/idp_pelaaja/' + VUOSI]: { tavoitteet: [{ status: 'aktiivinen' }] } }); const { c } = ymp(db); await c.sit();
+    const { db, D: docs, loki } = fakeDb({ [PK]: {}, [PK + '/idp_pelaaja/' + VUOSI]: { tavoitteet: [{ status: 'aktiivinen' }] } }); const { c } = ymp(db); await c.sit({ rekisteri: 'a' });
     expect(docs.get(PK + '/idp_kausi/' + VUOSI).pelaaja_sitoumus.rekisteri).toBe('a'); const p = docs.get(PK + '/idp_pelaaja/' + VUOSI);
     expect(p.pelaaja_sitoumus.rekisteri).toBe('a'); expect(p.tavoitteet).toEqual([{ status: 'aktiivinen' }]); expect(loki.commits).toBe(1);
   });
   it('lippu päällä, Rules v3.71 puuttuu (permission-denied batchissa) → sitoumus tallentuu idp_kausi:in', async () => {
     D.LIPPU.kirjoitus = true; const { db, D: docs } = fakeDb({ [PK]: {} }); const alkuB = db.batch; let n = 0;
     db.batch = () => { const b = alkuB(); const c0 = b.commit; b.commit = async () => { if (n++ === 0) throw Object.assign(new Error('x'), { code: 'permission-denied' }); return c0(); }; return b; };
-    const { c } = ymp(db); await c.sit(); expect(docs.get(PK + '/idp_kausi/' + VUOSI).pelaaja_sitoumus.rekisteri).toBe('a');
+    const { c } = ymp(db); await c.sit({ rekisteri: 'a' }); expect(docs.get(PK + '/idp_kausi/' + VUOSI).pelaaja_sitoumus.rekisteri).toBe('a');
   });
 });
 

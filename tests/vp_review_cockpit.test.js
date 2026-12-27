@@ -101,17 +101,17 @@ describe('review-tagit — kuratoitu sanasto + sanitointi (ei vapaita tageja)', 
 
 describe('_vpCockpitLiput — vakavuusjärjestys (turvallisuus → elinkaari), ≤2 näkyy', () => {
   it('Valmius <40 = turvallisuuslippu ENSIN (punainen)', () => {
-    const l = A._vpCockpitLiput({ flei_viimeisin: 38 }, { sitoumusOdottaa: true, itsearvioEro: 2 });
+    const l = A._vpCockpitLiput({ flei_viimeisin: 38 }, { itsearvioEro: 2 });
     expect(l[0].key).toBe('valmius'); expect(l[0].vari).toBe('red');
-    expect(l.map(x => x.key)).toEqual(['valmius', 'sitoumus', 'itsearvio']);
+    expect(l.map(x => x.key)).toEqual(['valmius', 'itsearvio']);
   });
   it('itsearvioEro < 1.5 → ei itsearviolippua', () => {
-    const l = A._vpCockpitLiput({ flei_viimeisin: 70 }, { sitoumusOdottaa: false, itsearvioEro: 1.0 });
+    const l = A._vpCockpitLiput({ flei_viimeisin: 70 }, { itsearvioEro: 1.0 });
     expect(l.length).toBe(0);
   });
   it('valmius ≥40 → ei turvallisuuslippua', () => {
-    const l = A._vpCockpitLiput({ flei_viimeisin: 55 }, { sitoumusOdottaa: true, itsearvioEro: null });
-    expect(l.map(x => x.key)).toEqual(['sitoumus']);
+    const l = A._vpCockpitLiput({ flei_viimeisin: 55 }, { itsearvioEro: null });
+    expect(l.map(x => x.key)).toEqual([]);
   });
 });
 

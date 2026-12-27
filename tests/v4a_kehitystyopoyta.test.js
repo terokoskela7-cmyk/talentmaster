@@ -81,9 +81,10 @@ describe('Tilakone (tm_aloita_jakso.tmJaksoTila) — kuusi tilaa johdetaan, ei t
     expect(k).toMatchObject({ tila: 'kaynnissa', ensisijainen: { avain: 'havainto', teksti: 'Merkitse havainto' }, rivitila: { teksti: 'Jakso käynnissä · vk 2/6', vk: { n: 2, yht: 6 } } });
     expect(k.valikko.map((m) => m.avain)).toEqual(['sulje', 'muokkaa', 'klippi', 'anna_valita']); expect(k.valikko.find((m) => m.avain === 'klippi').kaytettavissa).toBe(true);
   });
-  it('vahvistettu: sama kuin käynnissä, mutta 1. viikolla sitoumus (idp_sitoumus_pvm) puuttuu → rivitila kertoo; sitoumuksen jälkeen kaynnissa', () => {
-    expect(tila(P({ jaksofokus: JF() }))).toMatchObject({ tila: 'vahvistettu', ensisijainen: { avain: 'havainto' }, rivitila: { teksti: 'Jakso käynnissä · vk 1 · sitoumus odottaa' } });
-    expect(tila(P({ jaksofokus: JF(), idp_sitoumus_pvm: '2026-11-10T10:00:00.000Z' })).tila).toBe('kaynnissa'); expect(tila(P({ jaksofokus: JF(), idp_sitoumus_pvm: '2026-09-01T10:00:00.000Z' })).tila).toBe('vahvistettu');   // vanhan jakson sitoumus ei riitä
+  it('kaynnissa 1. viikolla: ei erillistä "vahvistettu"-tilaa eikä "sitoumus odottaa" -tekstiä — sitoumuksen puuttuminen ei vaikuta tilaan (ALOITUSSIVU B)', () => {
+    expect(tila(P({ jaksofokus: JF() }))).toMatchObject({ tila: 'kaynnissa', ensisijainen: { avain: 'havainto' } });
+    expect(tila(P({ jaksofokus: JF() })).rivitila.teksti).not.toMatch(/odottaa|lupaus|sitoumus/i);
+    expect(tila(P({ jaksofokus: JF(), idp_sitoumus_pvm: '2026-11-10T10:00:00.000Z' })).tila).toBe('kaynnissa'); expect(tila(P({ jaksofokus: JF(), idp_sitoumus_pvm: '2026-09-01T10:00:00.000Z' })).tila).toBe('kaynnissa');
   });
   it('paattynyt: alkoi + kesto_vk × 7 pv < nyt → "Tee jakson yhteenveto", valikko Jatka jaksoa 2 vk · Syvennä (V4b-2: käytettävissä); amber', () => {
     const p = tila(P({ jaksofokus: JF({ alkoi: '2026-09-01T08:00:00.000Z', kesto_vk: 4 }) })); expect(p).toMatchObject({ tila: 'paattynyt', ensisijainen: { avain: 'sulje' }, rivitila: { savy: 'amber' } });
@@ -117,7 +118,7 @@ describe('Kehys (lib/tm_kehitystyopoyta.js)', () => {
   const x = (lisa) => Object.assign({ pid: 'topias', nimi: 'Topias K.', joukkue: 'KPV U13', ikavaihe: 'Rakentaja', phv: 'LAH', tila: tila(P({ jaksofokus: JF() })), edellinen: 'a', seuraava: 'b', jarj: { n: 2, yht: 20 }, valilehti: 'tanaan', tanaanHTML: '<i data-t>T</i>', ladattu: { polku: false, naytto: false } }, lisa);
   it('otsikkorivi: ‹ › · nimi · joukkue · ikävaihe · PHV · jakson tila · ensisijainen nappi · ⋯ valikko · Pelaajan silmin · sulje; sticky (ei vieri pois)', () => {
     const h = KT.tmKtKehysHTML(x(), o);
-    for (const a of ['data-kt-edellinen', 'data-kt-seuraava', '<h1 class="kt-nimi">Topias K.</h1>', 'KPV U13 · Rakentaja', 'PHV', 'LAH', 'data-kt-rivitila="vahvistettu"', 'data-kt-ensisijainen="havainto"', 'class="kt-valikko"', 'data-kt-silmin', 'data-kt-sulje', '2/20']) expect(h, a).toContain(a);
+    for (const a of ['data-kt-edellinen', 'data-kt-seuraava', '<h1 class="kt-nimi">Topias K.</h1>', 'KPV U13 · Rakentaja', 'PHV', 'LAH', 'data-kt-rivitila="kaynnissa"', 'data-kt-ensisijainen="havainto"', 'class="kt-valikko"', 'data-kt-silmin', 'data-kt-sulje', '2/20']) expect(h, a).toContain(a);
     expect(KT.tmKtCss()).toMatch(/\.kt-ot\{position:sticky;top:0/); expect(h).toContain("onclick=\"toimi('topias','havainto')\"");
   });
   it('‹ › listan reunoilla pois käytöstä (ei kiertoa); tmKtJarjestys; ikävaihe nimeltä', () => {
@@ -202,7 +203,7 @@ for (const sov of ['Master', 'VP']) {
     });
     it('LIPPU PÄÄLLÄ + suora URL: näkymä avautuu oikeustarkistuksen jälkeen (otsikkorivi, Tänään); Firestore-lukuja 0 (pelaaja listan välimuistista, liput 1 luku); Polku/Näyttö 0 latausta ennen avaamista', async () => {
       const e = ymp(sov, { pelaajat: PEL(), hash: '#pelaaja/b/tanaan' }); await e._ktKaynnistaOdota; await e.sb._ktKaynnista(); await lopeta();
-      expect(e.sb.window._ktLippu).toBe(true); expect(e.M.dom.nakyma).toContain('data-kt-pid="b"'); expect(e.M.dom.nakyma).toContain('Bertta'); expect(e.M.dom.nakyma).toContain('data-kt-valilehti-nyt="tanaan"'); expect(e.M.dom.nakyma).toContain('data-kt-tila="vahvistettu"');
+      expect(e.sb.window._ktLippu).toBe(true); expect(e.M.dom.nakyma).toContain('data-kt-pid="b"'); expect(e.M.dom.nakyma).toContain('Bertta'); expect(e.M.dom.nakyma).toContain('data-kt-valilehti-nyt="tanaan"'); expect(e.M.dom.nakyma).toContain('data-kt-tila="kaynnissa"');
       expect(e.log.dbLuvut).toBe(0); expect(e.log.liputLuvut).toBe(1); expect(e.log.polku).toBe(0); expect(e.log.nayttoMonta).toBe(0); expect(e.M.dom.nakyma).toMatch(/data-kt-sivu="polku" data-ladattu="0" hidden/); expect(e.M.dom.overflow).toBe('hidden');
     });
     it('välilehden vaihto Polkuun: sisältö ladataan vasta nyt (kerran); Näyttö edelleen 0; Takaisin → näkymä pois ja vieritys palaa', async () => {
@@ -224,7 +225,7 @@ for (const sov of ['Master', 'VP']) {
       expect(e.log.toimi).toEqual(sov === 'Master' ? [['aloitaM', 'c'], ['kvkM', 'c', false], ['kvkM', 'c', true]] : [['aloitaV', 'c'], ['kvkV', 'c', false], ['kvkV', 'c', true]]);   // V4b-2: Sulje jakso / Anna pelaajan valita → kevyt katselmus
     });
     it('otsikkorivi seuraa tilakonetta (6 tilaa samalla funktiolla kuin J4): ei_jaksoa / kaynnissa / valittavana → data-kt-tila', async () => {
-      for (const [pid, tilaNimi] of [['a', 'ei_jaksoa'], ['b', 'vahvistettu'], ['c', 'valittavana']]) { const e = ymp(sov, { pelaajat: PEL(), hash: '#pelaaja/' + pid + '/tanaan' }); await e.sb._ktKaynnista(); await lopeta(); expect(e.M.dom.nakyma, pid).toContain('data-kt-tila="' + tilaNimi + '"'); }
+      for (const [pid, tilaNimi] of [['a', 'ei_jaksoa'], ['b', 'kaynnissa'], ['c', 'valittavana']]) { const e = ymp(sov, { pelaajat: PEL(), hash: '#pelaaja/' + pid + '/tanaan' }); await e.sb._ktKaynnista(); await lopeta(); expect(e.M.dom.nakyma, pid).toContain('data-kt-tila="' + tilaNimi + '"'); }
     });
   });
 }

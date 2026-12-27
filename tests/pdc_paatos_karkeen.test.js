@@ -39,8 +39,6 @@ function funktio(tunniste) {
   throw new Error('sulkuja ei saatu tasan: ' + tunniste);
 }
 
-/** _rvcSitoumusOdottaa kopioituna lähteestä (sama logiikka kuin VP:ssä). */
-const RUNKO_SITOUMUS = funktio('function _rvcSitoumusOdottaa(p) {');
 
 /** Aja _pdcPaatos lähteestä puretulla rungolla, kanoniset libit oikeina. */
 function paatos(p, nyt) {
@@ -58,7 +56,7 @@ function paatos(p, nyt) {
     window: { TM_SEURAAVA_ASKEL: { tmSeuraavaAskel: (p, o) => SEURAAVA_ASKEL.tmSeuraavaAskel(p, Object.assign({}, o, { deps: LIBIT })) } },
   };
   const nimet = Object.keys(ymparisto);
-  const koodi = RUNKO_SITOUMUS + '\n'
+  const koodi = ''
     + runko.replace(/^window\./, 'var _fn = ') + '\n'
     + 'return _fn(_p, _nyt);';
   // eslint-disable-next-line no-new-func
@@ -104,15 +102,6 @@ describe('PDC P2 · päätösfunktio — prioriteetti ja tila', () => {
       _idpTavoite: { luotu: iso(NYT - 200 * PV), status: 'aktiivinen' },
     }), NYT);
     expect(d.avain).toBe('idp_jumissa');
-    expect(d.tila).toBe('toimenpide');
-  });
-
-  it('4. sitoumus odottaa vahvistusta (kun review + tavoite kunnossa)', () => {
-    const d = paatos(puhdas({
-      idp_sitoumus_pvm: iso(NYT - 3 * PV),
-      idp_sitoumus_vahv_jakso: null,           // eri kuin jaksofokus.alkoi → odottaa
-    }), NYT);
-    expect(d.avain).toBe('sitoumus');
     expect(d.tila).toBe('toimenpide');
   });
 
@@ -307,7 +296,7 @@ describe('PDC P2 · sijainti ja lukot lähteessä', () => {
     expect(runko).toMatch(/TM_SEURAAVA_ASKEL[\s\S]*tmSeuraavaAskel\(/);
     expect(runko).not.toMatch(/laskeReviewKadenssi\(|idpJumissa\(|_rvcSitoumusOdottaa\(/);
     const LIB = readFileSync(join(juuri, 'lib/tm_seuraava_askel.js'), 'utf8');
-    for (const nimi of ['laskeReviewKadenssi', 'idpJumissa', '_rvcSitoumusOdottaa', 'tmJfUmpeutunut', 'tmPhvKuormaTila']) expect(LIB, nimi).toContain(nimi);
+    for (const nimi of ['laskeReviewKadenssi', 'idpJumissa', 'tmJfUmpeutunut', 'tmPhvKuormaTila']) expect(LIB, nimi).toContain(nimi);
   });
 
   it('TERMILUKKO: käyttäjästringeissä "kehityskeskustelu", EI "Review" eikä "Katselmus"', () => {
