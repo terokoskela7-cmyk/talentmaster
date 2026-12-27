@@ -89,6 +89,7 @@ function onAllowlist(url) {
   if (url.indexOf('/lib/tm_klippi_perhe.js') !== -1) return true;   // R6.4 PR 2: Valmentajalta klippi / Katsokaa yhdessä
   if (url.indexOf('/lib/tm_kentta.js') !== -1) return true;   // K0: Kenttä-komponentti
   if (url.indexOf('/lib/tm_viikon_osa.js') !== -1) return true;   // K1b/4: viikon osa (Tämän viikon fokus) pelaajan Viikko-kortilla
+  if (url.indexOf('/lib/tm_pelaajatekstit') !== -1) return true;   // pelaajatekstit (sv-erä 115): ydinasioiden omat tekstit + data
   if (url.indexOf('/lib/tm_kentta_spec.js') !== -1) return true;   // C: pelaajan kenttäpiirros valmentajan asettamasta alueesta
   if (/\/lib\/tm_(liput|kielletyt|tukitavoitteet|joukkuejakso|taman_tueksi|tanaan_kentta|viikkokatsaus)\.js/.test(url)) return true;   // K1: Kenttä-näkymän libit (versioituja)
   if (url.indexOf('/lib/tm_reitin_valinta.js') !== -1) return true;   // K3: pelaaja valitsee seuraavan reitin (versioitu)

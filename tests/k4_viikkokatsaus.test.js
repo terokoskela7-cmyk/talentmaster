@@ -166,7 +166,7 @@ function ymp({ p = P(), tanaan = SU, demo = false, stage = '2_rakentaja', olemas
   sb.window = sb; sb.document = { getElementById: (id) => (id === 'p7VkKortti' ? { replaceWith: (n) => log.korvattu.push(n.html) } : null), createElement: () => ({ set innerHTML(v) { this.firstChild = { html: v }; } }) };
   vm.createContext(sb);
   const alustus = /^window\._p7Vk = \{[^\n]*\};/m.exec(SRC); expect(alustus, 'window._p7Vk alustus').toBeTruthy();
-  vm.runInContext([alustus[0], 'function _p7K1T(k) { const v = T(k); return (v === \'pelaaja.\' + k) ? k : v; }'].concat(['function _p7Kieli(', 'function _p7KaanonNaytto(', 'function _p7KaanonFn(', 'function _p7TtSv(', 'function _p7KonseptiNimi(', 'function _p7TaitoNimi(', 'function _p7K3Lisa(', 'async function _p7VkLataa(', 'function _p7VkHTML(', 'function _p7VkPiirra(', 'function _p7VkValitse(', 'function _p7VkLause(', 'async function _p7VkTallenna('].map(pura)).join(';\n')
+  vm.runInContext([alustus[0], 'function _p7K1T(k) { const v = T(k); return (v === \'pelaaja.\' + k) ? k : v; }'].concat(['function _p7Kieli(', 'function _p7KaanonNaytto(', 'function _p7KaanonFn(', 'function _p7PtFn(', 'function _p7TtSv(', 'function _p7KonseptiNimi(', 'function _p7TaitoNimi(', 'function _p7K3Lisa(', 'async function _p7VkLataa(', 'function _p7VkHTML(', 'function _p7VkPiirra(', 'function _p7VkValitse(', 'function _p7VkLause(', 'async function _p7VkTallenna('].map(pura)).join(';\n')
     + ';\nthis._p7VkLataa=_p7VkLataa;this._p7VkHTML=_p7VkHTML;this._p7VkPiirra=_p7VkPiirra;this._p7VkValitse=_p7VkValitse;this._p7VkLause=_p7VkLause;this._p7VkTallenna=_p7VkTallenna;', sb);
   return { sb, log };
 }
