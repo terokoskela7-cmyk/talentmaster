@@ -97,7 +97,7 @@ describe('tmVkPaatos — jakson päätöskortti', () => {
     const hist = [SULJETTU({ lause: 'Vanha lause', konsepti_nimi: 'Vanha' }), SULJETTU({ lause: 'Uusin lause' })];
     expect(V.tmVkPaatos(P({ jaksofokus: null, jaksofokus_historia: hist }), { tanaan: KE }).lause).toBe('Uusin lause');
     expect(V.tmVkPaatos(P({ jaksofokus: JAKSO(), jaksofokus_historia: hist }), { tanaan: KE })).toBeNull();   // uusi jakso käynnissä
-    const umpi = JAKSO({ alkoi: new Date(2026, 9, 1).toISOString(), kesto_vk: 4 }); expect(V.tmVkPaatos(P({ jaksofokus: umpi, jaksofokus_historia: hist }), { tanaan: KE })).toEqual({ tila: 'ei_lausetta', nimi: 'Kuljettaminen', lause: null });
+    const umpi = JAKSO({ alkoi: new Date(2026, 9, 12).toISOString(), kesto_vk: 4 }); expect(V.tmVkPaatos(P({ jaksofokus: umpi, jaksofokus_historia: hist }), { tanaan: KE })).toEqual({ tila: 'ei_lausetta', nimi: 'Kuljettaminen', lause: null });   // päättyi 9.11. → 2 pv sitten
     expect(V.tmVkPaatos(P({ jaksofokus: null }), { tanaan: KE })).toBeNull(); expect(V.tmVkPaatos(P({ jaksofokus: null, jaksofokus_historia: [] }), { tanaan: KE })).toBeNull();
     expect(V.tmVkPaatos(P({ jaksofokus: { konsepti_nimi: 'Valittavana', tila: 'valittavana' }, jaksofokus_historia: hist }), { tanaan: KE }).lause).toBe('Uusin lause');   // K3-valinta kesken → kortti jää
   });
@@ -166,7 +166,7 @@ function ymp({ p = P(), tanaan = SU, demo = false, stage = '2_rakentaja', olemas
   sb.window = sb; sb.document = { getElementById: (id) => (id === 'p7VkKortti' ? { replaceWith: (n) => log.korvattu.push(n.html) } : null), createElement: () => ({ set innerHTML(v) { this.firstChild = { html: v }; } }) };
   vm.createContext(sb);
   const alustus = /^window\._p7Vk = \{[^\n]*\};/m.exec(SRC); expect(alustus, 'window._p7Vk alustus').toBeTruthy();
-  vm.runInContext([alustus[0], 'function _p7K1T(k) { const v = T(k); return (v === \'pelaaja.\' + k) ? k : v; }'].concat(['function _p7Kieli(', 'function _p7TtSv(', 'function _p7KonseptiNimi(', 'function _p7TaitoNimi(', 'function _p7K3Lisa(', 'async function _p7VkLataa(', 'function _p7VkHTML(', 'function _p7VkPiirra(', 'function _p7VkValitse(', 'function _p7VkLause(', 'async function _p7VkTallenna('].map(pura)).join(';\n')
+  vm.runInContext([alustus[0], 'function _p7K1T(k) { const v = T(k); return (v === \'pelaaja.\' + k) ? k : v; }'].concat(['function _p7Kieli(', 'function _p7KaanonNaytto(', 'function _p7KaanonFn(', 'function _p7TtSv(', 'function _p7KonseptiNimi(', 'function _p7TaitoNimi(', 'function _p7K3Lisa(', 'async function _p7VkLataa(', 'function _p7VkHTML(', 'function _p7VkPiirra(', 'function _p7VkValitse(', 'function _p7VkLause(', 'async function _p7VkTallenna('].map(pura)).join(';\n')
     + ';\nthis._p7VkLataa=_p7VkLataa;this._p7VkHTML=_p7VkHTML;this._p7VkPiirra=_p7VkPiirra;this._p7VkValitse=_p7VkValitse;this._p7VkLause=_p7VkLause;this._p7VkTallenna=_p7VkTallenna;', sb);
   return { sb, log };
 }
@@ -213,13 +213,13 @@ describe('Pelaaja_v7 — sunnuntain viikkokatsaus', () => {
     const t = ymp({ kirjoitusVirhe: 'permission-denied', kirjoitusJalkeenOlemassa: true }); nayta(t); await lopeta(); await lopeta(); nayta(t); t.sb._p7VkValitse('A', 'usein'); await t.sb._p7VkTallenna(); expect(t.log.virheet).toEqual([]); expect(t.sb._p7Vk.tila).toBe('vastattu'); expect(nayta(t)).toBe('');
   });
   it('JAKSO PÄÄTTYNYT: päätöskortti (lause / ei lausetta) ilman nappia; ei lukuja; Leikkijälle ei (K5)', () => {
-    const hist = [{ konsepti_nimi: 'Kuljettaminen', sulkutapa: 'suljettu', lause: 'Hienoa menoa' }];
+    const hist = [{ konsepti_nimi: 'Kuljettaminen', sulkutapa: 'suljettu', lause: 'Hienoa menoa', paattyi: '2026-11-08' }];
     const e = ymp({ p: P({ jaksofokus: null, jaksofokus_historia: hist }), tanaan: KE }); const h = nayta(e); expect(h).toContain('Hyvä jakso'); expect(h).toContain('Hienoa menoa'); expect(h).not.toMatch(/<button/); expect(e.log.luvut).toEqual([]);
-    expect(nayta(ymp({ p: P({ jaksofokus: null, jaksofokus_historia: [{ konsepti_nimi: 'Kuljettaminen' }] }), tanaan: KE }))).toContain('Hyvä jakso, Kuljettaminen tehty');
+    expect(nayta(ymp({ p: P({ jaksofokus: null, jaksofokus_historia: [{ konsepti_nimi: 'Kuljettaminen', paattyi: '2026-11-08' }] }), tanaan: KE }))).toContain('Hyvä jakso, Kuljettaminen tehty');
     expect(nayta(ymp({ p: P({ jaksofokus: null, jaksofokus_historia: hist }), tanaan: KE, stage: '1_leikkija' }))).toBe('');
   });
   it('lähdetaso: kortti rA1Kentta-näkymän kärjessä (ennen Kenttä-osiota), skripti ladataan ?v=2 (K3-bumppi), SW-allowlist + cache; K4-lohkossa ei kirjaukset-polkua eikä _tmKirjaa-kutsua; rA1() ei sisällä K4:ää', () => {
-    const i = SRC.indexOf('${_p7VkHTML(x, jf, tanaan, o)}'), j = SRC.indexOf('${K.tmTanaanKenttaHTML('); expect(i).toBeGreaterThan(-1); expect(i).toBeLessThan(j);
+    const i = SRC.indexOf('${_p7VkHTML(x, jf, tanaan, o)}'), j = SRC.indexOf('K.tmTanaanKenttaHTML(x,'); expect(i).toBeGreaterThan(-1); expect(i).toBeLessThan(j);
     expect(SRC).toContain('<script src="lib/tm_viikkokatsaus.js"></script>');
     const sw = lue('sw_pelaaja.js'); expect(sw).toContain('viikkokatsaus)\\.js'); expect(sw).toMatch(/const CACHE = 'tm-pelaaja-dev'/);
     const blokki = SRC.slice(SRC.indexOf('═══ K4 — sunnuntain viikkokatsaus'), SRC.indexOf('function rA1Kentta() {')); expect(blokki.length).toBeGreaterThan(500);

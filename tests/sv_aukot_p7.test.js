@@ -149,9 +149,9 @@ describe('kohta 8 (PM 28.10.): taidon nimi taksonomian nimi_sv:stä, tuntematon 
   });
   it('P7: näyttöpaikat kääntävät, TALLENNETTAVA fokus_nimi ei (Firestoreen ei ruotsia)', () => {
     expect(P7).toContain('<script src="lib/tm_taito_nimi.js"></script>'); expect(lue('sw_pelaaja.js')).toContain("'/lib/tm_taito_nimi.js'");
-    for (const s of ["idpPelaajaKaari(t, { t: _p7K1T, taitoNimi: _p7TaitoNimi })", "idpPelaajaKonsepti(t, { t: _p7K1T, taitoNimi: _p7TaitoNimi })", 'var pikaFokus = _p7TaitoNimi(', 'kausitavoite: _p7TaitoNimi(', 'esc(_p7TaitoNimi(sit.fokus_nimi))']) expect(P7, s).toContain(s);
+    for (const s of ["idpPelaajaKaari(t, { t: _p7K1T, taitoNimi: _p7TaitoNimi })", "idpPelaajaKonsepti(t, { t: _p7K1T, taitoNimi: _p7TaitoNimi })", 'var pikaFokus = _p7TaitoNimi(', 'kausitavoite: _p7TaitoNimi(', 'kausi: fi ? kausi : _p7TaitoNimi(kausi)']) expect(P7, s).toContain(s);
     const i = P7.indexOf('function _p7FokusNimi()'), f = P7.slice(i, P7.indexOf('\n}', i));
-    expect(f).not.toMatch(/_p7TaitoNimi|_p7KonseptiNimi/); expect(P7).toContain('fokus_nimi: _p7FokusNimi(),');
+    expect(f).not.toMatch(/_p7TaitoNimi|_p7KonseptiNimi/); expect(f).toContain('_p7SitKortti(true)'); expect(P7).toContain('fokus_nimi: _p7FokusNimi(),');   // uusi jakso: tallennettava = fi-nimi (sanasto), näyttö kääntää
   });
 });
 
@@ -167,13 +167,13 @@ describe('kohta 9 (PM 28.10.): konseptin nimi kirjaston sv:stä avaimella Tänä
   it('Minä (tmMinaTavoiteRivit) ja jakson päätös (tmVkPaatos) välittävät konseptiNimen', () => {
     const r = TK.tmMinaTavoiteRivit(p, { tanaan: '2026-10-28', konseptiNimi: (a) => '§SV§' + a }, { t: (k) => (TK.FI[k] || k) });
     expect(r.nyt).toContain('§SV§y_h4'); expect(r.nytHTML).toContain('§SV§y_h4');
-    const loppu = { jaksofokus: null, jaksofokus_historia: [{ konsepti_avain: 'y_h4', konsepti_nimi: 'HARHAUTTAMINEN', lause: '' }] };
+    const loppu = { jaksofokus: null, jaksofokus_historia: [{ konsepti_avain: 'y_h4', konsepti_nimi: 'HARHAUTTAMINEN', lause: '', paattyi: '2026-11-28' }] };
     expect(VK.tmVkPaatos(loppu, { tanaan: '2026-12-01', konseptiNimi: (a) => '§SV§' + a }).nimi).toBe('§SV§y_h4');
     expect(VK.tmVkPaatos(loppu, { tanaan: '2026-12-01' }).nimi).toBe('HARHAUTTAMINEN');
   });
   it('P7 _p7KonseptiNimi (29.10.): sv-tilassa SAMA lähde kuin Kehitystyöpöytä (sn_y_h4, tm_lib_i18n); seuran oma avain / fi → tallennettu', () => {
     const sb = { console: { log() {}, warn() {}, error() {} } }; sb.window = sb; vm.createContext(sb);
-    vm.runInContext(lue('lib/tm_teknistaktiset_sv.js'), sb); vm.runInContext(lue('lib/tm_lib_i18n.js'), sb);
+    vm.runInContext(lue('lib/tm_teknistaktiset_sv.js'), sb); vm.runInContext(lue('lib/tm_lib_i18n.js'), sb); vm.runInContext(lue('lib/tm_sanasto.js'), sb); vm.runInContext(lue('lib/tm_p7_jakso.js'), sb);
     const pala = (n) => { const i = P7.indexOf('function ' + n + '('); let d = 0, j = P7.indexOf('{', i); for (; j < P7.length; j++) { if (P7[j] === '{') d++; else if (P7[j] === '}' && --d === 0) break; } return P7.slice(i, j + 1); };
     vm.runInContext("var KIELI = 'sv'; function _p7Kieli() { return KIELI; }\n" + pala('_p7TtSv') + '\n' + pala('_p7KonseptiNimi'), sb);
     const sv = vm.runInContext("tmLibT('sn_y_h4', 'sv')", sb); expect(sv).toBeTruthy(); expect(sv).not.toBe(vm.runInContext("TM_TT_SV['y_h4.nimi']", sb));   // KTP:n nimi, ei kirjaston pitkä nimi
@@ -183,10 +183,11 @@ describe('kohta 9 (PM 28.10.): konseptin nimi kirjaston sv:stä avaimella Tänä
     expect(vm.runInContext("_p7KonseptiNimi('Y-H4', 'HARHAUTTAMINEN')", sb)).toBe(sv);
     expect(vm.runInContext("_p7KonseptiNimi('seuran_oma', 'Oma konsepti')", sb)).toBe('Oma konsepti');
     expect(vm.runInContext("_p7KonseptiNimi(null, 'Oma konsepti')", sb)).toBe('Oma konsepti');
-    vm.runInContext("KIELI = 'fi'", sb); expect(vm.runInContext("_p7KonseptiNimi('y_h4', 'HARHAUTTAMINEN')", sb)).toBe('HARHAUTTAMINEN');
+    vm.runInContext("KIELI = 'fi'", sb); expect(vm.runInContext("_p7KonseptiNimi('y_h4', 'HARHAUTTAMINEN')", sb)).toBe('Harhauttaminen');   // uusi jakso kohta 2: fi-nimi sanastosta (ei kokonaan isoilla)
+    expect(vm.runInContext("_p7KonseptiNimi('seuran_oma', 'OMA KONSEPTI')", sb)).toBe('Oma konsepti'); expect(vm.runInContext("_p7KonseptiNimi('y_h1', 'x')", sb)).toBe('1. kosketus');
   });
   it('P7-kytkennät: Tänään (tila + päätös), Minä, sitoumus', () => {
-    for (const s of ['K.tmTanaanTila(_pelaaja, { tanaan, konseptiNimi: _p7KonseptiNimi })', 'K4.tmVkPaatos(_pelaaja, { tanaan, konseptiNimi: _p7KonseptiNimi })', 'konseptiNimi: _p7KonseptiNimi, tanaan: _paivaIso()', '_p7KonseptiNimi(d.jaksofokus.konsepti_avain, d.jaksofokus.konsepti_nimi)']) expect(P7, s).toContain(s);
+    for (const s of ["K.tmTanaanTila(_pelaaja, { tanaan, konseptiNimi: _p7KonseptiNimi, alkamaton: 'piilota' })", 'K4.tmVkPaatos(_pelaaja, { tanaan, konseptiNimi: _p7KonseptiNimi })', 'konseptiNimi: _p7KonseptiNimi, tanaan: _paivaIso()', ': _p7KonseptiNimi }) : { aihe: null']) expect(P7, s).toContain(s);
   });
 });
 
@@ -194,7 +195,7 @@ describe('P7 viimeiset sv (PM 29.10.): ydinasiat, vahvuus ja tukiosa samoilla ha
   const pala = (n) => { const i = P7.indexOf('function ' + n + '('); expect(i, n).toBeGreaterThan(-1); let d = 0, j = P7.indexOf('{', i); for (; j < P7.length; j++) { if (P7[j] === '{') d++; else if (P7[j] === '}' && --d === 0) break; } return P7.slice(i, j + 1); };
   const hiekka = (kieli) => {
     const sb = { console: { log() {}, warn() {}, error() {} } }; sb.window = sb; vm.createContext(sb);
-    ['lib/tm_teknistaktiset.js', 'lib/tm_teknistaktiset_sv.js', 'lib/tm_tt_sv_valinta.js', 'lib/tm_konsepti_resolve.js', 'lib/tm_lib_i18n.js', 'lib/tm_kielletyt.js', 'lib/tm_viikon_osa.js', 'lib/tm_tanaan_kentta.js', 'lib/tm_taito_nimi.js', 'lib/tm_tukitavoitteet.js', 'lib/tm_kotiharjoitteet.js', 'lib/tm_taman_tueksi.js'].forEach((f) => vm.runInContext(lue(f), sb));
+    ['lib/tm_teknistaktiset.js', 'lib/tm_teknistaktiset_sv.js', 'lib/tm_tt_sv_valinta.js', 'lib/tm_konsepti_resolve.js', 'lib/tm_lib_i18n.js', 'lib/tm_kielletyt.js', 'lib/tm_viikon_osa.js', 'lib/tm_tanaan_kentta.js', 'lib/tm_taito_nimi.js', 'lib/tm_tukitavoitteet.js', 'lib/tm_kotiharjoitteet.js', 'lib/tm_taman_tueksi.js', 'lib/tm_sanasto.js', 'lib/tm_p7_jakso.js'].forEach((f) => vm.runInContext(lue(f), sb));
     vm.runInContext("var KIELI = '" + kieli + "'; function _p7Kieli() { return KIELI; }\n" + ['_p7TaitoNimi', '_p7TtSv', '_p7KonseptiNimi', '_p7KaanonNaytto', '_p7KaanonFn'].map(pala).join('\n'), sb);
     return sb;
   };
@@ -230,7 +231,7 @@ describe('P7 viimeiset sv (PM 29.10.): ydinasiat, vahvuus ja tukiosa samoilla ha
     expect(teksti(TT.tmTamanTueksiHTML(rv(null), { t: tK, nimiFn: () => { throw new Error('x'); } }))).toContain('Lyhyt syöttö');
   });
   it('P7-kytkennät: Tänään (osat, viikon fokus, vahvuus, Tämän tueksi) + Minä; tallennusolio käyttää yhä raakaa kaanonia', () => {
-    for (const s of ["K.tmTanaanOsat(jf, { kaanon: _p7KaanonFn() })", "K.tmTanaanOsat(jf, { kaanon: _p7KaanonFn(), max: 26 })", 'if (x.vahvuus) x.vahvuus = _p7TaitoNimi(x.vahvuus);', 'TU.tmTamanTueksiHTML(TU.tmTamanTueksiRivit(jf), Object.assign({ nimiFn: _p7TaitoNimi }, o))', "kaanon: _p7KaanonFn() }, { esc: esc, t: _p7K1T })"]) expect(P7, s).toContain(s);
+    for (const s of ["K.tmTanaanOsat(jf, { kaanon: _p7KaanonFn(), max: 26 })", 'if (x.vahvuus) x.vahvuus = _p7TaitoNimi(x.vahvuus);', 'TU.tmTamanTueksiHTML(TU.tmTamanTueksiRivit(jf), Object.assign({ nimiFn: _p7TaitoNimi }, o))', "kaanon: _p7KaanonFn() }, { esc: esc, t: _p7K1T })"]) expect(P7, s).toContain(s);
     expect(P7).toMatch(/K4\.tmVkTallennusolio\(_pelaaja, V\.valinnat, V\.lause, \{ tanaan: V\.pvm, kaanon: \(typeof tmKonseptiKaanon === 'function'\) \? tmKonseptiKaanon : null \}\)/);
     expect(P7).toContain('<script src="lib/tm_tt_sv_valinta.js"></script>'); expect(lue('sw_pelaaja.js')).toContain("'/lib/tm_tt_sv_valinta.js'");
     expect(P7.indexOf('lib/tm_tt_sv_valinta.js')).toBeGreaterThan(P7.indexOf('lib/tm_teknistaktiset_sv.js'));

@@ -15,9 +15,9 @@ const viipale = (a) => { const i = SRC.indexOf(a); if (i < 0) throw new Error('p
 const T = (o) => Object.assign({ status: 'aktiivinen', luotu: 'A', fokus: { nimi: 'Kiihdytys' }, tavoitearvo: 1.9, lahto: { arvo: 2.1 }, perustelu: { teksti: 'taso 2/5', pelilause: 'Pelissä tarvitaan' }, pelaajan_tavoite: 'Juoksen nopeammin' }, o || {});
 
 function ymp(db) {
-  const win = { _db: db, TM_IDP_PELAAJA_DOK: D, _auth: null, _p7Tavoite: null, _p7Sitoumus: null };
+  const win = { _db: db, TM_P7_JAKSO: require('../lib/tm_p7_jakso.js'), TM_IDP_PELAAJA_DOK: D, _auth: null, _p7Tavoite: null, _p7Sitoumus: null };
   const c = Object.assign({}, I, { console, Promise, JSON, Object, Array, String, Date, Number, Error, window: win, _ladattu: { idp: false }, _pelaaja: { id: 'p1', seuraId: 's1' }, idpKausivuosi: () => VUOSI, _p7IdpVarmista: () => Promise.resolve(true),
-    _tab: 'x', _sc: 'main', draw() {}, localStorage: { setItem() {} }, alert() {}, T: (x) => x, document: { getElementById: () => null },
+    _tab: 'x', _sc: 'main', draw() {}, localStorage: { setItem() {} }, alert() {}, T: (x) => x, document: { getElementById: () => ({ value: 'teksti' }) },   // kohta 9: tyhjää ei tallenneta
     _p7SitoumusRekisteri: () => ({ rekisteri: 'a' }), _p7FokusNimi: () => 'Kiihdytys', _p7JaksoAlkoi: () => '2027-01-01', _p7Vanhentunut: () => false, _p7Tavoite: null });
   vm.createContext(c);
   vm.runInContext(viipale('async function _p7LataaTavoite') + viipale('async function _tallennaSitoumus') + '\nthis.lataa = _p7LataaTavoite; this.sit = _tallennaSitoumus;', c);
