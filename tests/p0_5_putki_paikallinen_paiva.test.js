@@ -36,7 +36,7 @@ const PAIVA = Date.UTC(2026, 9, 4, 11, 0);
 const ymp = (utcMs, extra = {}) => {
   const sb = Object.assign({ Date: kello(utcMs), String, Array, Object, RegExp, Math, Promise, console: { warn() {} }, _streak: 0, _streakLastDate: null, draw() {} }, extra);
   vm.createContext(sb);
-  vm.runInContext([pura('function _laskeStreak('), pura('function _kirjausOnTreeni('), pura('function _treeniPaivaIdt('), pura('function _paivaIso('), pura('async function _lataaCStreak(')].join('\n')
+  vm.runInContext([pura('function _laskeStreak('), pura('function _kirjausOnTreeni('), pura('function _treeniPaivaIdt('), pura('function _paivaIso('), pura('function _hakuKirjaukset('), pura('async function _lataaCStreak(')].join('\n')
     + '\nthis.laske = _laskeStreak; this.treeni = _kirjausOnTreeni; this.idt = _treeniPaivaIdt; this.cstreak = _lataaCStreak; this.pi = _paivaIso;', sb);
   return sb;
 };

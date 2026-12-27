@@ -1408,7 +1408,7 @@ function _p7VkHTML(x, jf, tanaan, o) {
   const K4 = window.TM_VIIKKOKATSAUS; if (!K4 || !_pelaaja) return '';
   if (_stage === '1_leikkija') return '';   // Leikkijä tulee K5:ssä
   if (x.tila !== 'jakso' && x.tila !== 'sunnuntai') return K4.tmVkPaatosHTML(K4.tmVkPaatos(_pelaaja, { tanaan, konseptiNimi: _p7KonseptiNimi }), Object.assign({}, o, { lisaHTML: _p7K3Lisa(o) }));   // jakso päättynyt: "Hyvä jakso" + valmentajan lause (+ K3: "Valitse seuraava reitti")
-  if (x.tila !== 'sunnuntai') return '';   // ma–la: ei korttia, ei muistutusta
+  if (x.tila !== 'sunnuntai' || !K4.tmVkKysytaan(jf, tanaan)) return '';   // ma–la: ei korttia, ei muistutusta; su vasta kun jakson alusta ≥ 4 pv (la alkanut jakso ei kysy heti)
   _p7VkLataa(tanaan);
   const V = window._p7Vk; if (V.pvm !== tanaan) return '';
   if (V.tila === 'kiitos') return K4.tmVkKiitosHTML(o);
@@ -4465,7 +4465,7 @@ function _valmentajaltaRivit() {
 
 function rValmentajalta() {
   var rivit = _valmentajaltaRivit().filter(function (r) { return r.teksti; });
-  if (!rivit.length) return '';
+  if (!rivit.length) return window._havKaikki ? '<div class="meta" style="padding:28px 20px;text-align:center;font-size:13px;line-height:1.5">' + T('pelaaja.meista_tyhja') + '</div>' : '';   // ei viestejä → selitys (ennen ensimmäistä snapshotia ei mitään)
   var uudet = rivit.filter(function (r) { return !r.luettu; });
   var vanhat = rivit.filter(function (r) { return r.luettu; });
   var p7 = window._p7Pelaaja || {};
@@ -5084,7 +5084,7 @@ window._paivaIso = _paivaIso;
    Korjaa hdr() ↔ streakViesti -ristiriidan.
 ══════════════════════════════════════════════════════════ */
 function _haeStreak() {
-  return _streak || _pelaaja?.streak || 0;
+  return _streak || 0;   // vain kirjauksista laskettu putki (pelaajadokumentin streak-kenttä jää vanhaksi)
 }
 window._haeStreak = _haeStreak;
 
@@ -5468,11 +5468,13 @@ window._kirjaaHarjoite = _kirjaaHarjoite;
    Konflikti-strategia: jos pvm-doc on jo olemassa, lisätään
    'takautuva'-alikenttänä — alkuperäistä EI ylikirjoiteta.
 ══════════════════════════════════════════════════════════ */
-async function _kirjaaTakautuva(pvm, tyyppi, kestoMin) {
-  if (_isDemoUser || !_pelaaja || !window._db) return;
+async function _kirjaaTakautuva(pvm, tyyppi, kestoMin) {   // true = tallentui; heittää virheen kutsujalle (ei niellä) — _tallennaTakautuva näyttää sen
+  if (_isDemoUser) return true;                 // demo: ei Firestore-kirjoitusta, UI reagoi silti
+  if (!_pelaaja || !window._db) return false;
   const sid = window._seuraId || _pelaaja.seuraId;
   const pid = _pelaaja.id;
-  if (!sid || !pid || !pvm || !tyyppi) return;
+  if (!sid || !pid || !pvm || !tyyppi) return false;
+  if (!_p7Verkossa()) throw _p7EiYhteyttaVirhe();   // ilman verkkoa ei aloiteta (kuten _tallennaKirjaus)
 
   try {
     const u = window._auth?.currentUser || null;
@@ -5483,19 +5485,20 @@ async function _kirjaaTakautuva(pvm, tyyppi, kestoMin) {
     .collection('pelaajat').doc(pid)
     .collection('kirjaukset').doc(pvm);
 
-  try {
-    const snap = await ref.get();
+  {
+    const snap = await _p7Aikaraja(ref.get());   // aikaraja: ilman verkkoa get() voi viipyä
     if (snap.exists) {
       // Älä ylikirjoita olemassa olevaa kirjausta — tallenna takautuva alikenttänä
-      await ref.set({
+      await _p7Aikaraja(ref.set({
         takautuva: {
           tyyppi, kesto_min: kestoMin,
           lisatty: firebase.firestore.FieldValue.serverTimestamp()
-        }
-      }, { merge: true });
+        },
+        paivitetty: firebase.firestore.FieldValue.serverTimestamp()   // nousee paivitetty-järjestyksessä mukaan putken hakuun (vanha päivä ei jää rajan ulkopuolelle)
+      }, { merge: true }));
     } else {
       // Uusi dokumentti — täysi kirjaus
-      await ref.set({
+      await _p7Aikaraja(ref.set({
         tyyppi, tehty: true,
         kesto_min: kestoMin,
         kirjaustapa: 'jalkikateen',
@@ -5505,11 +5508,10 @@ async function _kirjaaTakautuva(pvm, tyyppi, kestoMin) {
         lahde: 'pelaaja',   // PÄÄTÖS 1: tekijä = pelaaja (oli 'manuaalinen' = ei sallittu arvo)
         luotu: firebase.firestore.Timestamp.fromDate(new Date(pvm)),   // A5: takautuva treenipäivä → feed oikeaan kohtaan
         paivitetty: firebase.firestore.FieldValue.serverTimestamp()
-      });
+      }));
     }
     console.log('[takautuva] kirjattu:', pvm, tyyppi, kestoMin);
-  } catch(e) {
-    console.warn('[takautuva]', e.message);
+    return true;
   }
 }
 
@@ -5576,9 +5578,12 @@ async function _tallennaTakautuva() {
   if (_takautuvaTyyppi !== 'lepo' && !kesto) {
     alert(t('pelaaja.takautuva_val_kesto')); return;
   }
-  await _kirjaaTakautuva(pvm, _takautuvaTyyppi, kesto);
+  try {
+    if (!await _kirjaaTakautuva(pvm, _takautuvaTyyppi, kesto)) { _naytaKirjausVirhe(T('kirjausta_ei_voitu_tallentaa_kirja')); return; }
+  } catch (e) { _naytaKirjausVirhe(_p7KirjausVirheTeksti(e)); return; }   // älä sulje ikkunaa: pvm + valinnat jäävät, toimintaohje-toast
   _suljeTakautuva();
-  if (typeof _lataaCStreak === 'function') setTimeout(_lataaCStreak, 400);
+  _naytaInfoToast(T('kirjaus_tallennettu_nakyy_valmenta'));
+  setTimeout(_lataaCStreak, 400);
 }
 window._tallennaTakautuva = _tallennaTakautuva;
 
@@ -6441,7 +6446,7 @@ async function _kuittaaKehu() {
    Pelkkä fiilis (tmFiilinki → _tmKirjaa('fiilinki') luo päivädokin ilman treeniä) EI kasvata putkea. */
 function _kirjausOnTreeni(data) {
   if (!data || typeof data !== 'object') return false;
-  return data.tehty === true || !!data.tyyppi || (Array.isArray(data.sessiot) && data.sessiot.length > 0);
+  return data.tehty === true || !!data.tyyppi || !!(data.takautuva && data.takautuva.tyyppi) || (Array.isArray(data.sessiot) && data.sessiot.length > 0);   // takautuva = mennyt päivä lisätty olemassa olevaan päivädokiin
 }
 function _treeniPaivaIdt(snap) {
   return snap.docs.filter(function (d) { return _kirjausOnTreeni(d.data()); }).map(function (d) { return d.id; });
@@ -6496,39 +6501,13 @@ async function _alustaOmatoimi() {
   } catch (e) { console.warn('[omatoimi alustus]', e.message); }
 }
 
-async function _lataaCStreak() {
+async function _lataaCStreak() {   // yksi putkisääntö (_laskeStreak): tänään kesken säilyttää putken; haku päivä-id:n mukaan, ei 30 kirjauksen kattoa
   if (!_pelaaja?.id || !window._db) { _streak = 0; return; }
-  const seuraId = window._seuraId || _pelaaja?.seuraId;
-  if (!seuraId) return;
+  if (!(window._seuraId || _pelaaja?.seuraId)) return;
   try {
-    const ref = window._db.collection('seurat').doc(seuraId)
-      .collection('pelaajat').doc(_pelaaja.id)
-      .collection('kirjaukset')
-      .orderBy('paivitetty','desc').limit(30);
-    const snap = await ref.get();
-    
-    // Laske putkessa olevat päivät
-    const paivamaarat = _treeniPaivaIdt(snap)   // id = 'YYYY-MM-DD'; vain treenipäivät (fiilis ei kasvata putkea)
-      .filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d))
-      .sort().reverse();
-    
-    let streak = 0;
-    const today = _paivaIso();
-    let expected = today;
-    
-    for (const pvm of paivamaarat) {
-      if (pvm === expected) {
-        streak++;
-        // seuraava odotettava päivä = edellisenä päivänä
-        const d = new Date(expected + 'T12:00:00Z');
-        d.setDate(d.getDate() - 1);
-        expected = _paivaIso(d);
-      } else if (pvm < expected) {
-        break; // aukko — putki katkeaa
-      }
-    }
-    _streak = streak;
-    _streakLastDate = paivamaarat[0] || null;
+    const ids = _treeniPaivaIdt(await _hakuKirjaukset());
+    _streak = _laskeStreak(ids);
+    _streakLastDate = ids.filter(s => /^\d{4}-\d{2}-\d{2}$/.test(s)).sort().reverse()[0] || null;
     draw(); // päivitä UI
   } catch(e) {
     console.warn('[v5 streak]', e.message);
