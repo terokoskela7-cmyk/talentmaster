@@ -25,14 +25,14 @@ describe.skipIf(!CHROME_KAYTOSSA)('Pelaaja · uusi jakso (selain)', () => {
     _isDemoUser = false; _uloskirjautunut = false; _pelaaja = pel; window._seuraId = pel.seuraId; _ladattu.k1liput = true; window._p7Liput = true; _ladattu.idp = true; window._p7IdpLuettu = o.idpLuettu !== false;
     _p7Tavoite = window._p7Tavoite = o.kausi ? { fokus: { nimi: o.kausi }, status: 'aktiivinen' } : null; pel.idp_fokus = null;
     pel.idp_sitoumus_pvm = o.sitoumus === 'tama' ? new Date().toISOString() : (o.sitoumus ? pv(-60) : undefined); window._p7Sitoumus = o.sitoumus ? { jakso_alkoi: o.sitoumus === 'tama' && pel.jaksofokus ? pel.jaksofokus.alkoi : noon(-60), itsearvio: o.vastaukset || { q1: 'Vanha vastaus' }, sitoumus_pvm: pv(-60) } : null;
-    window._p7Kp = { ladattu: Date.now(), ketjut: (o.klippi || []).map((k, i) => ({ id: 'k' + i, t: new Date(y, m - 1, d + k.t, 12).getTime(), suljettu: false, kuittaus_lause: '', vastaus: k.vast == null ? null : { valinta: 'a', teksti: '', aika: new Date(y, m - 1, d + k.vast, 12).getTime(), luettu: false } })), valittu: null, valinta: '', teksti: '', tallentaa: false };
+    _ladattu.kertyma = true; window._p7Kertyma = null; window._p7Kp = { ladattu: Date.now(), ketjut: (o.klippi || []).map((k, i) => ({ id: 'k' + i, t: new Date(y, m - 1, d + k.t, 12).getTime(), suljettu: false, kuittaus_lause: '', vastaus: k.vast == null ? null : { valinta: 'a', teksti: '', aika: new Date(y, m - 1, d + k.vast, 12).getTime(), luettu: false } })), valittu: null, valinta: '', teksti: '', tallentaa: false };
     window._p7Vk = { pvm: null, tila: null, valinnat: {}, lause: '', tallentaa: false, kysymykset: [] };
     _sc = 'main'; _tab = o.sivu || 'tanaan'; draw(); document.querySelectorAll('.fc-ov,#thOv,[id*=Tervetul]').forEach((e) => e.remove());
     return null;
   }, o).then(() => a.p.waitForTimeout(150));
   const nayt = () => a.p.evaluate(() => {
     const top = (s) => { const e = document.querySelector(s); return e ? Math.round(e.getBoundingClientRect().top + scrollY) : null; }, teksti = (s) => { const e = document.querySelector(s); return e ? e.innerText : null; };
-    return { kentta: top('.k1-kentta'), treeni: top('[data-tr-kortti]'), sit: top('[data-jv-kortti]'), klippi: top('[data-kp-kortti]'),
+    return { kentta: top('[data-c3-kentta]'), treeni: top('[data-tr-kortti]'), sit: top('[data-jv-kortti]'), klippi: top('[data-kp-kortti]'),
       sitTeksti: teksti('[data-jv-kortti]'), body: document.body.innerText, osat: document.querySelectorAll('.k1-osa').length, tuleva: teksti('[data-k1-tuleva]'), tulevaTop: top('[data-k1-tuleva]'), hyva: Array.from(document.querySelectorAll('.k4-paatos')).map((e) => e.innerText).join('|'), hyvaTop: top('.k4-paatos'),
       textarea: document.querySelectorAll('[id^=p7sit_q], #jvOma, #jvTeko').length, nappi: (() => { const b = document.getElementById('jvTallenna'); return b ? { disabled: b.disabled } : null; })(), luku: document.querySelectorAll('[data-jv-luku]').length, kpMerkki: !!document.querySelector('[data-kp-merkki]'), vali: window.TM_P7_JAKSO.tmJaksoVali(_pelaaja.jaksofokus || {}) };
   });
@@ -89,9 +89,10 @@ describe.skipIf(!CHROME_KAYTOSSA)('Pelaaja · uusi jakso (selain)', () => {
     const avain = await a.p.evaluate(() => { for (const k of ['y_h1', 'y_h2', 'y_h3', 'y_h4', 'y_h5', 'y_h6', 'y_h7', 'y_h8', 'y_h9', 'y_p1', 'y_p2']) { const c = tmKonseptiKaanon(k); if (c && c.kpi && c.kpi.length >= 5) return k; } return null; });
     expect(avain, 'kaanonissa konsepti jolla ≥ 5 osaa').not.toBeNull();
     const koodi = await a.p.evaluate((k) => tmKonseptiKaanon(k).kpi[3].koodi, avain);
-    await aseta({ kausi: 'Tasaisuus', jakso: { alku: 0, avain, nimi: 'X', osat: undefined, viikon_osa: koodi }, sitoumus: 'tama' });
-    const r = await a.p.evaluate(() => ({ n: document.querySelectorAll('.k1-osa').length, kirjaimet: Array.from(document.querySelectorAll('.k1-osa')).map((e) => e.innerText.trim().charAt(0).toLowerCase()), viikonOsaSisalla: !!document.querySelector('.k1-osa .k1-viikon-osa, .k1-osa.k1-fokus, .k1-osa [class*=viikon]') }));
+    await aseta({ kausi: 'Tasaisuus', jakso: { alku: 0, avain, nimi: 'X', osat: undefined, viikon_osa: koodi }, sitoumus: 'tama', sivu: 'mina' });   // C3: osat siirtyivät Tänäänistä Minään; Tänäänissä näkyy vain viikon osa ("Tällä viikolla")
+    const r = await a.p.evaluate(() => ({ n: document.querySelectorAll('[data-c3-osa]').length, kirjaimet: Array.from(document.querySelectorAll('[data-c3-osa]')).map((e) => e.getAttribute('data-c3-osa')), viikonOsaSisalla: !!document.querySelector('[data-c3-osa][data-c3-fokus]') }));
     expect(r.n).toBeLessThanOrEqual(3); expect(r.kirjaimet.join('')).toBe('cde'); expect(r.viikonOsaSisalla).toBe(true);
+    await a.p.evaluate(() => { _tab = 'tanaan'; draw(); }); expect(await a.p.evaluate(() => !!document.querySelector('[data-c3-viikolla]'))).toBe(true);
   }, 60000);
   it('valintakortti ei aiheuta hyppyä: kenttä ja treeni pysyvät paikoillaan kun sitoumus ehtii latautua myöhässä', async () => {
     await aseta(Object.assign({}, TOPIAS, { idpLuettu: false, klippi: [] })); const ennen = await nayt(); expect(ennen.sit).toBeNull();

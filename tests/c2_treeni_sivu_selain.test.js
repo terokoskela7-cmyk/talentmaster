@@ -199,7 +199,7 @@ describe.skipIf(!CHROME_KAYTOSSA)('Pelaaja · treenin ohjesivu + Tehty (selain)'
     await a.p.setViewportSize({ width: 360, height: 740 });
     for (const kieli of ['fi', 'sv']) {
       await aseta({ ika: 13, db: true, kieli }); await pakotaTreeni({ nimi: 'Vartioinnista irtaantuminen ja ensimmäinen kosketus', ohje: PITKA + ' Lopuksi kirjoita paras tuloksesi muistiin.', kesto: '25 min', cue: 'Kun ensimmäinen kosketus menee oikeaan suuntaan, olet aina askeleen edellä puolustajaa, vaikka peli olisi nopea.' });
-      expect(await nakyy('[data-tr-kortti] [data-tr-aloita]')).toBe(true); await kuva('360-kortti-' + kieli); await avaa();
+      await a.p.evaluate(() => document.querySelector('[data-tr-kortti] [data-tr-aloita]').scrollIntoView({ block: 'center' })); expect(await nakyy('[data-tr-kortti] [data-tr-aloita]')).toBe(true); await kuva('360-kortti-' + kieli); await avaa();   // C3: kortti on kentän alla → 360 × 740:ssä vieritetään näkyviin
       expect(await ei_vaaka()).toBe(true); expect(await nakyy('[data-tr-tein]')).toBe(true); expect(await nakyy('[data-tr-nimi]')).toBe(true); await kuva('360-ohje-pitka-' + kieli);
       await a.p.click('[data-tr-tein]'); await a.p.waitForSelector('[data-tr-tehty]'); expect(await ei_vaaka()).toBe(true); await a.p.evaluate(() => document.querySelector('[data-tr-valmis]').scrollIntoView()); expect(await nakyy('[data-tr-valmis]')).toBe(true); await kuva('360-tehty-' + kieli);
     }

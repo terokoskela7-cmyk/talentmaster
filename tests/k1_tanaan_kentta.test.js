@@ -99,14 +99,15 @@ function ymp({ p = TOPIAS(), julkiset = { kentta: true }, julkisetPuuttuu = fals
     tmKonseptiKaanon: (a) => (a === 'y_h2' ? { kpi: [{ koodi: 'a', teksti: 'Laukaus vauhdista' }, { koodi: 'b', teksti: 'Heikompi jalka' }] } : null) };
   sb._db = node('seurat').doc ? { collection: (c) => node(c) } : null;
   sb.window = sb; sb.history = {}; sb.addEventListener = () => {};   // C2: tmTrLiima rekisteröi popstate-kuuntelijan ja saa history-olion
-  if (libit) Object.assign(sb, { TM_LIPUT: require('../lib/tm_liput.js'), TM_TANAAN_KENTTA: K, TM_TREENI_SIVU: require('../lib/tm_treeni_sivu.js'), TM_TAMAN_TUEKSI: require('../lib/tm_taman_tueksi.js'), tmKentta: TKent.tmKentta, tmKenttaCss: TKent.tmKenttaCss, TM_JOUKKUEJAKSO: JJ, TM_TUKITAVOITTEET: require('../lib/tm_tukitavoitteet.js'), TM_KIELLETYT: require('../lib/tm_kielletyt.js'), TM_KOTIHARJOITTEET: require('../lib/tm_kotiharjoitteet.js') });
+  if (libit) Object.assign(sb, { TM_LIPUT: require('../lib/tm_liput.js'), TM_TANAAN_KENTTA: K, TM_TREENI_SIVU: require('../lib/tm_treeni_sivu.js'), TM_TANAAN_C3: require('../lib/tm_tanaan_c3.js'), TM_TAMAN_TUEKSI: require('../lib/tm_taman_tueksi.js'), tmKentta: TKent.tmKentta, tmKenttaCss: TKent.tmKenttaCss, TM_JOUKKUEJAKSO: JJ, TM_TUKITAVOITTEET: require('../lib/tm_tukitavoitteet.js'), TM_KIELLETYT: require('../lib/tm_kielletyt.js'), TM_KOTIHARJOITTEET: require('../lib/tm_kotiharjoitteet.js') });
   vm.createContext(sb);
-  vm.runInContext(['function _p7Kieli(', 'function _p7TtSv(', 'function _p7KonseptiNimi(', 'function _p7TaitoNimi(', 'function _p7KaanonNaytto(', 'function _p7KaanonFn(', 'function _p7PtFn(', 'function _ennakkoId(', 'function _ennakkoOta(', 'function _hakuLiput(', 'function _hakuPankki(', 'async function _p7LataaLiput(', 'function _p7KenttaKaytossa(', 'async function _p7LataaSeuranPankki(', 'function _p7K1T(', 'function _p7TrL(', 'function _p7TrS(', 'function _p7K1KehuHTML(', 'function _p7K3Lisa(', 'function _p7JvO(', 'function _p7JvOsat(', 'function _p7JvTanaan(', 'function _p7JvPuuttuu(', 'function _p7JvKortti(', 'function _p7JvAihe(', 'function _p7JvTeksti(', 'function _p7JvViikolla(', 'function _p7JvLoppuPaatos(', 'function _p7JvLoppuNappi(', 'function _p7VkHTML(', 'function rA1Kentta('].map(pura).concat(['var _p7TrLi = null;', 'function _p7KpHTML() { return ""; }', 'var _ennakko = { id: null, p: Object.create(null) }']).join(';\n') + ';\nthis._p7LataaLiput=_p7LataaLiput;this._p7KenttaKaytossa=_p7KenttaKaytossa;this._p7LataaSeuranPankki=_p7LataaSeuranPankki;this.rA1Kentta=rA1Kentta;', sb);
+  vm.runInContext(['function _p7Kieli(', 'function _p7TtSv(', 'function _p7KonseptiNimi(', 'function _p7TaitoNimi(', 'function _p7KaanonNaytto(', 'function _p7KaanonFn(', 'function _p7PtFn(', 'function _ennakkoId(', 'function _ennakkoOta(', 'function _hakuLiput(', 'function _hakuPankki(', 'async function _p7LataaLiput(', 'function _p7KenttaKaytossa(', 'async function _p7LataaSeuranPankki(', 'function _p7K1T(', 'function _p7TrL(', 'function _p7TrS(', 'function _p7K1KehuHTML(', 'function _p7K3Lisa(', 'function _p7JvO(', 'function _p7JvOsat(', 'function _p7JvTanaan(', 'function _p7JvPuuttuu(', 'function _p7JvKortti(', 'function _p7JvAihe(', 'function _p7JvTeksti(', 'function _p7JvViikolla(', 'function _p7JvLoppuPaatos(', 'function _p7JvLoppuNappi(', 'function _p7VkHTML(', 'function _p7C3Mina(', 'function rA1Kentta('].map(pura).concat(['var _p7TrLi = null;', 'function _haeStreak() { return 0; }', 'function _p7Vkopv(n) { return ["Su", "Ma", "Ti", "Ke", "To", "Pe", "La"][n]; }', 'function _p7Kuitatut() { return []; }', 'function _p7LataaKalenteri() {}', 'function _p7LataaNotif() {}', 'function _p7KpHTML() { return ""; }', 'var _ennakko = { id: null, p: Object.create(null) }']).join(';\n') + ';\nthis._p7LataaLiput=_p7LataaLiput;this._p7KenttaKaytossa=_p7KenttaKaytossa;this._p7LataaSeuranPankki=_p7LataaSeuranPankki;this.rA1Kentta=rA1Kentta;this._p7C3Mina=_p7C3Mina;', sb);
   sb.document = { getElementById: (id) => (id === 'k1Kuittaus' ? { style: { set display(v) { log.kuittaus = v; } } } : null) };
   return { sb, log };
 }
 const lopeta = () => new Promise((r) => setTimeout(r, 0));
 const kortti = (e) => e.sb.rA1Kentta();
+const mina = (e) => { e.sb._p7KenttaKaytossa = () => true; return e.sb._p7C3Mina('matka'); };   // C3: Tänäänistä Minään siirretyt (Tämän tueksi, joukkueen jakso, osat)
 
 describe('Pelaaja_v7 · lippu liput/julkiset', () => {
   it('lippu päällä: ensimmäinen kutsu palauttaa false + käynnistää luvun; luku ({kentta:true}) → true + uudelleenpiirto; pelaaja lukee VAIN seurat/kpv/liput/julkiset', async () => {
@@ -134,37 +135,45 @@ describe('Pelaaja_v7 · lippu liput/julkiset', () => {
 
 describe('Pelaaja_v7 · rA1Kentta — Topias neljässä tilassa + §7.22-portti', () => {
   const VIIKKO = () => ymp();
-  it('JAKSO KÄYNNISSÄ: Viikko 1, jakson nimi, osat (kpi, a–b), Tämän tueksi (kuvaus + "Tukee vahvuuttasi (…)" + kotiharjoite), Joukkueen jakso -rivi + viikon tavoite, päivän treeni + kirjaa-nappi, kuittaus piilossa, Pallo joka päivä', () => {
+  it('JAKSO KÄYNNISSÄ (C3): Viikko 1, jakson nimi · kesto, kenttä, päivän treeni (yksi täytetty nappi), linkkirivi (Pallo joka päivä · Lisää mennyt päivä · kehityskortti); Tämän tueksi + joukkueen jakso + osat EIVÄT ole Tänäänissä vaan Minässä', () => {
     const h = kortti(VIIKKO());
-    expect(h).toContain('data-k1-tila="jakso"'); expect(h).toContain('Viikko 1'); expect(h).toContain('Kuljettaminen · 6 viikkoa'); expect(h).toContain('Laukaus vauhdista'); expect(h).toContain('Heikompi jalka'); expect(h).not.toContain('class="kt"');   // C: ei valmentajan asettamaa aluetta → ei kenttäpiirrosta (ks. pelaaja_kentta_alue.test.js)
-    expect(h).toContain('Tämän tueksi'); expect(h).toContain('Kehonhallinta'); expect(h).toContain('Tukee vahvuuttasi (Tempokuljetus): kehonhallinta.'); expect(h).toContain('Seinäsyöttö'); expect(h).toContain('Keksitty FC');
-    expect(h).toContain('Joukkueen jakso · Viikko 1'); expect(h).toContain('Ensikosketus pelaa'); expect(h).toContain('Päivän treeni'); expect(h).toContain('data-tr-aloita'); expect(h).not.toContain('id="dKirjausBtn"'); expect(h).not.toContain('id="k1Kuittaus"'); expect(h).toContain('id="tKirjausBtn"');   // C2: Aloita → ohjesivu; kuittaus Tehty-sivulla expect(h).toContain('Pallo joka päivä');
-    expect(h).toContain('notif-merkki'); expect(h).toContain('aikataulu-merkki'); expect(h).toContain('data-card'); expect(h).not.toContain('VANHA-RA1');
+    expect(h).toContain('data-c3="jakso"'); expect(h).toContain('Viikko 1'); expect(h).toContain('Kuljettaminen · 6 viikon jakso'); expect(h).toContain('class="kt"'); expect(h).not.toContain('class="kt-ase');   // kenttä näkyy aina; ei valmentajan aluetta → ei aluetta
+    expect(h).not.toContain('Tämän tueksi'); expect(h).not.toContain('Joukkueen jakso'); expect(h).not.toContain('class="k1-pallo"');
+    expect(h).toContain('Päivän treeni'); expect(h).toContain('data-tr-aloita'); expect(h).not.toContain('id="dKirjausBtn"'); expect(h).not.toContain('id="k1Kuittaus"'); expect(h).toContain('id="tKirjausBtn"'); expect(h).toContain('Pallo joka päivä'); expect(h).toContain('data-c3-takautuva'); expect(h).toContain('data-card'); expect(h).not.toContain('VANHA-RA1');
+    expect(h).not.toContain('notif-merkki'); expect(h).not.toContain('aikataulu-merkki');   // ilmoitukset + aikataulu → Meistä
+    expect(h.match(/data-c3-linkit[\s\S]*$/)[0]).toContain('tKirjausBtn');   // linkkirivi sivun lopussa
   });
-  it('EI JAKSOA (vahvuus näkyy): Oma kenttä + valmentaja valmistelee; ei Tämän tueksi -korttia eikä joukkueen jaksoa; päivän treeni silti', () => {
-    const h = kortti(ymp({ p: TOPIAS({ jaksofokus: null }) })); expect(h).toContain('data-k1-tila="vahvuus"'); expect(h).toContain('Valmentaja valmistelee jaksoa'); expect(h).toContain('Tempokuljetus'); expect(h).not.toContain('Tämän tueksi'); expect(h).not.toContain('Joukkueen jakso'); expect(h).toContain('Päivän treeni');
+  it('C3 · MINÄ: Tämän tueksi (kuvaus + "Tukee vahvuuttasi (…)" + kotiharjoite), Joukkueen jakso + viikon tavoite ja osat (kpi a–b) löytyvät Minästä; ei Kenttä-lipulla / ei jaksoa → tyhjä', () => {
+    const m = mina(VIIKKO());
+    expect(m).toContain('Tämän tueksi'); expect(m).toContain('Kehonhallinta'); expect(m).toContain('Tukee vahvuuttasi (Tempokuljetus): kehonhallinta.'); expect(m).toContain('Seinäsyöttö'); expect(m).toContain('Keksitty FC');
+    expect(m).toContain('Joukkueen jakso · Viikko 1'); expect(m).toContain('Ensikosketus pelaa'); expect(m).toContain('Laukaus vauhdista'); expect(m).toContain('Heikompi jalka');
+    const pois = VIIKKO(); pois.sb._p7KenttaKaytossa = () => false; expect(pois.sb._p7C3Mina('matka')).toBe('');   // lippu pois → vanha Minä ennallaan
+    expect(mina(ymp({ p: TOPIAS({ jaksofokus: null }) }))).toBe('');
   });
-  it('EI VAHVUUTTA EIKÄ JAKSOA: tyhjä kenttä, "vielä tyhjä, ja se on ok", "Siihen asti: pelaa."; ei aluetta → ei kenttää (C)', () => {
-    const h = kortti(ymp({ p: TOPIAS({ jaksofokus: null, ydinvahvuus: null }) })); expect(h).toContain('data-k1-tila="tyhja"'); expect(h).toContain('Vielä tyhjä, ja se on ok'); expect(h).toContain('Siihen asti: pelaa.'); expect(h).not.toContain('class="kt"');   // C: ei aluetta → ei tyhjää kenttää expect(h).not.toContain('Tämän tueksi');
+  it('EI JAKSOA (vahvuus näkyy): Oma kenttä + ensimmäinen viikko + vahvuus; ei Tämän tueksi -korttia eikä joukkueen jaksoa; päivän treeni silti', () => {
+    const h = kortti(ymp({ p: TOPIAS({ jaksofokus: null }) })); expect(h).toContain('data-c3="uusi"'); expect(h).toContain('Oma kenttä'); expect(h).toContain('Ensimmäinen viikkosi sovelluksessa'); expect(h).toContain('Tempokuljetus'); expect(h).not.toContain('Tämän tueksi'); expect(h).not.toContain('Joukkueen jakso'); expect(h).toContain('Päivän treeni'); expect(h).toContain('Siihen asti');
   });
-  it('SUNNUNTAI: sunnuntaitila + K4-koukku (tyhjä); jakson sisältö ennallaan', () => {
-    const e = ymp(); e.sb._paivaIso = () => '2026-11-15'; const h = kortti(e); expect(h).toContain('data-k1-tila="sunnuntai"'); expect(h).toContain('id="k1-sunnuntai"'); expect(h).toContain('Tämän tueksi');
+  it('EI VAHVUUTTA EIKÄ JAKSOA (uusi pelaaja): Oma kenttä, kenttä ILMAN aluetta (ei arvata), "Valmentaja merkitsee tähän vahvuutesi…", "Siihen asti — Pelaa, kokeile ja tee päivän treeni."', () => {
+    const h = kortti(ymp({ p: TOPIAS({ jaksofokus: null, ydinvahvuus: null }) })); expect(h).toContain('data-c3="uusi"'); expect(h).toContain('Oma kenttä'); expect(h).toContain('Valmentaja merkitsee tähän vahvuutesi, kun on nähnyt pelejäsi.'); expect(h).toContain('Pelaa, kokeile ja tee päivän treeni.'); expect(h).toContain('class="kt"'); expect(h).not.toContain('class="kt-ase'); expect(h).not.toContain('class="kt-reitti');
   });
-  it('TÄMÄN TUEKSI: ei tukitavoitteita (Leikkijä/D18=0) → kortti piiloon; vanha jakso pelkällä tukiosalla → yksi rivi; perustelu jossa numero → vain kuvaus', () => {
-    expect(kortti(ymp({ p: TOPIAS({ jaksofokus: JAKSO({ tukitavoitteet: [] }) }) }))).not.toContain('Tämän tueksi');
-    const vanha = kortti(ymp({ p: TOPIAS({ jaksofokus: JAKSO({ tukitavoitteet: undefined, tukiosa: { alue: 'Kehonhallinta', perustelu: 'Jotta pysyt mukana', harjoitteet: [H1] } }) }) })); expect(vanha).toContain('Tämän tueksi'); expect(vanha).toContain('Jotta pysyt mukana'); expect(vanha).toContain('Seinäsyöttö');
-    const num = kortti(ymp({ p: TOPIAS({ jaksofokus: JAKSO({ tukitavoitteet: [Object.assign({}, TT1, { perustelu: 'Tavoite 3 x 5' })] }) }) })); expect(num).toContain('Kehonhallinta'); expect(num).not.toContain('Tavoite 3 x 5');
-    const jarj = kortti(ymp({ p: TOPIAS({ jaksofokus: JAKSO({ tukitavoitteet: [Object.assign({}, TT1, { perustelu: '1. kosketukseen kuluu hyvä pallon suojaus ja havainnointi' })] }) }) })); expect(jarj).toContain('1. kosketukseen kuluu hyvä pallon suojaus ja havainnointi');   // järjestysnumero taidon nimessä sallittu (K1-korjaus)
+  it('SUNNUNTAI: jakso käynnissä, ei avoimia kysymyksiä (K4 tyhjä) → normaali jaksosivu; Tämän tueksi Minässä', () => {
+    const e = ymp(); e.sb._paivaIso = () => '2026-11-15'; const h = kortti(e); expect(h).toContain('data-c3="jakso"'); expect(h).toContain('Viikko'); expect(h).not.toContain('Tämän tueksi'); expect(mina(e)).toContain('Tämän tueksi');
   });
-  it('JOUKKUEEN JAKSO -rivi vain pelaajalle jonka jakso on aloitettu joukkuejaksosta: ei viitettä / vanha {jid, alku} -viite / umpeutunut → rivi piiloon', () => {
-    for (const viite of [undefined, null, { jid: 'kpv_u13', alku: '2026-11-09' }]) expect(kortti(ymp({ p: TOPIAS({ jaksofokus: JAKSO({ joukkuejakso_viite: viite }) }) })), JSON.stringify(viite)).not.toContain('Joukkueen jakso');
-    const e = ymp(); e.sb._paivaIso = () => '2026-12-21'; expect(kortti(e)).not.toContain('Joukkueen jakso');
+  it('TÄMÄN TUEKSI (Minässä): ei tukitavoitteita (Leikkijä/D18=0) → kortti piiloon; vanha jakso pelkällä tukiosalla → yksi rivi; perustelu jossa numero → vain kuvaus', () => {
+    expect(mina(ymp({ p: TOPIAS({ jaksofokus: JAKSO({ tukitavoitteet: [] }) }) }))).not.toContain('Tämän tueksi');
+    const vanha = mina(ymp({ p: TOPIAS({ jaksofokus: JAKSO({ tukitavoitteet: undefined, tukiosa: { alue: 'Kehonhallinta', perustelu: 'Jotta pysyt mukana', harjoitteet: [H1] } }) }) })); expect(vanha).toContain('Tämän tueksi'); expect(vanha).toContain('Jotta pysyt mukana'); expect(vanha).toContain('Seinäsyöttö');
+    const num = mina(ymp({ p: TOPIAS({ jaksofokus: JAKSO({ tukitavoitteet: [Object.assign({}, TT1, { perustelu: 'Tavoite 3 x 5' })] }) }) })); expect(num).toContain('Kehonhallinta'); expect(num).not.toContain('Tavoite 3 x 5');
+    const jarj = mina(ymp({ p: TOPIAS({ jaksofokus: JAKSO({ tukitavoitteet: [Object.assign({}, TT1, { perustelu: '1. kosketukseen kuluu hyvä pallon suojaus ja havainnointi' })] }) }) })); expect(jarj).toContain('1. kosketukseen kuluu hyvä pallon suojaus ja havainnointi');   // järjestysnumero taidon nimessä sallittu (K1-korjaus)
+  });
+  it('JOUKKUEEN JAKSO -rivi (Minässä) vain pelaajalle jonka jakso on aloitettu joukkuejaksosta: ei viitettä / vanha {jid, alku} -viite / umpeutunut → rivi piiloon', () => {
+    for (const viite of [undefined, null, { jid: 'kpv_u13', alku: '2026-11-09' }]) expect(mina(ymp({ p: TOPIAS({ jaksofokus: JAKSO({ joukkuejakso_viite: viite }) }) })), JSON.stringify(viite)).not.toContain('Joukkueen jakso');
+    const e = ymp(); e.sb._paivaIso = () => '2026-12-21'; expect(mina(e)).not.toContain('Joukkueen jakso');
   });
   it('§7.22 / D24: ei X/5, OVR, FLEI, lähdesanoja (testistä/havainnosta/arviosta), fy_-avaimia, ketjunimiä, "ydinvahvuus"-sanaa, heikkoutta/rajoitetta/kriittistä, hex-värejä eikä symboleja tukitavoitteille kentällä — kaikissa tiloissa', () => {
     const tilat = [ymp(), ymp({ p: TOPIAS({ jaksofokus: null }) }), ymp({ p: TOPIAS({ jaksofokus: null, ydinvahvuus: null }) }), (() => { const e = ymp(); e.sb._paivaIso = () => '2026-11-15'; return e; })()];
-    for (const e of tilat) { const h = kortti(e).replace(/<style>[\s\S]*?<\/style>/, '');
+    for (const e of tilat) { const h = kortti(e).replace(/<style>[\s\S]*?<\/style>/g, '');
       expect(h).not.toMatch(/\d\s*\/\s*5\b/); expect(h).not.toMatch(/\bOVR\b|\bFLEI\b/); expect(h).not.toMatch(/testistä|havainnosta|arviosta|lin30m/i); expect(h).not.toMatch(/fy_|\b(SBL|SFL|LL|DIAG|DFL)\b/); expect(h).not.toMatch(/ydinvahvuu/i); expect(h).not.toMatch(/heikkou|rajoite|kriittin/i);
-      expect(h).not.toMatch(/#[0-9a-fA-F]{3,8}\b/); expect(h).not.toMatch(/kt-ase|kt-reitti|kt-vk/); expect(h).not.toMatch(/ase puuttuu|oma alue/); }
+      expect(h).not.toMatch(/#[0-9a-fA-F]{3,8}\b/); expect(h).not.toMatch(/class="kt-ase/); expect(h).not.toMatch(/ase puuttuu|oma alue/); }   // C3: reitti + jakson viikot piirtyvät jaksolla, aluetta ei arvata
   });
   it('PÄIVÄN TREENI: jakso ensin — seuran hyväksytty koti-rivi jonka konsepti = jakson konsepti_avain → treeni siitä + "jaksosta"; ilman riviä testipolku (TM-pankki); seuran pankki ladataan vain kerran ja vain kahdella yhtäsuuruusehdolla', async () => {
     const rivi = { nimi: 'Seuran porttikuljetus', tyyppi: 'T', lahde: 'seura', tila: 'hyvaksytty', kaytto: 'koti', konsepti: 'y_h2', ohje: 'Kuljeta pallo porttien läpi.', kesto_min: 12, ika_min: 10, ika_max: 16 };
@@ -207,18 +216,18 @@ describe('C · pelaajan Kenttä: valmentajan asettama alue', () => {
   it('alue ulottuu yli puolikkaan → koko kenttä; muuten puolikas', () => { expect(K.tmKenttaPelaajalle(ALUEELLA({ ydinvahvuus: { kuvaus: 'X', alue: { x: 30, y: 90, w: 40, h: 30 } } }), { tanaan: TANAAN }).koko).toBe('koko'); });
   it('rA1Kentta: alue asetettu → kenttä piirtyy alueen kanssa ("sinun vahvuutesi"), jaksokortti ja osat sanoin säilyvät; ei numeroita kenttäkorttiin (viikko-otsikko poislukien)', () => {
     const h = kortti(ymp({ p: ALUEELLA() }));
-    expect(h).toContain('class="kt"'); expect(h).toMatch(/class="kt-ase"[^>]*><b>Tempokuljetus<\/b><span>[^<]+<\/span>/); expect(h).toContain('Viikko 1'); expect(h).toContain('Laukaus vauhdista');
+    expect(h).toContain('class="kt"'); expect(h).toMatch(/class="kt-ase"[^>]*><b>Tempokuljetus<\/b><span>[^<]+<\/span>/); expect(h).toContain('Viikko 1');
     const kt = /<div class="kt">[\s\S]*?<\/div>\s*<\/div>/.exec(h.replace(/<style[\s\S]*?<\/style>/g, ''))[0];
     expect(teksti(kt).replace(/Tempokuljetus/g, '')).not.toMatch(/\d/);   // kentän teksteissä ei lukuja (alue/nimi/sub); koordinaatit vain tyyleissä
-    expect(kt).not.toMatch(/kt-(reitti|vk|osa|piste|hist)/);
+    expect(kt).not.toMatch(/kt-(osa|piste|hist)/);   // C3: jakson reitti + viikkopisteet piirtyvät (malli AB); osatagit/historia eivät
   });
-  it('rA1Kentta: ei aluetta → EI kenttäpiirrosta missään tilassa (jakso / vahvuus / tyhjä), jaksokortti ja ohjeet näkyvät', () => {
+  it('rA1Kentta (C3): ei aluetta → kenttä näkyy aina mutta ILMAN aluetta (ei arvata) missään tilassa (jakso / vahvuus / tyhjä)', () => {
     for (const [p, tila] of [[TOPIAS(), 'jakso'], [TOPIAS({ jaksofokus: null }), 'vahvuus'], [TOPIAS({ ydinvahvuus: null, jaksofokus: null }), 'tyhja']]) {
-      const h = kortti(ymp({ p })), ilmanCss = h.replace(/<style[\s\S]*?<\/style>/g, ''); expect(h, tila).toContain('data-k1-tila="' + tila + '"'); expect(h, tila).not.toContain('class="kt"'); expect(ilmanCss, tila).not.toContain('<svg');
+      const h = kortti(ymp({ p })); expect(h, tila).toContain('class="kt"'); expect(h, tila).not.toContain('class="kt-ase'); expect(h, tila).not.toContain('class="kt-ase-puuttuu');   // C3: kenttä näkyy aina, mutta aluetta ei arvata
     }
   });
   it('rA1Kentta: alue ilman jaksoa (vahvuus-tila) → kenttä piirtyy; sv-tila: "din styrka"', () => {
-    const h = kortti(ymp({ p: ALUEELLA({ jaksofokus: null }) })); expect(h).toContain('data-k1-tila="vahvuus"'); expect(h).toContain('class="kt"'); expect(h).toContain('kt-ase');
+    const h = kortti(ymp({ p: ALUEELLA({ jaksofokus: null }) })); expect(h).toContain('data-c3="uusi"'); expect(h).toContain('class="kt"'); expect(h).toContain('kt-ase');
   });
   it('lähdetaso: adapteri ladataan ennen tm_tanaan_kentta.js:ää, SW cachettaa sen, Rules: pelaaja lukee oman pelaajadokumentin (onPelaajaItse) → ei Rules-muutosta', () => {
     expect(SRC.indexOf('lib/tm_kentta_spec.js"')).toBeGreaterThan(-1); expect(SRC.indexOf('lib/tm_kentta_spec.js"')).toBeLessThan(SRC.indexOf('lib/tm_tanaan_kentta.js"'));

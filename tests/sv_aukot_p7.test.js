@@ -187,7 +187,7 @@ describe('kohta 9 (PM 28.10.): konseptin nimi kirjaston sv:stä avaimella Tänä
     expect(vm.runInContext("_p7KonseptiNimi('seuran_oma', 'OMA KONSEPTI')", sb)).toBe('Oma konsepti'); expect(vm.runInContext("_p7KonseptiNimi('y_h1', 'x')", sb)).toBe('1. kosketus');
   });
   it('P7-kytkennät: Tänään (tila + päätös), Minä, sitoumus', () => {
-    for (const s of ["K.tmTanaanTila(_pelaaja, { tanaan, konseptiNimi: _p7KonseptiNimi, alkamaton: 'piilota' })", 'K4.tmVkPaatos(_pelaaja, { tanaan, konseptiNimi: _p7KonseptiNimi })', 'konseptiNimi: _p7KonseptiNimi, tanaan: _paivaIso()', ': _p7KonseptiNimi }) : { aihe: null']) expect(P7, s).toContain(s);
+    for (const s of ["C.tmC3Tila(_pelaaja, { K, tanaan, konseptiNimi: _p7KonseptiNimi, taitoNimi: _p7TaitoNimi, kaanon: _p7KaanonFn(), pelaajaTeksti: _p7PtFn(), viikonOsa: window.TM_VIIKON_OSA })", 'K4.tmVkPaatos(_pelaaja, { tanaan, konseptiNimi: _p7KonseptiNimi })', 'konseptiNimi: _p7KonseptiNimi, tanaan: _paivaIso()', ': _p7KonseptiNimi }) : { aihe: null']) expect(P7, s).toContain(s);
   });
 });
 
@@ -231,7 +231,8 @@ describe('P7 viimeiset sv (PM 29.10.): ydinasiat, vahvuus ja tukiosa samoilla ha
     expect(teksti(TT.tmTamanTueksiHTML(rv(null), { t: tK, nimiFn: () => { throw new Error('x'); } }))).toContain('Lyhyt syöttö');
   });
   it('P7-kytkennät: Tänään (osat, viikon fokus, vahvuus, Tämän tueksi) + Minä; tallennusolio käyttää yhä raakaa kaanonia', () => {
-    for (const s of ["K.tmTanaanOsat(jf, { kaanon: _p7KaanonFn(), pelaajaTeksti: _p7PtFn(), max: 26 })", 'if (x.vahvuus) x.vahvuus = _p7TaitoNimi(x.vahvuus);', 'TU.tmTamanTueksiHTML(TU.tmTamanTueksiRivit(jf), Object.assign({ nimiFn: _p7TaitoNimi }, o))', "kaanon: _p7KaanonFn(), pelaajaTeksti: _p7PtFn() }, { esc: esc, t: _p7K1T })"]) expect(P7, s).toContain(s);
+    const C3 = lue('lib/tm_tanaan_c3.js'); for (const s of ['K.tmTanaanOsat(jf, { kaanon: f.kaanon, pelaajaTeksti: f.pelaajaTeksti, max: 26 })', 'if (x.vahvuus && f.taitoNimi) x.vahvuus = f.taitoNimi(x.vahvuus);', "K.tmTanaanTila(p, { tanaan: f.tanaan, konseptiNimi: f.konseptiNimi, alkamaton: 'piilota' })"]) expect(C3, s).toContain(s);   // C3: laskenta siirtyi libiin (sama sv-kaanon, sama taksonomian nimi)
+    for (const s of ['TU.tmTamanTueksiHTML(TU.tmTamanTueksiRivit(jf), Object.assign({ nimiFn: _p7TaitoNimi }, o))', "kaanon: _p7KaanonFn(), pelaajaTeksti: _p7PtFn() }, { esc: esc, t: _p7K1T })"]) expect(P7, s).toContain(s);
     expect(P7).toMatch(/K4\.tmVkTallennusolio\(_pelaaja, V\.valinnat, V\.lause, \{ tanaan: V\.pvm, kaanon: \(typeof tmKonseptiKaanon === 'function'\) \? tmKonseptiKaanon : null \}\)/);
     expect(P7).toContain('<script src="lib/tm_tt_sv_valinta.js"></script>'); expect(lue('sw_pelaaja.js')).toContain("'/lib/tm_tt_sv_valinta.js'");
     expect(P7.indexOf('lib/tm_tt_sv_valinta.js')).toBeGreaterThan(P7.indexOf('lib/tm_teknistaktiset_sv.js'));

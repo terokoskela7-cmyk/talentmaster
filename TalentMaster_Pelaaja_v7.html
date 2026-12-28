@@ -561,7 +561,7 @@ input::placeholder,textarea::placeholder{color:#8C8B86;opacity:1}
 <script src="lib/tm_taman_tueksi.js"></script>   <!-- K1: Tämän tueksi + Joukkueen jakso -->
 <script src="lib/tm_pelaajatekstit_data.js"></script><script src="lib/tm_pelaajatekstit.js"></script>   <!-- pelaajatekstit (sv-erä 115): ydinasioiden omat tekstit pelaajalle — ennen tm_tanaan_kentta -->
 <script src="lib/tm_kentta_spec.js"></script>   <!-- C: Kenttä-spec pelaajadokumentista (sama adapteri kuin henkilökunnalla, rooli pelaaja) — ennen tm_tanaan_kentta -->
-<script src="lib/tm_tanaan_kentta.js"></script><script src="lib/tm_treeni_sivu.js"></script>   <!-- TÄNÄÄN C2: treenin ohjesivu + Tehty (vain Kenttä-lipun takana) -->   <!-- K1: rA1Kentta-lohkot (tila, osat, päivän treeni, kuittaus) · C: tmKenttaPelaajalle -->
+<script src="lib/tm_tanaan_kentta.js"></script><script src="lib/tm_treeni_sivu.js"></script><script src="lib/tm_tanaan_c3.js"></script>   <!-- TÄNÄÄN C2: treenin ohjesivu + Tehty (vain Kenttä-lipun takana) -->   <!-- K1: rA1Kentta-lohkot (tila, osat, päivän treeni, kuittaus) · C: tmKenttaPelaajalle -->
 <script src="lib/tm_mediaviesti.js"></script>   <!-- R6.4: linkin tunnistus + tyyppinimet (pelaajan klippi-ketju) -->
 <script src="lib/tm_klippi_perhe.js"></script>   <!-- R6.4 PR 2: Valmentajalta klippi (Tänään) -->
 <script src="lib/tm_merkki_nakyma.js"></script>   <!-- palaute-näkyvyys 0a: merkkisääntö + oma mittaus (Kohti seuraavaa, oma parannus; ei rajoja) -->
@@ -1510,16 +1510,13 @@ async function _p7KpLaheta() {
   }
   P.tallentaa = false; _p7KpPiirra();
 }
-function rA1Kentta() {
-  const K = window.TM_TANAAN_KENTTA, TU = window.TM_TAMAN_TUEKSI;
-  if (!K || !TU || !_pelaaja) return rA1();   // libit puuttuvat (esim. välimuisti) → vanha näkymä, ei tyhjää ruutua
-  _p7LataaSeuranPankki();
-  const tanaan = _paivaIso(), o = { esc: _thEsc, t: _p7K1T, sisaltoT: (typeof _hT === 'function') ? _hT : null };   // sisaltoT: TM-kotiharjoitteen nimi/ohje (HARJOITE_I18N)
-  const x = K.tmTanaanTila(_pelaaja, { tanaan, konseptiNimi: _p7KonseptiNimi, alkamaton: 'piilota' }), jakso = x.tila === 'jakso' || x.tila === 'sunnuntai', jf = _pelaaja.jaksofokus;
-  if (x.vahvuus) x.vahvuus = _p7TaitoNimi(x.vahvuus);   // P7 viimeiset sv: "vahvuutesi: …" — tallennettu fi-nimi → taksonomian nimi_sv (tuntematon/valmentajan oma teksti sellaisenaan); vain näyttö
-  const kaikkiOsat = jakso ? K.tmTanaanOsat(jf, { kaanon: _p7KaanonFn(), pelaajaTeksti: _p7PtFn(), max: 26 }) : [];   // P7 viimeiset sv: ydinasiat samasta sv-kaanonista kuin Kehitystyöpöytä
-  x.viikonOsa = (jakso && window.TM_VIIKON_OSA) ? window.TM_VIIKON_OSA.tmViikonOsaPelaajalle(jf, kaikkiOsat, tanaan) : null; x.osat = K.tmOsatPelaajalle(kaikkiOsat, x.viikonOsa);   // K1b/4 sama sääntö kuin valmentajalla · kohta 6: enintään 3 osaa, viikon osa aina mukana
-  let treeni = ''; const tul = window.TM_P7_JAKSO ? window.TM_P7_JAKSO.tmTuleva(_pelaaja, tanaan, _p7KonseptiNimi) : null;   // kohta 8: jakso ei vielä alkanut → yksi rivi
+function rA1Kentta() {   // TÄNÄÄN C3: uusi asettelu lib/tm_tanaan_c3.js:ssä; tämä kokoaa vain lohkot. Siirretty pois: Tämän tueksi + joukkueen jakso + kertymä → Minä (_p7C3Mina), ilmoitukset + aikataulu → Meistä (_p7C3Meista); RAE-viesti pois.
+  const K = window.TM_TANAAN_KENTTA, C = window.TM_TANAAN_C3;
+  if (!K || !C || !window.TM_TAMAN_TUEKSI || !_pelaaja) return rA1();   // libit puuttuvat (esim. välimuisti) → vanha näkymä, ei tyhjää ruutua
+  _p7LataaSeuranPankki(); _p7LataaKalenteri(); _p7LataaNotif();   // tapahtumarivi, perutut ja Meistä-merkki tarvitsevat datan jo Tänäänissä
+  const tanaan = _paivaIso(), o = { esc: _thEsc, t: _p7K1T, sisaltoT: (typeof _hT === 'function') ? _hT : null }, jf = _pelaaja.jaksofokus;
+  const x = C.tmC3Tila(_pelaaja, { K, tanaan, konseptiNimi: _p7KonseptiNimi, taitoNimi: _p7TaitoNimi, kaanon: _p7KaanonFn(), pelaajaTeksti: _p7PtFn(), viikonOsa: window.TM_VIIKON_OSA });
+  let treeni = ''; const tul = window.TM_P7_JAKSO ? window.TM_P7_JAKSO.tmTuleva(_pelaaja, tanaan, _p7KonseptiNimi) : null;   // jakso ei vielä alkanut → yksi rivi
   try {
     if (typeof valitsePaivanHarjoite === 'function' && window.PANKKI) {
       const h = valitsePaivanHarjoite(_pelaaja, window.PANKKI, tanaan, window._p7SeuraPankki || null, { jaksoEnsin: true });   // jakso ensin (konsepti_avain), sitten testit
@@ -1528,35 +1525,12 @@ function rA1Kentta() {
       treeni = window.TM_TREENI_SIVU ? window.TM_TREENI_SIVU.tmTrKorttiHTML({ esc: _thEsc, t: _p7K1T, h: h, st: _p7TrS(), fn: { avaa: '_p7TrAvaa' } }) : '';
     }
   } catch (e) { console.warn('[K1 päivän treeni]', e && e.message); }
-  const kentta = function (spec) { return (typeof window.tmKentta === 'function') ? window.tmKentta(spec, { wrap: true, t: _p7K1T }) : ''; };
-  const kenttaSpec = K.tmKenttaPelaajalle(_pelaaja, { tanaan });   // C: valmentajan asettama alue (ydinvahvuus.alue); ei aluetta → null → ei kenttäpiirrosta lainkaan
-  const rae = (() => { const q = _pelaaja && (_pelaaja.rae_kvartaali || (typeof raeKvartaali === 'function' ? raeKvartaali(_pelaaja.syntymaaika) : null)); return q === 'Q4'
-    ? '<div class="k1-rae" style="margin:12px 20px;padding:12px 16px;background:var(--card);border:.5px solid var(--border);border-radius:12px"><div style="font-size:10px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--teal-d);margin-bottom:4px">' + _thEsc(T('rae_q4_otsikko')) + '</div><div style="font-size:13px;color:var(--text);line-height:1.5">' + _thEsc(T('rae_q4_teksti')) + '</div></div>' : ''; })();
-  return `
-<div class="scroll" style="background:var(--bg)">
-  ${hdr((_pelaaja?.etunimi||T('pelaaja'))+' · '+(_pelaaja?.pelaajaProfiili||''))}
-  <style>${(typeof window.tmKenttaCss === 'function') ? window.tmKenttaCss() : ''}</style>
-  ${_p7KpHTML('yla')}
-  ${_p7VkHTML(x, jf, tanaan, o)}
-  ${tul && tul.aihe ? '<div class="k1-tuleva" data-k1-tuleva style="margin:12px 20px;padding:12px 16px;background:var(--card);border:.5px solid var(--border);border-radius:12px;font-size:14px;color:var(--text);line-height:1.4">' + _thEsc(T('pelaaja.uusi_jakso_alkaa', { pvm: tul.pvm, aihe: tul.aihe })) + '</div>' : ''}
-  ${tul ? '' : K.tmTanaanKenttaHTML(x, Object.assign({ kentta: kentta, kenttaSpec: kenttaSpec, ilmanKenttaa: !kenttaSpec }, o))}
-  ${tul ? '' : _p7JvViikolla()}
-  ${jakso ? TU.tmTamanTueksiHTML(TU.tmTamanTueksiRivit(jf), Object.assign({ nimiFn: _p7TaitoNimi }, o)) : ''}
-  ${jakso ? TU.tmJoukkueenJaksoRiviHTML(jf && jf.joukkuejakso_viite, tanaan, o) : ''}
-  ${treeni}
-  ${_p7JvKortti(tanaan)}
-  ${_p7KpHTML('ala')}
-  ${rae}
-  ${(typeof _p7NotifHTML === 'function') ? _p7NotifHTML() : ''}
-  ${(typeof _p7AikatauluHTML === 'function') ? _p7AikatauluHTML() : ''}
-  ${_p7K1KehuHTML()}
-  <div class="k1-pallo" style="margin:12px 20px;padding:14px 16px;background:var(--card);border:.5px dashed var(--border);border-radius:12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-    <span style="font-size:20px">⚽</span><div style="flex:1 1 120px;font-family:var(--font-k);font-size:14px;font-weight:600;color:var(--text)">${_thEsc(T('pallo_joka_paiva'))}</div>
-    <button id="tKirjausBtn" type="button" onclick="_kirjaaHarjoite('T',{eiNollaa:true})" class="btn-p" style="width:auto;flex:0 0 auto;padding:8px 14px;margin:0">✓ ${_thEsc(T('kirjaa_tehdyksi'))}</button>
-  </div>
-  <div class="k1-kortti" data-card style="margin:12px 20px;padding:12px 16px;background:var(--card);border:.5px solid var(--border);border-radius:12px;cursor:pointer;display:flex;align-items:center;justify-content:space-between"><span style="font-family:var(--font-k);font-size:14px;font-weight:600;color:var(--text)">${T('oma_kehityskorttisi')}</span><span style="color:var(--ink3)">→</span></div>
-  <a onclick="_avaaTakautuvaModal()" style="display:block;text-align:center;padding:18px;color:var(--ink3);font-size:12px;letter-spacing:.06em;text-decoration:none;cursor:pointer">${T('takautuva_linkki')}</a>
-</div>`;
+  const vk = _p7VkHTML(x, jf, tanaan, o), V = window._p7Vk;
+  return C.tmC3HTML({ t: _p7K1T, esc: _thEsc, kieli: _p7Kieli(), nyt: new Date(), paiva: tanaan, vkopv: _p7Vkopv, nimi: _pelaaja.etunimi || T('pelaaja'), sukunimi: _pelaaja.sukunimi || '', streak: _haeStreak(), havLkm: window._havLkm, x: x, area: K.tmKenttaPelaajalle(_pelaaja, { tanaan }),
+    kentta: function (spec) { return (typeof window.tmKentta === 'function') ? ((typeof window.tmKenttaCss === 'function' ? '<style>' + window.tmKenttaCss() + '</style>' : '') + window.tmKentta(spec, { wrap: true, t: _p7K1T })) : ''; },
+    tul: tul && tul.aihe ? '<div class="k1-tuleva" data-k1-tuleva style="margin:12px 20px;padding:12px 16px;background:var(--card);border:.5px solid var(--border);border-radius:12px;font-size:14px;color:var(--text);line-height:1.4">' + _thEsc(T('pelaaja.uusi_jakso_alkaa', { pvm: tul.pvm, aihe: tul.aihe })) + '</div>' : '',
+    kalenteri: window._p7Kalenteri, notif: window._p7Notif, kuitatut: _p7Kuitatut(), nimeton: T('seuran_aikataulu'),
+    frag: { klippiYla: _p7KpHTML('yla'), klippiAla: _p7KpHTML('ala'), vk: vk, vkAvoin: x.tila === 'sunnuntai' && !!vk && !!V && V.tila === 'auki', jvViikolla: tul ? '' : _p7JvViikolla(), jvKortti: _p7JvKortti(tanaan), treeni: treeni, kehu: _p7K1KehuHTML() } });
 }
 
 /* JOUKKUE-tab */
@@ -2771,8 +2745,20 @@ async function _p7LataaNotif() {
 function _p7KuittausTunniste() { return (typeof _pelaaja !== 'undefined' && _pelaaja) ? (_pelaaja.seuraId + '/' + _pelaaja.id) : ''; }
 function _p7Kuitatut() { var K = window.TM_KALENTERI_ILM; try { return (K && window.localStorage) ? K.tmIlmoitusKuitatut(window.localStorage, _p7KuittausTunniste()) : []; } catch (e) { return []; } }
 /* Kalenteri/kertymä/ilmoitukset saapuvat → vaihda VAIN säiliöiden sisältö (ei koko draw(); K1c/3-periaate). Säiliö puuttuu / näkymä vaihtunut → koko draw() kuten ennen. */
-function _p7SailioPaivita() { var i = document.getElementById('p7Ilm'), k = document.getElementById('p7Kert'), a = document.getElementById('p7Aik'); if (i && k && a) { i.innerHTML = _p7NotifSisalto(); k.innerHTML = _p7KertymaHTML(); a.innerHTML = _p7AikSisalto(); return; } if (typeof draw === 'function') draw(); }
+function _p7SailioPaivita() { var n = 0, b = document.getElementById('p7MeistaMerkki'); [['p7Ilm', function () { return _p7NotifSisalto(); }], ['p7Kert', function () { return _p7KertymaHTML(); }], ['p7Aik', function () { return _p7AikSisalto(); }]].forEach(function (x) { var e = document.getElementById(x[0]); if (e) { e.innerHTML = x[1](); n++; } }); if (b) b.outerHTML = _p7MeistaMerkki(); if (!n && typeof draw === 'function') draw(); }   // C3: päivittää ne säiliöt jotka ovat näkyvissä (Minä: kertymä · Meistä: ilmoitukset + aikataulu · vanha Tänään: kaikki); ei yhtään (Tänään C3) → draw()
 function _p7NotifHTML() { return '<div id="p7Ilm">' + _p7NotifSisalto() + '</div>'; }   // säiliö: vastaus vaihtaa vain tämän sisällön (_p7SailioPaivita)
+function _p7C3Meista() { return _p7KenttaKaytossa() ? _p7NotifHTML() + '<div id="p7Aik">' + _p7AikSisalto() + '</div>' : ''; }   // C3: Tänäänistä siirretyt (Meistä): ilmoitukset + tulevat tapahtumat + Lisää kalenteriini
+function _p7C3Mina(osa) {   // C3: Tänäänistä siirretyt (Minä): 'matka' = viikon osat + Tämän tueksi + joukkueen jakso · 'edist' = kertymä
+  const TU = window.TM_TAMAN_TUEKSI, K = window.TM_TANAAN_KENTTA, C = window.TM_TANAAN_C3, jf = _pelaaja && _pelaaja.jaksofokus, o = { esc: _thEsc, t: _p7K1T }; if (!TU || !K || !C || !_pelaaja || !_p7KenttaKaytossa()) return '';
+  if (osa === 'edist') return '<div id="p7Kert">' + _p7KertymaHTML() + '</div>';
+  const x = C.tmC3Tila(_pelaaja, { K, tanaan: _paivaIso(), konseptiNimi: _p7KonseptiNimi, taitoNimi: _p7TaitoNimi, kaanon: _p7KaanonFn(), pelaajaTeksti: _p7PtFn(), viikonOsa: window.TM_VIIKON_OSA });
+  return jf && (x.tila === 'jakso' || x.tila === 'sunnuntai') ? C.tmC3OsatHTML(x, o) + TU.tmTamanTueksiHTML(TU.tmTamanTueksiRivit(jf), Object.assign({ nimiFn: _p7TaitoNimi }, o)) + TU.tmJoukkueenJaksoRiviHTML(jf.joukkuejakso_viite, _paivaIso(), o) : '';
+}
+function _p7MeistaMerkki() {   // C3: Meistä-välilehden merkki = lukemattomat näkyvät ilmoitukset (vain Kenttä-lipun takana; säiliö aina mukana → _p7SailioPaivita vaihtaa sen)
+  if (!_p7KenttaKaytossa() || !window.TM_TANAAN_C3) return '';
+  const n = window.TM_TANAAN_C3.tmC3MeistaLkm({ notif: window._p7Notif, kalenteri: window._p7Kalenteri, kuitatut: _p7Kuitatut(), t: t });
+  return '<span id="p7MeistaMerkki" data-meista-merkki' + (n > 0 ? ' aria-label="' + n + '" style="position:absolute;top:0;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;background:var(--amber);color:var(--bg);font-size:12.5px;font-weight:600;line-height:18px;text-align:center">' + n : ' style="display:none">') + '</span>';
+}
 function _p7NotifSisalto() {
   if (window._p7Notif === null && !_ladattu.notif) _p7LataaNotif(); if (window._p7Kalenteri === null && _ladattu.kalenteri) return '';   // ilmoitukset vasta kalenterin kanssa (päättyneen tapahtuman muistutus ei vilahda)
   var K = window.TM_KALENTERI_ILM, nyt = new Date(), kuitatut = _p7Kuitatut();
@@ -3672,7 +3658,7 @@ function rMina() {
   var groups = ''
     + _minaGrp({ id: 'g_matka', ic: '🎯', ey: T('sinun_matka'), ti: esc(_mt.kauden || T('kausitavoite_tulossa')),
         sub: _mt.nyt ? esc(_mt.nyt) : '', def: true, action: matkaAction,
-        body: rMinaTavoite() + _mt.nytHTML + rMinaSitoumus() })
+        body: rMinaTavoite() + _mt.nytHTML + rMinaSitoumus() + _p7C3Mina('matka') })
     + _minaGrp({ id: 'g_koti', ic: '🏠', ey: T('kotiharjoitteet'), ti: T('taman_jakson_kotiharjoitteet'), sub: T('tee_kotona'), body: rMinaKotiharjoitteet() })
     + _minaGrp({ id: 'g_taidot', ic: '⚡', ey: T('taidot_keho'), ti: T('tekniikka_fyysinen_keho'),
         sub: T('tekniikka_vauhti_mas_kehitysvaihe'),
@@ -3682,7 +3668,7 @@ function rMina() {
         body: rMinaItsearvio() + rMinaFLEI() })
     + _minaGrp({ id: 'g_edist', ic: '🏅', ey: T('edistyminen'), ti: T('streak_testit_ennatykset'),
         sub: streak > 0 ? T('sig_putki', { n: streak }) : T('liekki_testihistoria_ennatykset'),
-        body: rMinaEdistyminen() + rMinaKehityskaari() })
+        body: rMinaEdistyminen() + rMinaKehityskaari() + _p7C3Mina('edist') })
     + _minaGrp({ id: 'g_aset', ic: '⚙️', ey: T('nav.asetukset'), ti: T('kieli_ilmoitukset_ulos'),
         sub: T('profiili_opas_kirjaudu_ulos'),
         body: rMinaProfiili() + rMinaAsetukset() });
@@ -4391,6 +4377,7 @@ function rMeista() {
 <div class="scroll" style="background:var(--bg)">
   ${hdr(T('meista'))}
   ${rValmentajalta()}
+  ${_p7C3Meista()}
 </div>`;
 }
 
@@ -4459,7 +4446,7 @@ function rTabs(){
     <button class="tb${_tab===t.id?' on':''}" data-t="${t.id}">
       ${_tab===t.id?'<div class="tb-dot"></div>':''}
       ${ic(t.i,19,_tab===t.id?'#28B090':'#8BA0BC',_tab===t.id?1.8:1.4)}
-      <span class="tb-lbl">${t.l}</span>
+      <span class="tb-lbl">${t.l}</span>${t.id==='meista'?_p7MeistaMerkki():''}
     </button>`).join('')}</nav>`;
 }
 

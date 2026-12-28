@@ -23,7 +23,7 @@ describe.skipIf(!CHROME_KAYTOSSA)('Pelaaja erä 1 PR A (selain)', () => {
       localStorage.setItem('tm_pelaaja_tervetullut_' + pel.id, '1'); localStorage.setItem('tm_pwa_kehote_ohitettu', String(Date.now()));
       if (demo) document.body.classList.add('demo-mode');
       _isDemoUser = false; _uloskirjautunut = false; _pelaaja = pel; window._seuraId = pel.seuraId;
-      _ladattu.k1liput = true; window._p7Liput = !!kentta; _sc = 'a1'; _tab = 'tanaan'; draw();
+      _ladattu.k1liput = true; window._p7Liput = !!kentta; _ladattu.kertyma = true; window._p7Kertyma = null; _sc = 'a1'; _tab = 'tanaan'; draw();   /* C3: Minä piirtää kertymän (siirtyi Tänäänistä) — kertymän callable on testissä tynkä */
       document.querySelectorAll('.fc-ov,#thOv,[id*=Tervetul]').forEach((e) => e.remove());
     }, { pel: Object.assign({ id: 'x1' }, pelaaja), kentta, demo: !!demo });
     await a.p.waitForTimeout(300);
