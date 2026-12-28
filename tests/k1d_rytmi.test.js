@@ -12,7 +12,7 @@ const nyt = (y, k, p, h = 22) => new Date(y, k - 1, p, h, 8).getTime();
 const NYT = nyt(2026, 10, 20);                                   // 20.10.2026 klo 22.08 (Teron testihetki)
 const jakso = (alku, vk, o = {}) => Object.assign({ konsepti_avain: 'y_h2', konsepti_nimi: 'Syöttäminen', domeeni: 'teknis_taktinen', alkoi: new Date(alku[0], alku[1] - 1, alku[2], 9).toISOString(), kesto_vk: vk }, o);
 const TOPIAS = (o = {}) => Object.assign({ id: 'p', etunimi: 'Topias', syntymaVuosi: 2013, jaksofokus: jakso([2026, 10, 19], 6) }, o);   // 13 v → 42 pv; jakso 19.10.–30.11.
-const KESKEN = (o = {}) => TOPIAS(Object.assign({ jaksofokus: jakso([2026, 10, 5], 6) }, o));   // jakso vk 3/6 (5.10.–16.11.): ei vk 1 -signaalia (sitoumus odottaa)
+const KESKEN = (o = {}) => TOPIAS(Object.assign({ jaksofokus: jakso([2026, 10, 5], 6) }, o));   // jakso vk 3/6 (5.10.–16.11.): ei vk 1 -signaalia (valinta puuttuu)
 
 describe('1 · jakson yhteenveto kirjoittaa rytmin (sama funktio kuin kehityskeskustelu)', () => {
   it('tmSuljeJakso palauttaa pikakentat = tmKirjaaKatselmus(tyyppi "jakso").pikakentat; opts.pvm = sulkupäivä', () => {
@@ -92,7 +92,7 @@ describe('2 · ilmoitus vain kun siitä on hyötyä (laskeReviewKadenssi / tmRyt
 });
 
 describe('3 · "Miksi näen tämän?" jokaiselle Seuraava askel -avaimelle ja jokaiselle signaalille', () => {
-  const ASKELEET = ['kuorma_tarkista', 'review_myohassa', 'valinta_odottaa', 'ehdotus_odottaa', 'sitoumus', 'jakso_umpeutunut', 'ei_jaksofokusta', 'idp_jumissa', 'valitavoite_valmis', 'review_eraantymassa', 'havainto', 'yllapito'];
+  const ASKELEET = ['kuorma_tarkista', 'review_myohassa', 'valinta_odottaa', 'ehdotus_odottaa', 'jakso_umpeutunut', 'ei_jaksofokusta', 'idp_jumissa', 'valitavoite_valmis', 'review_eraantymassa', 'havainto', 'yllapito'];
   it('MIKSI_ASKELET kattaa kaikki tmSeuraavaAskel-avaimet (lähde-skannaus) ja jokaisella on epätyhjä lause ilman jäännöspaikkoja', () => {
     const lahde = require('fs').readFileSync(new URL('../lib/tm_seuraava_askel.js', import.meta.url), 'utf8'), avaimet = new Set([...lahde.matchAll(/ulos\('([a-z_]+)'/g)].map((m) => m[1]));
     ASKELEET.forEach((a) => expect(avaimet.has(a), a).toBe(true)); expect([...avaimet].filter((a) => !TS.MIKSI_ASKELET.includes(a))).toEqual([]);

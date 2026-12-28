@@ -128,8 +128,8 @@ describe('6 · kysymyskortit', () => {
   it('sitoumus vahvistettu → kaksi korttia; vahvistettu sitoumus EI näy signaalikortissa (Tero 11.10.)', () => {
     const h = nayta(pel({ k1: 3 }, Object.assign(sitoumus(true)))); expect((h.match(/class="kt-q"/g) || []).length).toBe(2); expect(h).toContain('kt-q3 two'); expect(plain(h)).not.toMatch(/Sitoumus annettu|vahvistettu/);
   });
-  it('sitoumus odottaa vahvistusta → kolme korttia', () => {
-    const h = nayta(pel({ k1: 3 }, sitoumus(false))); expect((h.match(/class="kt-q"/g) || []).length).toBe(3); expect(h).not.toContain('kt-q3 two'); expect(plain(h)).toContain('Sitoutui');
+  it('sitoumus tehty mutta ei vahvistettu → silti kaksi korttia (vahvistusvaihe poistettu)', () => {
+    const h = nayta(pel({ k1: 3 }, sitoumus(false))); expect((h.match(/class="kt-q"/g) || []).length).toBe(2); expect(h).toContain('kt-q3 two');
   });
   it('ei sitoumusta → kaksi korttia, ei sitoumusriviä signaalikortissa (rivi vain kun vaatii toimenpidettä); ei otsikkoa "Kolme kysymystä"', () => {
     const h = nayta(pel({ k1: 3 })); expect((h.match(/class="kt-q"/g) || []).length).toBe(2); expect(plain(h)).not.toContain('Pelaaja sitoutuu sovelluksessa'); expect(plain(h)).not.toContain('Kolme kysymystä');

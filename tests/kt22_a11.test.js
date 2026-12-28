@@ -62,7 +62,7 @@ describe('Q2 · Treenattiinko? = jakson viikkokatsaukset', () => {
     for (const src of [VP, MASTER]) {
       expect(src).toContain('tmKtVkKooste(p, c.docs, tmPaivaIso(new Date()), 6)');
       expect(src).toMatch(/\.where\('jakso_alkoi', '==', alkoi\)\.limit\(6\)\.get\(\)/);
-      expect(src).toMatch(/tila\.tila !== 'kaynnissa' && tila\.tila !== 'vahvistettu'\)\) return null/);
+      expect(src).toMatch(/tila\.tila !== 'kaynnissa'\) return null/);
     }
   });
   it('Rules sallii luvun oman seuran henkilökunnalle (VP + valmentaja)', () => {
@@ -71,20 +71,15 @@ describe('Q2 · Treenattiinko? = jakson viikkokatsaukset', () => {
   });
 });
 
-describe('Q3 · Onko mukana? — kolmas kortti vain kun sitoumus odottaa vahvistusta', () => {
+describe('Q3 · Onko mukana? — ei enää kolmatta korttia (ALOITUSSIVU B: ei vahvistusvaihetta)', () => {
   const sit = (o) => Object.assign({ sitoutunut: false, vahvistettu: false, annettu_pvm: null, vahvistettu_pvm: null }, o);
-  it('ei sitoumusta / vahvistettu → kaksi korttia (ruudukko .two)', () => {
-    for (const s of [sit(), sit({ sitoutunut: true, vahvistettu: true, annettu_pvm: '2026-10-03', vahvistettu_pvm: '2026-10-04' })]) {
-      const h = q(OSAT(null), { sit: s }); expect((h.match(/data-kt-kysymys="/g) || []).length).toBe(2); expect(h).toContain('kt-q3 two'); expect(h).not.toContain('data-kt-sitoumus');
+  it('kaikissa sitoumustiloissa kaksi korttia (ruudukko .two), ei sitoumuskorttia eikä vahvista-linkkiä', () => {
+    for (const s of [sit(), sit({ sitoutunut: true, annettu_pvm: '2026-10-08' }), sit({ sitoutunut: true, vahvistettu: true, annettu_pvm: '2026-10-03', vahvistettu_pvm: '2026-10-04' })]) {
+      const h = q(OSAT(null), { sit: s }); expect((h.match(/data-kt-kysymys="/g) || []).length).toBe(2); expect(h).toContain('kt-q3 two'); expect(h).not.toContain('data-kt-sitoumus'); expect(h).not.toContain('vahvista_sitoumus');
     }
   });
-  it('sitoutunut-ei-vahvistettu → kolme korttia, "Sitoutui {pvm} · vahvista" -linkki → vahvista_sitoumus', () => {
-    const h = q(OSAT(null), { sit: sit({ sitoutunut: true, annettu_pvm: '2026-10-08' }) });
-    expect((h.match(/data-kt-kysymys="|data-kt-sitoumus="/g) || []).length).toBe(3); expect(h).not.toContain('kt-q3 two');
-    expect(plain(h)).toContain('Sitoutui'); expect(plain(h)).toContain('8.10.'); expect(h).toContain('vahvista_sitoumus');
-  });
-  it('Polun tila (A1) tuottaa odottaa-tilan kun sitoumus tehty mutta ei vahvistettu', () => {
+  it('Polun tila (A1): sitoumus/valinta tehty → "valinta_tehty" (ei odottaa-tilaa)', () => {
     const PT = require('../lib/tm_polun_tila.js');
-    expect(PT.tmPolunTila({ jaksofokus: Object.assign({}, JF, { alkoi: '2026-10-05T08:00:00.000Z' }), idp_sitoumus_pvm: '2026-10-06' }, {}).kysymykset[2].vastaus).toBe('sitoumus_odottaa');
+    expect(PT.tmPolunTila({ jaksofokus: Object.assign({}, JF, { alkoi: '2026-10-05T08:00:00.000Z' }), idp_sitoumus_pvm: '2026-10-06' }, {}).kysymykset[2].vastaus).toBe('valinta_tehty');
   });
 });

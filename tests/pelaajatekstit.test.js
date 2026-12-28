@@ -92,7 +92,7 @@ describe('vain pelaajan sovellus', () => {
   it('Pelaaja_v7 lataa libit ja antaa funktion; muut sovellukset eivät', () => {
     const pel = lue('TalentMaster_Pelaaja_v7.html');
     expect(pel).toContain('lib/tm_pelaajatekstit_data.js'); expect(pel).toContain('lib/tm_pelaajatekstit.js'); expect(pel.indexOf('lib/tm_pelaajatekstit.js')).toBeLessThan(pel.indexOf('lib/tm_tanaan_kentta.js'));
-    expect((pel.match(/pelaajaTeksti: _p7PtFn\(\)/g) || []).length).toBe(3);   // Tänään, sunnuntain kysymykset (näyttö), Minä
+    expect((pel.match(/pelaajaTeksti: _p7PtFn\(\)/g) || []).length).toBe(4);   // Tänään, sunnuntain kysymykset (näyttö), Minä, jakson valinta (osat pelaajan sanoin)
     expect(pel).toMatch(/tmVkTallennusolio\(_pelaaja, V\.valinnat, V\.lause, \{ tanaan: V\.pvm, kaanon: \(typeof tmKonseptiKaanon === 'function'\) \? tmKonseptiKaanon : null \}\)/);   // tallennus raaka: ei pelaajaTeksti
     for (const f of ['TalentMaster_Master_v16.html', 'TalentMaster_VP_v25.html', 'TalentMaster_Kehitystyopoyta.html', 'TalentMaster_Vanhempi_v2.html', 'lib/tm_kehitystyopoyta.js', 'lib/tm_kt_polku.js']) if (existsSync(new URL('../' + f, import.meta.url))) expect(lue(f), f).not.toMatch(/pelaajaTeksti|TM_PELAAJATEKSTIT/);
   });

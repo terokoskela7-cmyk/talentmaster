@@ -99,66 +99,49 @@ const nyt = '2027-01-02T10:00:00.000Z';
 const alkuDokit = (vahvistettu) => ({ [P('2026')]: Object.assign({ pelaaja_sitoumus: vahvistettu ? SIT26_V : SIT26 }, tavoiteDoc), [P('2026', 'idp_pelaaja')]: { pelaaja_sitoumus: vahvistettu ? SIT26_V : SIT26, paivitetty: 'x' } });
 const pelaajaDok = { id: PID, idp_sitoumus_pvm: SIT26.sitoumus_pvm, jaksofokus: { alkoi: '2026-11-02' } };
 
-describe('Pelaaja_v7 · _tallennaSitoumus (pelaajan kirjoitus)', () => {
-  const src = lue('TalentMaster_Pelaaja_v7.html'), fn = pura(src, 'async function _tallennaSitoumus()');
-  async function aja({ lippu, vanhentunut, vahvistettu, luettuVuosi }) {
+describe('Pelaaja_v7 · _p7JvKirjoita (jakson valinta ja lopun arvio vuodenvaihteessa)', () => {
+  const src = lue('TalentMaster_Pelaaja_v7.html'), fn = pura(src, 'async function _p7JvKirjoita('), JV = require('../lib/tm_jakson_valinta.js');
+  async function aja({ lippu, vanhentunut, vahvistettu, luettuVuosi, loppu }) {
     const t = tietokanta(alkuDokit(vahvistettu)); D.LIPPU.kirjoitus = lippu;
     try {
-      const tila = { alertit: [] }, win = { _db: t.db, _auth: null, TM_P7_JAKSO: require('../lib/tm_p7_jakso.js'), TM_IDP_PELAAJA_DOK: D, _p7Sitoumus: vahvistettu ? SIT26_V : SIT26, _p7SitoumusVuosi: luettuVuosi };
-      const ctx = { window: win, _pelaaja: { id: PID, seuraId: SID, idp_sitoumus_pvm: SIT26.sitoumus_pvm }, document: { getElementById: () => ({ value: 'teksti' }) }, console, Date, localStorage: { setItem() {} }, alert: (x) => tila.alertit.push(x), draw() {}, T: (x) => x,
-        idpKausivuosi: KELLO_2027, _p7SitoumusRekisteri: () => ({ rekisteri: 'showcase' }), _p7FokusNimi: () => 'Syöttö', _p7JaksoAlkoi: () => (vanhentunut ? '2027-01-04' : '2026-11-02'), _p7Vanhentunut: () => !!vanhentunut, _p7IdpVarmista: async () => true };
-      vm.createContext(ctx); vm.runInContext(fn + '\nthis._f = _tallennaSitoumus;', ctx); await ctx._f();
-      return { t, tila, win };
+      const prev = vahvistettu ? SIT26_V : SIT26, alkoi = vanhentunut ? '2027-01-04' : '2026-11-02';
+      const win = { _db: t.db, _auth: null, TM_P7_JAKSO: require('../lib/tm_p7_jakso.js'), TM_IDP_PELAAJA_DOK: D, _p7Sitoumus: prev, _p7SitoumusVuosi: luettuVuosi };
+      const ctx = { window: win, _pelaaja: { id: PID, seuraId: SID, idp_sitoumus_pvm: SIT26.sitoumus_pvm }, _isDemoUser: false, console, Date, Promise, idpKausivuosi: KELLO_2027, _p7IdpVarmista: async () => true, _p7Verkossa: () => true, _p7Aikaraja: (x) => x, _p7EiYhteyttaVirhe: () => new Error('x') };
+      vm.createContext(ctx); vm.runInContext(fn + '\nthis._f = _p7JvKirjoita;', ctx);
+      const prev1 = loppu ? JV.tmJvKirjoitaValinta(prev, '2026-11-02', { valinta: { koodi: 'y_h1', oma: null, teksti: 'Haltuunotto' }, viikkoteko: '' }, { nyt: '2026-11-03T10:00:00.000Z' }) : prev; win._p7Sitoumus = prev1;
+      const sit = loppu ? JV.tmJvKirjoitaLoppu(prev1, '2026-11-02', { arvio: 'usein', teksti: 'Onnistui' }, { nyt: '2027-01-10T10:00:00.000Z' })
+        : JV.tmJvKirjoitaValinta(prev, alkoi, { valinta: { koodi: 'y_h1', oma: null, teksti: 'Haltuunotto' }, viikkoteko: '' }, { nyt: '2027-01-04T10:00:00.000Z', fokusNimi: 'Syöttö' });
+      await ctx._f(sit, !!loppu || !vanhentunut);
+      return { t, win };
     } finally { D.LIPPU.kirjoitus = true; }
   }
   for (const lippu of [true, false]) {
-    it('muokkaus 2.1.2027 SAMALLA jaksolla (lippu ' + lippu + '): kirjoitus 2026-dokumentteihin, vahvistus säilyy, 2027-dokumenttia ei synny', async () => {
+    it('valinta 2.1.2027 SAMALLA jaksolla (lippu ' + lippu + '): kirjoitus 2026-dokumentteihin, vahvistettu_* säilyy (Rules), 2027-dokumenttia ei synny', async () => {
       const { t } = await aja({ lippu, vanhentunut: false, vahvistettu: true, luettuVuosi: '2026' });
-      expect(t.store.get(P('2026')).pelaaja_sitoumus.vahvistettu_pvm).toBe(SIT26_V.vahvistettu_pvm); expect(t.store.get(P('2026')).pelaaja_sitoumus.itsearvio.q1).toBe('teksti');
+      const s = t.store.get(P('2026')).pelaaja_sitoumus; expect(s.vahvistettu_pvm).toBe(SIT26_V.vahvistettu_pvm); expect(s.jaksot['2026-11-02'].valinta.koodi).toBe('y_h1');
       expect(t.store.has(P('2027')), '2027 kausi').toBe(false); expect(t.store.has(P('2027', 'idp_pelaaja')), '2027 pelaaja').toBe(false);
-      if (lippu) expect(t.store.get(P('2026', 'idp_pelaaja')).pelaaja_sitoumus.vahvistettu_pvm).toBe(SIT26_V.vahvistettu_pvm); else expect(t.kirjoitukset.some((p) => p.includes('idp_pelaaja'))).toBe(false);
+      if (lippu) expect(t.store.get(P('2026', 'idp_pelaaja')).pelaaja_sitoumus.jaksot['2026-11-02'].valinta.koodi).toBe('y_h1'); else expect(t.kirjoitukset.some((p) => p.includes('idp_pelaaja'))).toBe(false);
     });
-    it('UUSI jakso tammikuussa (lippu ' + lippu + '): kirjoitus 2027-dokumenttiin, vahvistettu_*/vahvistaja_rooli = null; 2026 ennallaan', async () => {
+    it('UUSI jakso tammikuussa (lippu ' + lippu + '): kirjoitus 2027-dokumenttiin, vahvistettu_* = null; 2026 ennallaan', async () => {
       const { t } = await aja({ lippu, vanhentunut: true, vahvistettu: true, luettuVuosi: '2026' });
       const s27 = t.store.get(P('2027')).pelaaja_sitoumus;
-      expect([s27.vahvistettu_pvm, s27.vahvistettu_jakso_alkoi, s27.vahvistaja_rooli]).toEqual([null, null, null]); expect(s27.jakso_alkoi).toBe('2027-01-04');
+      expect([s27.vahvistettu_pvm, s27.vahvistettu_jakso_alkoi, s27.vahvistaja_rooli]).toEqual([null, null, null]); expect(s27.jakso_alkoi).toBe('2027-01-04'); expect(s27.jaksot['2027-01-04'].valinta.koodi).toBe('y_h1');
       expect(t.store.get(P('2026')).pelaaja_sitoumus.vahvistettu_pvm, '2026 ennallaan').toBe(SIT26_V.vahvistettu_pvm); expect(t.store.get(P('2026')).pelaaja_sitoumus.itsearvio.q1).toBe('a');
       if (lippu) expect(t.store.get(P('2027', 'idp_pelaaja')).pelaaja_sitoumus.vahvistettu_pvm).toBeNull();
     });
+    it('VUODENVAIHTEEN YLI MENEVÄ JAKSO (lippu ' + lippu + '): valinta marraskuussa ja lopun arvio tammikuussa päätyvät SAMAAN dokumenttiin (2026) ja samaan jaksoavaimeen', async () => {
+      const { t } = await aja({ lippu, loppu: true, vanhentunut: false, vahvistettu: false, luettuVuosi: '2026' });
+      const s = t.store.get(P('2026')).pelaaja_sitoumus; expect(s.jaksot['2026-11-02'].loppu.arvio).toBe('usein'); expect(s.jaksot['2026-11-02'].loppu.teksti).toBe('Onnistui');
+      expect(t.store.has(P('2027')), 'ei 2027-dokumenttia').toBe(false); if (lippu) expect(t.store.get(P('2026', 'idp_pelaaja')).pelaaja_sitoumus.jaksot['2026-11-02'].loppu.arvio).toBe('usein');
+    });
   }
-  it('uusi jakso samassa vuodessa jossa vanha vahvistus (luettu = kuluva): vanha käytös — prev.vahvistettu säilyy (Rules: update ei muuta vahvistettu_pvm:ää)', async () => {
+  it('uusi jakso samassa vuodessa jossa vanha vahvistus (luettu = kuluva): vahvistettu_* säilyy (Rules: update ei muuta vahvistettu_pvm:ää)', async () => {
     const { t } = await aja({ lippu: false, vanhentunut: true, vahvistettu: true, luettuVuosi: '2027' }); expect(t.store.get(P('2026')).pelaaja_sitoumus.vahvistettu_pvm).toBe(SIT26_V.vahvistettu_pvm);
     expect(t.store.get(P('2027')).pelaaja_sitoumus.vahvistettu_pvm).toBe(SIT26_V.vahvistettu_pvm);
   });
 });
 
-describe('VP · Master · Kehitystyöpöytä · vahvistus 2.1.2027 kirjoittaa sitoumuksen vuoteen josta se luettiin (2026) ja näkyy kaikkialla', () => {
-  const nytISO = () => nyt;
-  async function tarkista(t) {
-    expect(t.store.get(P('2026')).pelaaja_sitoumus.vahvistettu_pvm, 'idp_kausi 2026').toBeTruthy(); expect(t.store.get(P('2026')).pelaaja_sitoumus.itsearvio.q1, 'itsearvio säilyy (nested merge)').toBe('a');
-    expect(t.store.has(P('2027')), 'ei vajaata 2027-dokumenttia (kausi)').toBe(false); expect(t.store.has(P('2027', 'idp_pelaaja')), 'ei vajaata 2027-dokumenttia (pelaaja)').toBe(false);
-    expect(t.store.get(P('2026', 'idp_pelaaja')).pelaaja_sitoumus.vahvistettu_pvm).toBeTruthy();
-    const r = await D.tmIdpSitoumusLataa(t.db, SID, PID, '2027', null, { sitoumusPvm: SIT26.sitoumus_pvm, idpPelaajaKirjoitus: true });   // lukija näkee vahvistuksen (jaetaan kaikille)
-    expect([r.vuosi, !!r.sit.vahvistettu_pvm]).toEqual(['2026', true]);
-  }
-  for (const [nimi, tiedosto] of [['Master', 'TalentMaster_Master_v16.html'], ['Kehitystyöpöytä', 'TalentMaster_Kehitystyopoyta.html']]) {
-    it(nimi + ' · _ktVahvistaSitoumus', async () => {
-      const t = tietokanta(alkuDokit(false)), tulos = { toastit: [] }, fn = pura(lue(tiedosto), 'window._ktVahvistaSitoumus = async function');
-      const p = Object.assign({}, pelaajaDok), tila = { sivu: 0 };
-      const ctx = { window: { TM_IDP_PELAAJA_DOK: D }, console, Date, _db: t.db, _seuraId: SID, _demo: false, _superAdmin: false, _rooli: 'valmentaja', idpKausivuosi: KELLO_2027, firebase: { auth: () => ({ currentUser: { uid: 'u1', getIdToken: async () => 't' } }) }, _auth: { currentUser: { uid: 'u1', getIdToken: async () => 't' } },
-        _mTuoreToken: async () => {}, _kvkLahde: () => 'vp', _ttPelaaja: () => p, _pelaajatData: [p], _pelaaja: () => p, _voiKirjoittaa: () => true, toast: (x) => tulos.toastit.push(x), masterT: (x) => x, TT: (x) => x, _ktPaivita() {}, _nayta() {}, TM_VIRHEKOODI: undefined, String };
-      vm.createContext(ctx); vm.runInContext(fn.replace(/^window\._ktVahvistaSitoumus = /, 'this._f = '), ctx); await ctx._f(PID);
-      expect(tulos.toastit.join('|'), nimi).toMatch(/Sitoumus vahvistettu ✓/); await tarkista(t);
-    });
-  }
-  it('VP · _vpVahvistaSitoumus (p._idpSitoumusVuosi = luettu vuosi)', async () => {
-    const t = tietokanta(alkuDokit(false)), src = lue('TalentMaster_VP_v25.html'), fn = pura(src, 'window._vpVahvistaSitoumus = async function'), toastit = [];
-    const p = Object.assign({}, pelaajaDok, { _idpSitoumus: SIT26, _idpSitoumusVuosi: '2026' });
-    const ctx = { window: { TM_IDP_PELAAJA_DOK: D }, console, Date, db: t.db, _seuraId: SID, _isDemoMode: false, _uid: 'u1', Object, idpKausivuosi: KELLO_2027, firebase: { auth: () => ({ currentUser: { uid: 'u1', getIdToken: async () => 't' } }) },
-      _vpIdpPelaaja: () => p, _vpJaksoVanhentunut: () => false, _vpVahvistajaRooli: async () => 'vp', _vpKausitavoiteReRender() {}, toast: (x) => toastit.push(x), vpT: (x) => x };
-    vm.createContext(ctx); vm.runInContext(fn.replace(/^window\._vpVahvistaSitoumus = /, 'this._f = '), ctx); await ctx._f(PID);
-    expect(toastit.join('|')).toMatch(/Sitoumus vahvistettu ✓/); await tarkista(t);
-  });
+describe('VP-lataus (vahvistusfunktiot poistettu ALOITUSSIVU B:ssä; kirjoittaja on vain pelaaja)', () => {
   it('VP-lataus asettaa _idpSitoumus + _idpSitoumusVuosi (aiempi // -kommentti nieli sijoituksen) — lähdekooditarkistus', () => {
     const src = lue('TalentMaster_VP_v25.html'); expect(src).toMatch(/\n\s*if \(_sitL\) tgt\._idpSitoumus = _sitL;/); expect(src).toContain('tgt._idpSitoumusVuosi = _sl.vuosi');
   });
@@ -167,7 +150,7 @@ describe('VP · Master · Kehitystyöpöytä · vahvistus 2.1.2027 kirjoittaa si
 describe('kaikki lukijat käyttävät yhteistä lukijaa', () => {
   it('HTML:issä ei suoria tmIdpPelaajaLueSitoumus-kutsuja (vain lib tmIdpSitoumusLataa); Vanhempi_v2 ei lue pelaaja_sitoumus:ta', () => {
     for (const f of ['TalentMaster_Pelaaja_v7.html', 'TalentMaster_VP_v25.html', 'TalentMaster_Master_v16.html', 'TalentMaster_Kehitystyopoyta.html', 'TalentMaster_Seura.html']) { expect(lue(f), f).not.toContain('tmIdpPelaajaLueSitoumus('); }
-    for (const f of ['TalentMaster_VP_v25.html', 'TalentMaster_Master_v16.html', 'TalentMaster_Kehitystyopoyta.html', 'TalentMaster_Seura.html', 'TalentMaster_Pelaaja_v7.html']) expect(lue(f), f).toContain('tmIdpSitoumusLataa');
+    for (const f of ['TalentMaster_VP_v25.html', 'TalentMaster_Pelaaja_v7.html']) expect(lue(f), f).toContain('tmIdpSitoumusLataa');   // lukijat; Master/Kehitystyöpöytä eivät enää kirjoita sitoumusta
     expect(lue('TalentMaster_Vanhempi_v2.html')).not.toContain('pelaaja_sitoumus');
   });
 });

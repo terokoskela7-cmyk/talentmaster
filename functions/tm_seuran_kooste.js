@@ -6,7 +6,7 @@
    Neljä prosessimittaria joukkueittain:
      jakso                      joukkueella voimassa oleva joukkuejakso (tmJoukkuejaksoVoimassa) kyllä/ei · jakso_nimi (teema)
      n_pelaajat / n_jaksolla    pelaajat jaksolla = kaikki muut tmJaksoTilan tilat paitsi 'ei_jaksoa'; alatilat n_valinta_odottaa (valittavana + valinta_tehty) ja n_katselmus ('paattynyt', ei suljettu) ovat n_jaksolla:n osajoukkoja
-     n_vastanneet / n_vastausperusta   viikkokatsaus: perusta = tila 'kaynnissa' | 'vahvistettu', EI Leikkijä; vastannut = viikkokatsaukset/{sunnuntain pvm} on olemassa
+     n_vastanneet / n_vastausperusta   viikkokatsaus: perusta = tila 'kaynnissa', EI Leikkijä; vastannut = viikkokatsaukset/{sunnuntain pvm} on olemassa
      n_katselmus_ajallaan / n_katselmus_perusta   perusta = jaksot, joiden katselmusikkuna (jakson päättyminen + 14 pv, D21) sulkeutui TÄLLÄ viikolla (jokainen jakso lasketaan kerran → trendi);
                                 ajallaan = suljettu (jaksofokus_historia, sulkutapa 'suljettu') ikkunassa TAI reviewit/{pvm} (täysi katselmus) ikkunassa. 'korvattu' ja sulkutavaton rivi eivät ole katselmus → ei perustaan.
    VERSIO 2 (S1.1 Käyttöaste, docs/CODE_BRIEF_S1_1_KAYTTOASTE.md) — viisi uutta lukumäärää joukkueittain (osoittajat; nimittäjä = n_pelaajat):
@@ -94,7 +94,7 @@
       if (!mukana.length) return;
       var jf = p.jaksofokus, tila = AJ.tmJaksoTila(p, { nyt: arvioMs }).tila;
       var ika = IV.tmPelaajaIka(p.syntymaVuosi, a.vuosi, p.joukkue || (mukana[0] && mukana[0].nimi)), leikkija = IV.tmIkavaihe(ika) === 'leikkija';
-      var vastausperusta = (tila === 'kaynnissa' || tila === 'vahvistettu') && !leikkija;
+      var vastausperusta = tila === 'kaynnissa' && !leikkija;
       if (vastausperusta) { ehdokkaat.push(p.id); vastausMukana.push({ id: p.id, jids: mukana.map(function (j) { return j.id; }) }); }
       // katselmusikkunat, jotka sulkeutuivat tällä viikolla (loppu ∈ (alku, loppu])
       var rivit = [];

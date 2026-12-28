@@ -139,7 +139,7 @@ window.TM_KAAVIO_HOST = {
 <script src="lib/tm_vp_koti_palsta.js"></script>   <!-- D171: Kodin oikea palsta (Tänään · Tulossa 14 päivää) -->
 <script src="lib/tm_vp_koti.js"></script>   <!-- PR B (D164–D167): Koti vaiheittain — Käynnistys; malli + HTML libissä -->   <!-- S2: Koti = Seuran pulssi (docs/CODE_BRIEF_S2_KOTI.md) — rivimalli + HTML libissä, kuoreen vain kytkentä -->
 <script src="lib/tm_kayttoaste.js"></script>   <!-- S1.1: "Sovelluksen käyttö" -kortti (Koti) — renderöinti libissä, ei kuoressa -->
-<script src="lib/tm_sitoumus.js"></script>   <!-- Kehitystyöpöytä 22 · A1: sitoumus, yksi sääntö -->
+<script src="lib/tm_sitoumus.js"></script><script src="lib/tm_ikavaihe.js"></script><script src="lib/tm_jakson_valinta.js"></script>   <!-- Kehitystyöpöytä 22 · A1: sitoumus, yksi sääntö -->
 <script src="lib/tm_aloita_jakso.js"></script>
 <script src="lib/tm_virhekoodi.js"></script>   <!-- tallennusvirheen syy (koodi) toastiin -->
 <script src="lib/tm_tukitavoitteet.js"></script>   <!-- J1/V1: tukitavoitteet (ehdotusmoottori, kotiharjoitevalikoima) -->
@@ -7491,43 +7491,20 @@ window._vpValitavoiteAktivoi = function (pid, i) {
   _vpTallennaIdpDok(p, vpT('Välitavoite aktivoitu jaksoksi'));
   _vpKirjoitaJaksofokus(p, _v, vpT('Jaksofokus (välitavoite)'));
 };
-// v2 §4 — Pelaajan ääni & sitoumus (design: itsearviolauseet + sitoumus ✓/◔). Pelaaja kirjaa Pelaaja-appissa
-// (idp_kausi/<vuosi>.pelaaja_sitoumus); VP näkee ja vahvistaa. Kaksivaiheinen: pelaaja sitoutuu → VP vahvistaa.
+// ALOITUSSIVU B — Pelaajan valinta (jakson valinta, viikkoteko, lopun arvio; lib/tm_jakson_valinta.js) + vanhat itsearvio-vastaukset luettavina. Ei vahvistusta: valinta tehty = valmis.
 function _vpSitoumusHTML(p, pid) {
-  const s = p._idpSitoumus;
-  if (!s) return '';
-  const esc = _jsvEsc;
-  const ia = s.itsearvio || {};
-  const _pvm = function (iso) { return iso ? _pvmLyhyt(iso) : ''; };
-  let h = '<div class="jsp-kt-box" style="margin-top:10px;border-color:rgba(40,176,144,.3)"><div class="jsp-kt-bt">' + vpT('Pelaajan ääni') + ' &amp; ' + vpT('sitoumus') + '</div>';
-  const rivit = [ia.q1, ia.q2, ia.q3].filter(function (x) { return x && String(x).trim(); });
-  if (rivit.length) {
-    h += rivit.map(function (q) { return '<div style="font-family:var(--font-serif,\'Cormorant Garamond\');font-style:italic;font-size:14px;color:var(--ink2);margin:3px 0">”' + esc(q) + '”</div>'; }).join('');
-  } else {
-    h += '<div style="font-size:11.5px;color:var(--ink3)">' + vpT('Pelaaja ei ole vielä täyttänyt itsearviota.') + '</div>';
-  }
-  if (s.sitoumus_pvm) {
-    const vahv = _vpVahvistusNyky(p, s);   // per-jakso-scope: vanhan jakson vahvistus → "odottaa" (E)
-    const vanhentunut = _vpJaksoVanhentunut(p, s.jakso_alkoi);   // sitoumus edelliseltä jaksolta (A)
-    const jfNimi = (p.jaksofokus && p.jaksofokus.konsepti_nimi) || null;
-    const jfAlkoi = (p.jaksofokus && p.jaksofokus.alkoi) || null;
-    // Jakso-konteksti: mihin jaksoon vahvistus kohdistuu (fokus-nimi + alkoi-pvm).
-    if (jfNimi) h += '<div style="font-size:10.5px;color:var(--ink3);margin-top:9px">📍 ' + vpT('Jakso') + ': <b style="color:var(--ink2);font-weight:500">' + esc(jfNimi) + '</b>' + (jfAlkoi ? ' · ' + vpT('alkoi') + ' ' + esc(_pvm(jfAlkoi)) : '') + '</div>';
-    // Vahvistajan rooli (omistava valmentaja; VP oversightina). Oletus "valmentaja" (E1).
-    const vahvTeksti = s.vahvistaja_rooli === 'vp' ? vpT('VP vahvisti') : s.vahvistaja_rooli === 'talenttivalmentaja' ? vpT('talenttivalmentaja vahvisti') : vpT('valmentaja vahvisti');
-    h += '<div style="display:flex;align-items:center;gap:10px;margin-top:6px;padding:9px 12px;border-radius:8px;background:rgba(40,176,144,.06);border:.5px solid rgba(40,176,144,.28)">'
-      + '<span style="width:22px;height:22px;border-radius:50%;background:var(--teal);color:var(--bg2,#161614);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;flex-shrink:0">' + (vahv ? '✓' : '◔') + '</span>'
-      + '<span style="font-size:12px;color:var(--ink2)">' + vpT('Pelaaja sitoutui') + ' ' + esc(_pvm(s.sitoumus_pvm)) + (vahv ? ' · ' + vahvTeksti + ' ' + esc(_pvm(s.vahvistettu_pvm)) : ' · ' + vpT('odottaa valmentajan vahvistusta')) + '</span></div>';
-    if (vanhentunut) h += '<div style="font-size:10.5px;color:var(--amber);margin-top:6px">◷ ' + vpT('Tämä sitoumus on edelliseltä jaksolta — pelaaja ei ole vielä sitoutunut uuteen jaksoon.') + '</div>';
-    else if (!vahv) h += '<div style="margin-top:8px"><button class="jsp-kt-btn primary" onclick="event.stopPropagation();_vpVahvistaSitoumus(\'' + pid + '\')">✓ ' + vpT('Vahvista sitoumus') + '</button></div>';
-  }
-  h += '</div>';
-  return h;
+  const s = p._idpSitoumus, JV = window.TM_JAKSON_VALINTA, esc = _jsvEsc;
+  const puuttuu = !!(JV && !_isDemoMode && JV.tmJvPuuttuu(p, { tanaan: (typeof tmPaivaIso === 'function' ? tmPaivaIso(new Date()) : undefined) }));
+  const _ed = (JV && s) ? JV.tmJvEdellinen(s, { jf: p.jaksofokus, historia: p.jaksofokus_historia, tanaan: (typeof tmPaivaIso === 'function' ? tmPaivaIso(new Date()) : undefined), nimiFn: function (a, n) { return _vpKonseptiNimiAvaimella(a, n); } }) : [];   // edellisen jakson loppuarvio (≤ 28 pv) — näkyy myös kun jakso suljettu / uusi alkanut
+  if (!s && !puuttuu) return '';
+  const ia = (s && s.jakso_alkoi != null && p.jaksofokus && String(s.jakso_alkoi) === String(p.jaksofokus.alkoi) && s.itsearvio) || {};
+  let h = '<div class="jsp-kt-box" style="margin-top:10px;border-color:rgba(40,176,144,.3)">';
+  if (JV) h += JV.tmJvKatsausHTML({ sit: s, jf: p.jaksofokus, osat: [], puuttuu: puuttuu }, { esc: esc, t: function (k) { const v = typeof tmLibT === 'function' ? tmLibT(k) : undefined; return v !== undefined ? v : k; } }).replace(/class="kt-ar"|class="kt-as"|class="kt-aq"|class="kt-meta"|class="kt-aani-sit"/g, 'style="font-size:13px;color:var(--ink2);margin:3px 0"');
+  if (JV && _ed.length) h += JV.tmJvEdellinenHTML({ rivit: _ed }, { esc: esc, pvm: function (v) { return (typeof tmPvmFi === 'function' ? tmPvmFi(typeof tmPaivaIso === 'function' ? tmPaivaIso(new Date(v)) : String(v).slice(0, 10)) : ''); }, t: function (k) { const v = typeof tmLibT === 'function' ? tmLibT(k) : undefined; return v !== undefined ? v : k; } }).replace(/class="kt-ar"|class="kt-as"|class="kt-aq"|class="kt-meta"|class="kt-aani-sit"/g, 'style="font-size:13px;color:var(--ink2);margin:3px 0"');
+  h += [ia.q1, ia.q2, ia.q3].filter(function (x) { return x && String(x).trim(); }).map(function (q) { return '<div style="font-family:var(--font-serif,\'Cormorant Garamond\');font-style:italic;font-size:14px;color:var(--ink2);margin:3px 0">”' + esc(q) + '”</div>'; }).join('');
+  return h + '</div>';
 }
-// VP vahvistaa pelaajan sitoumuksen → pelaaja_sitoumus.vahvistettu_pvm (idp_kausi-olio, ei uutta taulua).
-// Resolvoi vahvistavan käyttäjän rooli best-effort (EI heitä, ei estä vahvistusta). Prioriteetti: token-claim →
-// _valmentajat[uid].rooli (seurat/{sid}/kayttajat, doc-ID = Firebase UID) → VP/johto-konteksti (VP-dashboard) → null.
-// #207-korjaus: _rooli-globaali oli VP-sessiossa undefined → vahvistaja_rooli jäi nulliksi (label aina "valmentaja").
+// Resolvoi käyttäjän rooli best-effort (EI heitä). Prioriteetti: token-claim → _valmentajat[uid].rooli → VP/johto-konteksti → null.
 async function _vpVahvistajaRooli() {
   try {
     const cu = (typeof firebase !== 'undefined' && firebase.auth) ? firebase.auth().currentUser : null;
@@ -7549,31 +7526,6 @@ async function _vpVahvistajaRooli() {
   } catch (e) { /* best-effort — vahvistus jatkuu ilman roolia */ }
   return null;   // näyttö pysyy oletuksessa "valmentaja vahvisti" (ei regressiota)
 }
-/* K2: sitoumuksen vahvistus ei ole Kauden tavoite -rivin toiminto (laukaisin on Seuraava askel
-   -laatikon painike) → avointa rivia ei vaihdeta, vain laatikko ja rivien sisalto paivittyvat. */
-window._vpVahvistaSitoumus = async function (pid) {
-  const p = _vpIdpPelaaja(pid); if (!p || !p._idpSitoumus) return;
-  if (_vpJaksoVanhentunut(p, p._idpSitoumus.jakso_alkoi)) { if (typeof toast === 'function') toast(vpT('Sitoumus on edelliseltä jaksolta'), 'error'); return; }   // A1: ei vahvisteta edellisen jakson sitoumusta uudelle jaksolle
-  // E1 — omistava valmentaja (VP oversightina) vahvistaa; kirjaa vahvistajan rooli + uid (audit). Sama top-level-avain
-  // (pelaaja_sitoumus) → ei Rules-muutosta. Best-effort omistajuus (ei blokkia datan varaan, brief §Omistajuusmalli).
-  const _vahvRooli = await _vpVahvistajaRooli();   // #207-korjaus: resolveri (claim → _valmentajat[uid] → 'vp'), ei _rooli-globaali
-  const _vahvUid = (typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser) ? firebase.auth().currentUser.uid : (_uid || null);
-  const _vahvJakso = (p.jaksofokus && p.jaksofokus.alkoi) || null;   // sido vahvistus nykyjaksoon (per-jakso-scope, E)
-  p._idpSitoumus = Object.assign({}, p._idpSitoumus, { vahvistettu_pvm: new Date().toISOString(), vahvistettu_jakso_alkoi: _vahvJakso, vahvistaja_rooli: _vahvRooli, vahvistaja_uid: _vahvUid });
-  p.idp_sitoumus_vahv_jakso = _vahvJakso;   // R1 §26 — bulk-pikakenttä cockpitin "odottaa vahvistusta" -tarkkuudelle (vahvistettu tälle jaksolle)
-  _vpKausitavoiteReRender(false);   // K2: ei taman rivin toiminto -> avointa rivia ei vaihdeta
-  if (_isDemoMode || !_seuraId) { if (typeof toast === 'function') toast(vpT('Sitoumus vahvistettu (demo)'), 'ok'); return; }
-  try {
-    const cu = firebase.auth().currentUser; if (cu) await cu.getIdToken(true);
-    const vuosi = p._idpSitoumusVuosi || ((typeof idpKausivuosi === 'function') ? idpKausivuosi(new Date()) : String(new Date().getFullYear()));   // vuodenvaihde: kirjoitus SAMAAN vuoteen josta sitoumus luettiin
-    const _sref = db.collection('seurat').doc(_seuraId).collection('pelaajat').doc(p.id);
-    if (window.TM_IDP_PELAAJA_DOK) await window.TM_IDP_PELAAJA_DOK.tmIdpSitoumusKirjoita(db, _seuraId, p.id, vuosi, p._idpSitoumus, { kausiLisa: { paivitetty: new Date().toISOString() } });   // PR 1f-2: idp_kausi + idp_pelaaja (lippu)
-    else await _sref.collection('idp_kausi').doc(vuosi)
-      .set({ pelaaja_sitoumus: p._idpSitoumus, paivitetty: new Date().toISOString() }, { merge: true });
-    await _sref.set({ idp_sitoumus_vahv_jakso: _vahvJakso || null }, { merge: true });   // §26 pikakenttä (bulk-luku)
-    if (typeof toast === 'function') toast(vpT('Sitoumus vahvistettu ✓'), 'ok');
-  } catch (e) { console.warn('[vahvistaSitoumus]', e && e.message); if (typeof toast === 'function') toast(vpT('Vahvistus epäonnistui'), 'error'); }
-};
 // Kausitavoite-kortti (mockup: fokus-chipit · lähtö→tavoite-palkki · 70/30 · perustelu · pelaajan ääni · status-pill).
 // ═══════════ IDP-kortti 1b — NARRATIIVINEN ESITYSKERROS (design/idp-kortti/IDP-kortti.dc.html §1) ═══════════
 // Presentaatio: lukee olemassa olevaa dataa (_idpTavoite + p.jaksofokus + sitoumus) ja esittää 6 osaa handoff-
@@ -7974,7 +7926,6 @@ function _vpAskelNappi(avain) {
     case 'review_eraantymassa': return { teksti: vpT('Avaa kehityskeskustelu →'), fn: '_vpKirjaaReview' };
     case 'ehdotus_odottaa': return { teksti: vpT('Tarkista ehdotus'), fn: '_vpKehAvaaKausitavoite' };
     case 'idp_jumissa': return { teksti: vpT('Vaihda tavoite…'), fn: '_vpKehAvaaVaihto' };
-    case 'sitoumus': return { teksti: vpT('Vahvista'), fn: '_vpVahvistaSitoumus' };
     case 'ei_jaksofokusta': return { teksti: vpT('＋ Aloita jakso'), fn: '_vpKehAvaaJaksofokus' };
     default: return null;
   }
@@ -8667,8 +8618,7 @@ function _vpPolunTilaHTML(p) {
     if (!q.tieto) return vpT('Ei vielä tietoa');
     if (q.vastaus === 'osaa_itsenaisesti') return q.n + '/' + q.yht + ' ' + vpT('osaa itsenäisesti');
     if (q.vastaus === 'blokit_tehty') return q.n + '/' + q.yht + ' ' + vpT('Kehityssuunnitelman osat tehty');
-    if (q.vastaus === 'sitoumus_odottaa') return vpT('Odottaa sitoumus vahvistamatta');
-    if (q.vastaus === 'sitoumus_vahvistettu') return vpT('Sitoumus vahvistettu') + (typeof tmPvmFi === 'function' ? ' ' + _jsvEsc(tmPvmFi(q.pvm)) : '');
+    if (q.vastaus === 'valinta_tehty') return ((typeof tmLibT === 'function' && tmLibT('jv_pelaajan_valinta')) || window.TM_JAKSON_VALINTA.FI.jv_pelaajan_valinta) + (typeof tmPvmFi === 'function' && q.pvm ? ' ' + _jsvEsc(tmPvmFi(q.pvm)) : '');
     return vpT('Ei vielä tietoa');
   };
   const kys = { nakyyko_fokus: vpT('Näkyykö fokus?'), treenataanko: 'Treenataanko?', onko_mukana: vpT('Onko mukana?') };
@@ -9741,17 +9691,6 @@ function _vpJaksoVanhentunut(p, tietueAlkoi) {
   if (!nyt || tietueAlkoi == null) return false;
   return tietueAlkoi !== nyt;
 }
-// Kuuluuko sitoumuksen vahvistus NYKYISEEN jaksoon (E, jaettu Pelaaja-apin _p7VahvistusNyky kanssa). PIN-pelaaja ei
-// Rules-vartijan takia nollaa vahvistettu_pvm:ää uudella jaksolla → vahvistus sidotaan vahvistettu_jakso_alkoi-leimalla
-// ja invalidoituu näytössä ("odottaa") kun jakso vaihtuu, kunnes valmentaja vahvistaa uudelleen. Legacy-leima → luota.
-function _vpVahvistusNyky(p, s) {
-  if (!s || !s.vahvistettu_pvm) return false;
-  if (s.vahvistettu_jakso_alkoi == null) return true;
-  const nyt = p && p.jaksofokus && p.jaksofokus.alkoi;
-  if (!nyt) return true;
-  return s.vahvistettu_jakso_alkoi === nyt;
-}
-
 /* R6.1c — VP:n kaikki 8 jaksofokus-kirjoituspistettä lib/tm_kehityssilmukka.js:n kautta (sama ydin kuin Master, R6.1b). Poistettu: _vpJfAlkoiJatka (alkoi-jatko)
    ja _vpJfArkistoiVaihdossa (rinnakkainen arkistointi: "eri domeeni TAI eri alkoi", koko historiataulukon RMW-kirjoitus) → tmAsetaJaksofokus (arkistointi avainsäännöllä
    tmSamaJakso: sama jakso → alkoi säilyy, ei arkistoa; eri jakso → edellinen jaksofokus_historiaan) ja tmSuljeJakso. VP:n rivit: tulos:'vaihdettu', lahde_seuraava =
@@ -11235,7 +11174,6 @@ window._ktToimi = function (pid, avain) {
   if (avain === 'hylkaa') return window._kvkHylkaaAvaa(pid);
   if (avain === 'syvenna') return window._vpSuljeJakso(pid);   // täysi sulkulomake
   if (avain === 'kirjaa_keskustelu') return window._ktKirjaaKeskustelu(pid);   // K1d: Kirjaa kehityskeskustelu (yhteenvetorytmi-kortti) — olemassa oleva _vpKirjaaReview
-  if (avain === 'vahvista_sitoumus') return window._vpVahvistaSitoumus(pid);   // A1: sitoumuksen vahvistus signaalista
   if (avain === 'havainto') return window._ktHavaintoAvaa(pid);   // A13 (D100): viikkohavainto paikallaan — välilehti ei vaihdu
   if (avain === 'jatka' || avain === 'avaa_polku' || avain === 'kuorma') return window._ktValilehti(pid, 'polku');   // viikkohavainto / jatkaminen / kuorman tarkistus Polussa
   console.warn('[V4a] tuntematon toiminto:', avain);
@@ -11269,7 +11207,7 @@ function _ktSigCtx(p, tila) {   // signaalin syöte (vkEi: sunnuntain lukuarvio,
 /* A11: jakson viikkokatsaukset (≤ 6 dokumenttia) VAIN kun jakso on käynnissä; luetaan kerran / pelaaja+jakso (välimuisti 5 min), sitten _ktPaivita. Rules: oman seuran henkilökunta lukee (VP + valmentaja). Päivä = tmPaivaIso() (paikallinen), ei UTC. */
 const _ktVkK = {};
 function _ktVkKooste(p, tila) {
-  const K4 = window.TM_VIIKKOKATSAUS; if (!K4 || !p || !p.jaksofokus || !tila || (tila.tila !== 'kaynnissa' && tila.tila !== 'vahvistettu')) return null;
+  const K4 = window.TM_VIIKKOKATSAUS; if (!K4 || !p || !p.jaksofokus || !tila || tila.tila !== 'kaynnissa') return null;
   const alkoi = K4.tmVkJaksoAlkoi(p.jaksofokus); if (!alkoi) return null;
   const c = _ktVkK[p.id];
   if (!c || c.alkoi !== alkoi || (!c.lataa && Date.now() - c.t > 300000)) { _ktVkKLataa(p, alkoi); }
@@ -11718,13 +11656,6 @@ function _vpSulkuRender() {
     if (p.miksi_pelaan) h += '<div style="font-size:12px;color:var(--ink2);margin-bottom:5px">⚽ ' + vpT('Miksi pelaan') + ': <i>' + esc(p.miksi_pelaan) + '</i></div>';
     _aani.forEach(function (q) { h += '<div style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:14px;color:var(--ink2);margin:3px 0">”' + esc(q) + '”</div>'; });
     h += '</div>';
-  }
-  // S2 ④ — sitoumuksen vahvistus (olemassa oleva _vpVahvistaSitoumus), jos pelaaja sitoutui muttei vahvistettu tälle jaksolle.
-  var _sx = window.tmSitoumus(p);   // A1/D97: yksi sääntö — vanha sitoumus + uusi jakso ei näytä vahvistusnappia
-  if (_sx.sitoutunut && !_sx.vahvistettu) {
-    h += '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:rgba(40,176,144,.06);border:.5px solid rgba(40,176,144,.28);border-radius:10px;padding:10px 13px;margin-bottom:10px">'
-      + '<span style="font-size:12px;color:var(--ink2)">◔ ' + vpT('Pelaaja sitoutui — odottaa vahvistusta tälle jaksolle') + '</span>'
-      + '<button class="jsp-kt-btn primary" onclick="_vpVahvistaSitoumus(\'' + esc(p.id) + '\')">✓ ' + vpT('Vahvista sitoumus') + '</button></div>';
   }
   // Tulos
   const TULOKSET = [['parani', '↑ ' + vpT('Parani')], ['ennallaan', '→ ' + vpT('Ennallaan — jatka samaa')], ['vaihda', '⟳ ' + vpT('Vaihda fokus')]];
@@ -19182,7 +19113,7 @@ function _mdtFaLista(p) {
 /* P2 — DECISION-FIRST: mikä on TÄMÄN pelaajan toimenpide nyt?
    Audit §2.3: read-only PDC avautuu dataan, ja review-status on vasta kaiken alla — palaverissa VP:n pitäisi
    nähdä päätös heti. Tämä on olemassa olevan datan NOSTO: kaikki signaalit luetaan pikakentistä ja jo
-   ladatusta p._idpTavoite:sta kanonisilla funktioilla (laskeReviewKadenssi · idpJumissa · _rvcSitoumusOdottaa).
+   ladatusta p._idpTavoite:sta kanonisilla funktioilla (laskeReviewKadenssi · idpJumissa).
    §26: EI alikokoelmakyselyjä renderöinnissä — tämä funktio ei kysele mitään.
    PUHDAS ja testattava: nyt injektoitavissa, palauttaa YHDEN (ylimmän) asian, ei listaa.
    Prioriteetti = auditin §P2 luettelojärjestys (ks. docs/CODE_BRIEF_PDC_P2_PAATOS_KARKEEN.md §3.3 tulkinnoista). */
@@ -19701,13 +19632,11 @@ function _vpItsearvioEro(p, pelVanhentunut) {
 window._vpItsearvioEro = _vpItsearvioEro;
 
 // ── Rivin liput vakavuusjärjestyksessä (turvallisuus → elinkaari). Caller näyttää ≤2 + "+N". PUHDAS. ──
-// opts: { sitoumusOdottaa:bool, itsearvioEro:number|null }. Valmius (turvallisuus) lasketaan pelaajasta.
+// opts: { itsearvioEro:number|null }. Valmius (turvallisuus) lasketaan pelaajasta.
 function _vpCockpitLiput(p, opts) {
   opts = opts || {}; var liput = [];
   if (p && p.flei_viimeisin != null && Number(p.flei_viimeisin) < 40)        // 1. TURVALLISUUS — Valmius (FLEI) < 40
     liput.push({ key: 'valmius', vari: 'red', teksti: '🏥 ' + vpT('Valmius') + ' ' + Math.round(Number(p.flei_viimeisin)) });
-  if (opts.sitoumusOdottaa)                                                    // 2. Sitoumus odottaa vahvistusta (elinkaari)
-    liput.push({ key: 'sitoumus', vari: 'amber', teksti: '◔ ' + vpT('odottaa vahvistusta') });
   if (opts.itsearvioEro != null && opts.itsearvioEro >= 1.5)                   // 3. Itsearvio eroaa VP:stä (kynnys ≥1.5)
     liput.push({ key: 'itsearvio', vari: 'amber', teksti: '⇄ ' + vpT('itsearvioero') + ' ' + opts.itsearvioEro });
   return liput;
@@ -19726,7 +19655,6 @@ window._vpNelikulma = _vpNelikulma;
 var _RVC_DOM = { fyysinen: { emoji: '🏃', nimi: 'fyysinen' }, teknis_taktinen: { emoji: '⚽', nimi: 'teknis-taktinen' }, psyykkinen: { emoji: '🎯', nimi: 'psyykkinen' }, sosiaalinen: { emoji: '🤝', nimi: 'sosiaalinen' } };
 function _rvcIka(p) { var i = (typeof normiIka === 'function') ? normiIka(p.syntymaVuosi, null, p.joukkue) : (p.syntymaVuosi ? (new Date().getFullYear() - p.syntymaVuosi) : null); return (i != null && i >= 5 && i <= 25) ? i : null; }
 function _rvcIkavaihe(ika) { return ika == null ? '' : (ika <= 12 ? vpT('Leikkijä') : ika <= 15 ? vpT('Rakentaja') : vpT('Showcase')); }
-function _rvcSitoumusOdottaa(p) { var s = window.tmSitoumus(p); return s.sitoutunut && !s.vahvistettu; }   // bulk-signaali (ei alikokoelmakyselyä): A1/D97 yksi sääntö (lib/tm_sitoumus.js)
 // Käyttäjän roolitila: onOversight = SA/VP/johto (kaikki joukkueet); onValmentaja = vain omat joukkueet (rosterirajaus).
 function _vpCockpitRoolitila() {
   if (window._vpSA) return { onOversight: true, onValmentaja: false };
@@ -19783,10 +19711,9 @@ function renderReviewit() {
   }
 
   // Kadenssi per pelaaja + koosteet
-  var rows = P.map(function (p) { return { p: p, r: laskeReviewKadenssi(p, nyt), ika: _rvcIka(p), sit: _rvcSitoumusOdottaa(p), ero: _vpItsearvioEro(p) }; });
+  var rows = P.map(function (p) { return { p: p, r: laskeReviewKadenssi(p, nyt), ika: _rvcIka(p), ero: _vpItsearvioEro(p) }; });
   var kooste = laskeJoukkueReviewKooste(P, nyt);
   var itsearvioN = P.filter(function (p) { return p.d3_viimeisin && typeof d3VpKuiluPelaajalla === 'function' && d3VpKuiluPelaajalla(p.d3_viimeisin.pisteet); }).length;
-  var vahvistusN = rows.filter(function (x) { return x.sit; }).length;
   var huomiotaN = kooste.myohassa_n + kooste.eraantymassa_n;
 
   // KPIt (design-kartta v4)
@@ -19795,7 +19722,6 @@ function renderReviewit() {
     var kpi = function (l, v, cls, s) { return '<div class="kpi-card"><div class="kpi-label">' + l + '</div><div class="kpi-value ' + (cls || '') + '">' + v + '</div><div style="font-size:10px;color:var(--ink3);margin-top:2px">' + s + '</div></div>'; };
     kpiEl.innerHTML = kpi(vpT('Vaatii huomiota'), huomiotaN, 'red', kooste.myohassa_n + ' ' + vpT('myöhässä ·') + ' ' + kooste.eraantymassa_n + ' ' + vpT('erääntymässä'))
       + kpi(vpT('Itsearvio eroaa VP:stä'), itsearvioN, 'amber', vpT('käsittele palaverissa'))
-      + kpi(vpT('Odottaa vahvistusta'), vahvistusN, 'amber', vpT('pelaaja sitoutui → vahvista'))
       + kpi(vpT('Ajan tasalla'), (kooste.onTime_pct != null ? kooste.onTime_pct + '%' : '—'), 'teal', kooste.ajantasalla_n + ' / ' + (kooste.n || 0) + ' ' + vpT('pelaajaa'));
   }
 
@@ -19805,7 +19731,6 @@ function renderReviewit() {
     var vihjeet = [];
     if (kooste.myohassa_n) vihjeet.push(vpT('aloita {n} myöhässä olevasta').replace('{n}', kooste.myohassa_n));
     if (itsearvioN) vihjeet.push(vpT('{n} pelaajalla itsearvio eroaa arviostasi').replace('{n}', itsearvioN));
-    if (vahvistusN) vihjeet.push(vpT('{n} odottaa sitoumuksen vahvistusta').replace('{n}', vahvistusN));
     gEl.innerHTML = vihjeet.length
       ? '<div class="rvc-guide"><span class="ic">🎯</span><span><b>' + vpT('Tämän viikon fokus:') + '</b> ' + vihjeet.join(' · ') + '.</span></div>'
       : '<div class="rvc-guide"><span class="ic">✓</span><span>' + vpT('Yhteenvedot ja keskustelut ajan tasalla — ei kiireellisiä toimenpiteitä.') + '</span></div>';
@@ -19817,7 +19742,7 @@ function renderReviewit() {
     var fp = function (key, label, amber) { var on = _reviewStatusF === key; return '<button class="rvc-fp' + (on ? (amber ? ' on on--amber' : ' on') : '') + '" onclick="_reviewSetStatus(\'' + key + '\')">' + label + '</button>'; };
     var jset2 = {}; P.forEach(function (p) { jset2[p.joukkue || '—'] = 1; });
     var jOpts = '<option value="">' + vpT('Kaikki joukkueet') + '</option>' + Object.keys(jset2).sort().map(function (j) { return '<option value="' + j.replace(/"/g, '') + '"' + (_reviewJoukkueF === j ? ' selected' : '') + '>' + ly(j) + '</option>'; }).join('');
-    sf.innerHTML = fp('huomiota', vpT('Vaatii huomiota'), true) + fp('itsearvio', vpT('Itsearvioero')) + fp('vahvistus', vpT('Odottaa vahvistusta')) + fp('hyvinvointi', vpT('Hyvinvointilippu')) + fp('kaikki', vpT('Kaikki'))
+    sf.innerHTML = fp('huomiota', vpT('Vaatii huomiota'), true) + fp('itsearvio', vpT('Itsearvioero')) + fp('hyvinvointi', vpT('Hyvinvointilippu')) + fp('kaikki', vpT('Kaikki'))
       + '<select class="rvc-sel" onchange="_reviewSetJoukkue(this.value)">' + jOpts + '</select>'
       + '<button class="rvc-fp rvc-fp--sel' + (_reviewSelMode ? ' on' : '') + '" onclick="_reviewToggleSelMode()">' + vpT('▤ Valitse monta') + '</button>';
   }
@@ -19856,7 +19781,6 @@ function renderReviewit() {
   if (_reviewJoukkueF) rows = rows.filter(function (x) { return (x.p.joukkue || '—') === _reviewJoukkueF; });
   if (_reviewStatusF === 'huomiota') rows = rows.filter(function (x) { return x.r.status === 'myohassa' || x.r.status === 'eraantymassa'; });
   else if (_reviewStatusF === 'itsearvio') rows = rows.filter(function (x) { return x.ero && x.ero.ero >= 1.5; });
-  else if (_reviewStatusF === 'vahvistus') rows = rows.filter(function (x) { return x.sit; });
   else if (_reviewStatusF === 'hyvinvointi') rows = rows.filter(function (x) { return x.p.flei_viimeisin != null && Number(x.p.flei_viimeisin) < 40; });
   var ord = { myohassa: 0, eraantymassa: 1, ajantasalla: 2, ei_reviewia: 3 };
   rows.sort(function (a, b) { if (ord[a.r.status] !== ord[b.r.status]) return ord[a.r.status] - ord[b.r.status]; return (b.r.ylimaaraPv == null ? -9999 : b.r.ylimaaraPv) - (a.r.ylimaaraPv == null ? -9999 : a.r.ylimaaraPv); });
@@ -19897,7 +19821,7 @@ function _vpCockpitRivi(x) {
   else dviChip = '<span class="rvc-chip rvc-chip--ink">' + vpT('ei vielä yhteenvetoa') + '</span>';
 
   // Liput (≤2 + "+N")
-  var liput = _vpCockpitLiput(p, { sitoumusOdottaa: x.sit, itsearvioEro: x.ero ? x.ero.ero : null });
+  var liput = _vpCockpitLiput(p, { itsearvioEro: x.ero ? x.ero.ero : null });
   var VMAP = { red: 'rvc-chip--red', amber: 'rvc-chip--amber', blue: 'rvc-chip--blue' };
   var lippuHtml = liput.slice(0, 2).map(function (l) { return '<span class="rvc-chip ' + (VMAP[l.vari] || '') + '">' + esc(l.teksti) + '</span>'; }).join('');
   if (liput.length > 2) lippuHtml += '<span class="rvc-chip rvc-chip--more">+' + (liput.length - 2) + '</span>';
@@ -19917,7 +19841,6 @@ function _vpCockpitRivi(x) {
   // S1 — katselmusvuoro johdottaa jakson sulkuun (_vpSuljeJakso, YKSI KOHDE). Ei jaksofokusta → aloita kortissa.
   if (r.status === 'ei_reviewia') napit += '<button class="rvc-btn" onclick="event.stopPropagation();_reviewCockpitAvaa(\'' + pid + '\',3)">' + vpT('＋ Aloita seuranta') + '</button>';
   else {
-    if (voiMuokata && x.sit) napit += '<button class="rvc-btn rvc-btn--vp" onclick="event.stopPropagation();_reviewCockpitAvaa(\'' + pid + '\',3)">' + vpT('✓ Vahvista sitoumus') + '</button>';
     napit += '<button class="rvc-btn' + (r.status === 'myohassa' ? '' : ' rvc-btn--ghost') + '" onclick="event.stopPropagation();' + (p.jaksofokus ? '_vpSuljeJakso(\'' + pid + '\')' : '_reviewCockpitAvaa(\'' + pid + '\',3)') + '">' + vpT('Tee jakson yhteenveto →') + '</button>';
   }
   napit += '<button class="rvc-btn rvc-btn--ghost" onclick="event.stopPropagation();_reviewCockpitAvaa(\'' + pid + '\',1)">' + vpT('Avaa kortti') + '</button>';
@@ -20962,8 +20885,6 @@ function renderJoukkuealy() {
   if (heikoin && kohteet[heikoin] >= 2) rivit += act('amber', esc((typeof _vpTkLaji === 'function' ? _vpTkLaji(heikoin) : heikoin)) + ' = ' + vpT('yleisin kehityskohde') + ' (' + kohteet[heikoin] + ' ' + vpT('pelaajalla)'), vpT('joukkuetason teema → yhteinen treeniteema tehokkaampi'), vpT('Luo treeniteema →'), 'setWs(\'jaksofokus\')');
   var jumit = P.filter(function (p) { return p.idp_dvi && p.idp_dvi.suunta === 'down'; }).length;
   if (jumit) rivit += act('amber', jumit + ' ' + vpT('pelaajaa jumissa — DVI ei etene'), vpT('vaativat kehityskeskustelun'), vpT('Katso →'), 'setWs(\'reviewit\')');
-  var odottaa = P.filter(_rvcSitoumusOdottaa).length;
-  if (odottaa) rivit += act('teal', odottaa + ' ' + vpT('pelaajaa odottaa sitoumuksen vahvistusta'), vpT('pelaaja sitoutui → valmentaja/VP vahvistaa'), vpT('Vahvista →'), 'setWs(\'reviewit\')');
   h += '<div class="ja-sek"><div class="ja-h">' + vpT('Kehitysmomentum &amp; tuki seuralle') + '</div><div class="ja-sub">' + vpT('Ei pelkkä raportti — jokainen rivi on toimenpide-ehdotus, tärkein ensin. Napit avaavat olemassa olevan toiminnon.') + '</div>' + (rivit || '<div class="ja-empty">' + vpT('Ei avoimia toimenpiteitä — momentum kunnossa tällä kohortilla.') + '</div>') + '</div>';
 
   // I · ULOSRAPORTTI (ilman AI-koostetta = J2)

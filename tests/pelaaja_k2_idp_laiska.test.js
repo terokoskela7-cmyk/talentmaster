@@ -53,18 +53,18 @@ describe('K2 · tm_idp + tm_piirros laiskaksi', () => {
     const ilman = ajaaKoti(false); expect(ilman.kypsyysEstetty('maksinopeus', { phv_tila: 'POST' })).toBe(true); expect(ilman.kypsyysEstetty('ketteryys', {})).toBe(true);
     const kanssa = ajaaKoti(true); expect(kanssa.kypsyysEstetty('ketteryys', {})).toBe(false);   // ei kypsyysrajattu (IDP_KYPSYYS_GATED: speed/acceleration/endurance/power)
   });
-  it('pääsivu: _p7IdpVarmista portin takana (tmVaihe2Idp), epäonnistuminen → ohjetoast; _p7LataaTavoite / _tallennaSitoumus / rTestit varmistavat; EI hiljaista paluuta `typeof idpKausivuosi !== \'function\') return`', () => {
+  it('pääsivu: _p7IdpVarmista portin takana (tmVaihe2Idp), epäonnistuminen → ohjetoast; _p7LataaTavoite / _p7JvKirjoita / rTestit varmistavat; EI hiljaista paluuta `typeof idpKausivuosi !== \'function\') return`', () => {
     const main = R.tiedostot['tm_pelaaja_main.js'] || html;
     expect(main).toMatch(/function _p7IdpVarmista\(redraw, virheAvain\)/); expect(main).toMatch(/window\.tmVaihe2Idp\(\)\.then\(function \(ok\) \{\s*if \(!ok\) \{ try \{ console\.error\('\[K2\][^\n]*_tmToast\(T\(virheAvain\), 'error'\)/);   // taustalatauksen avain näytetään kerran (ei toastia joka piirrolla)
     expect(main).toMatch(/virheAvain === 'idp_moduuli_lataus_epaonnistui' && _p7IdpTaustaToastattu/);
     expect(main).toMatch(/async function _p7LataaTavoite\(\) \{[\s\S]{0,400}await _p7IdpVarmista\(true, 'idp_moduuli_lataus_epaonnistui'\)/);
-    expect(main).toMatch(/async function _tallennaSitoumus\(\) \{\s*\n\s*if \(_pelaaja[^\n]*await _p7IdpVarmista\(false, 'sitoumusta_ei_juuri_nyt_saatu'\)\)\) return;/);
+    expect(main).toMatch(/async function _p7JvKirjoita\([^\n]*\{[\s\S]{0,900}await _p7IdpVarmista\(false, 'sitoumusta_ei_juuri_nyt_saatu'\)/);
     expect(main).toMatch(/if \(typeof tmFasciaKuva !== 'function'\) _p7IdpVarmista\(true, 'idp_moduuli_lataus_epaonnistui'\);/);
     expect(main).not.toMatch(/typeof idpKausivuosi !== 'function'\) return;/);
   });
   it('kaikki idp*/tmFascia*-viittaukset pääskriptissä ovat tunnetuissa funktioissa, jotka varmistavat portin (uusi viittaus ilman porttia punertaa)', () => {
     const main = (R.tiedostot['tm_pelaaja_main.js'] || html).split('\n'), re = /\b(idp[A-Z]\w*|tmFascia\w*|TM_FASCIA\w*|tmPelipaikka\w*|tmPositio\w*)\b/;
-    const SALLITUT = { _p7IdpVarmista: 1, _p7LataaTavoite: 1, rMinaTavoite: 1, _tallennaSitoumus: 1, rTestit: 1 }, ulkona = []; let fn = '';
+    const SALLITUT = { _p7IdpVarmista: 1, _p7LataaTavoite: 1, rMinaTavoite: 1, _p7JvKirjoita: 1, rTestit: 1 }, ulkona = []; let fn = '';
     main.forEach((l, i) => { const m = /^(?:async\s+)?function\s+([\w$]+)/.exec(l); if (m) fn = m[1]; if (re.test(l) && !/^\s*(\/\/|\/\*|\*)/.test(l) && !SALLITUT[fn]) ulkona.push((i + 1) + ' [' + fn + '] ' + l.trim().slice(0, 90)); });
     expect(ulkona, 'viittaus portittomassa funktiossa: lisää _p7IdpVarmista() ja listaa tähän').toEqual([]);
   });

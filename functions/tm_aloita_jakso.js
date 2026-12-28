@@ -30,8 +30,7 @@
   /* ── V4a (D47): JAKSON TILAKONE YHDESTÄ FUNKTIOSTA. tmJaksoTila(p, ctx) → { tila, ensisijainen, valikko[], rivitila }. Otsikkorivi, ⋯-valikko ja J4-listan rivitila lukevat TÄMÄN → lista ja työpöytä eivät voi olla eri mieltä.
      TILAT JOHDETAAN, niitä ei tallenneta (uusia jaksofokus.tila-arvoja ei tule): 'valittavana' on ainoa tallennettu tila (K3).
        ei_jaksoa     — ei konseptia eikä tarjousta
-       kaynnissa     — konsepti, ei umpeutunut, ei tilaa; sitoumus annettu (tai jakso ei ensimmäisellä viikolla)
-       vahvistettu   — kuten käynnissä, mutta pelaajan sitoumus (idp_sitoumus_pvm) puuttuu tältä jaksolta (P6)
+       kaynnissa     — konsepti, ei umpeutunut, ei tilaa (pelaajan valinta ei vaikuta tilaan; "valinta puuttuu" lasketaan lib/tm_jakson_valinta.js:ssä)
        paattynyt     — konsepti ja alkoi + kesto_vk × 7 pv < nyt (suljettava)
        valittavana   — tila 'valittavana', pelaaja ei ole valinnut → odottaa pelaajaa
        valinta_tehty — tila 'valittavana' + ydinvahvuus_valinta → "Vahvista jakso" (valikko: Hylkää valinta, V4b-2)
@@ -39,7 +38,6 @@
      "Anna pelaajan valita" vain kun ase on olemassa (ase = p.ydinvahvuus.kuvaus; kenttänimessä "ase" kielletty). 'hylkaa' ja 'syvenna' ovat käytettävissä (V4b-2).
      tmJaksoNappi / tmJaksoNapitTila (#868) ennallaan (lippu pois → vanhat näkymät ennallaan). */
   var DAY_MS = 86400000;
-  function _SIT() { return _req('TM_SITOUMUS', './tm_sitoumus.js'); }
   function _RV() { return _req('TM_REITIN_VALINTA', './tm_reitin_valinta.js'); }
   function _ms(iso) { var t = iso ? new Date(iso).getTime() : NaN; return t; }
   /* Päiväero PÄIVINÄ ilman kellonaikaa (CLAUDE.md §7.11, §7.26): paikallinen kalenteripäivä → Date.UTC(y, m-1, d) / 86400000. 'YYYY-MM-DD' luetaan sellaisenaan (ei UTC-keskiyönä), ms/Date/aikaleima → ajoympäristön paikallinen päivä.
@@ -73,10 +71,8 @@
       valikko: [{ avain: 'jatka', teksti: 'Jatka jaksoa 2 vk', kaytettavissa: true }, { avain: 'syvenna', teksti: 'Kehityskeskustelu', kaytettavissa: true }],
       rivitila: { teksti: 'Jakso päättynyt — suljettava', savy: 'amber' } };
     var vk = isNaN(alku) ? null : { n: Math.min(Math.max(1, Math.floor((nytPv - alku) / 7) + 1), yht), yht: yht };
-    var SIT = _SIT(), sitoutunut = SIT ? SIT.tmSitoumus(p).sitoutunut : false;   // A1/D97: YKSI sääntö (lib/tm_sitoumus.js) — sitoumus annettu tämän jakson aikana
     var menu = [{ avain: 'sulje', teksti: 'Tee jakson yhteenveto', kaytettavissa: true }, { avain: 'muokkaa', teksti: 'Muokkaa jaksoa', kaytettavissa: true }, { avain: 'klippi', teksti: 'Lisää klippi', kaytettavissa: true }, valita];
     var base = { ensisijainen: { avain: 'havainto', teksti: 'Merkitse havainto' }, valikko: menu };
-    if (vk && vk.n === 1 && !sitoutunut) return Object.assign({ tila: 'vahvistettu' }, base, { rivitila: { teksti: 'Jakso käynnissä · vk 1 · sitoumus odottaa', savy: 'ok', vk: vk } });
     return Object.assign({ tila: 'kaynnissa' }, base, { rivitila: Object.assign({ teksti: 'Jakso käynnissä' + (vk ? ' · vk ' + vk.n + '/' + vk.yht : ''), savy: 'ok', vk: vk },
       vk ? { muoto: 'Jakso käynnissä · vk {n}/{yht}', arvot: { n: vk.n, yht: vk.yht } } : {}) });
   }

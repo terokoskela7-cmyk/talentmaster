@@ -49,7 +49,7 @@ describe('A8 · luvut .kt-hk-luokalla Tänään-välilehdellä', () => {
     expect(h).toContain('<span class="kt-hk">4.11.</span>');
   });
   it('tila sanoina säilyy', () => {
-    expect(nakyva(h)).toContain('Ohjatusti'); expect(nakyva(h)).toContain('Sitoutui');
+    expect(nakyva(h)).toContain('Ohjatusti');
   });
   it('tmKtHk ei koske tagien sisään (attribuutit)', () => {
     expect(KT.tmKtHk('<a href="x12" data-n="3">odottaa 5 pv</a>')).toBe('<a href="x12" data-n="3">odottaa <span class="kt-hk">5 pv</span></a>');

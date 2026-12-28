@@ -174,7 +174,7 @@ window.TM_KAAVIO_HOST = {
 <script src="lib/tm_liput.js"></script>   <!-- K1 osa 2: liput (liput/julkiset + vanha fallback K7:ään) -->
 <script src="lib/tm_lista_yhteenveto.js"></script>   <!-- Vaihe 0 B.4: rivi→pelaaja (tmListaRiviPelaajaksi) + versiotarkistus; sama lib kuin palvelimella -->
 <script src="lib/tm_lista_lataus.js"></script>   <!-- Vaihe 0 B.4: lista_joukkue-lataaja (lippu lista_yhteenveto; kaikki tai ei mitään → vanha polku) -->
-<script src="lib/tm_sitoumus.js"></script>   <!-- Kehitystyöpöytä 22 · A1: sitoumus, yksi sääntö -->
+<script src="lib/tm_sitoumus.js"></script><script src="lib/tm_ikavaihe.js"></script><script src="lib/tm_jakson_valinta.js"></script>   <!-- Kehitystyöpöytä 22 · A1: sitoumus, yksi sääntö -->
 <script src="lib/tm_aloita_jakso.js"></script>   <!-- jaettu "Aloita jakso" -modaali (Master + VP) -->
 <script src="lib/tm_virhekoodi.js"></script>   <!-- tallennusvirheen syy (koodi) toastiin -->
 <script src="lib/tm_vastuuhenkilo.js"></script>   <!-- vastuuhenkilö per pelaaja (vastuuhenkilo {uid, rooli, asetettu_pvm}); henkilökunnan rivi + asetus -->
@@ -6852,7 +6852,7 @@ function _ktNayttoHTML(p) { return window.TM_NAYTTO_LOHKOT.tmNayttoLohkotHTML(p,
 /* Polku (13 §2–§5): IDP-kortti (kausi → jakso → katselmus) + jaksohistoria (kehityskaari) + Resepti/teknis-taktinen toimintakortti ("mitä tehdä") vanhalta kortilta. */
 function _ktPolkuHTML(p) {
   const o = _mPinfoOsat(p);
-  return '<div id="mvKlipit"></div><div id="_mIdpCard" class="mkt-scope"></div>' + (typeof _msMesoKaariHTML === 'function' ? _msMesoKaariHTML(p) : '')
+  return '<div id="mvKlipit"></div><div id="mvJvEdellinen" class="mkt-scope"></div><div id="_mIdpCard" class="mkt-scope"></div>' + (typeof _msMesoKaariHTML === 'function' ? _msMesoKaariHTML(p) : '')
     + ((o._reseptiHtml || o._ttHtml) ? '<div class="pinfo-card" style="margin-top:14px;padding:16px 20px">' + o._reseptiHtml + o._ttHtml + '</div>' : '');
 }
 function _ktKehys(p) {
@@ -6885,9 +6885,28 @@ function _ktNayta() {
   _ktAsetaHTML(_ktKehys(p)); _ktHkAsenna();
   if (S.ladattu.naytto && !S.silmin) _mKertymaTayta(p);   // K35-6f: Harjoittelu-lohko (kooste luetaan, ei lasketa)
   if (S.ladattu.naytto && !S.silmin) { const mc = document.getElementById('_mMitaCard'); if (mc && typeof _mMitaOsattavaHTML === 'function') mc.innerHTML = _mMitaOsattavaHTML(p); }   // Näyttö: "mitä pelaajan tulee osata"
+  if (S.ladattu.polku && typeof _ktJvEdellinenLataa === 'function') _ktJvEdellinenLataa(p);   // pelaajan edellisen jakson loppuarvio (≤ 28 pv)
   if (S.ladattu.polku && typeof _mvLataaKlipit === 'function') _mvLataaKlipit(p);   // R6.4: pelaajan klippiketjut (lazy, vain Polku)
   if (S.ladattu.polku) { window._mIdpPelaaja = p; const _mIdpAjaa = function () { if (typeof _mIdpReRender === 'function') _mIdpReRender(); if (typeof _mIdpLataa === 'function') _mIdpLataa(p); };   // Erä 2: tm_idp_lomake laiska ('modaalit') → ensin lataus, sitten kortti (ei TypeError/hiljaista tyhjää)
     if (window.TM_IDP_LOMAKE || !window.tmLaiska) _mIdpAjaa(); else window.tmLaiska.varmista('modaalit').then(function (ok) { if (ok && window._mIdpPelaaja === p) _mIdpAjaa(); }); }   // Polku: IDP-kortti (kausi → jakso → katselmus) olemassa olevalla koodilla
+}
+/* Pelaajan EDELLISEN jakson valinta, viikkoteko ja loppuarvio (≤ 28 pv; lib/tm_jakson_valinta.js tmJvEdellinen — sama sääntö kuin Kehitystyöpöytä-sivulla ja VP:llä). Luku: idp_kausi (+ vuodenvaihteen varapolku) kerran/pelaaja, demo/luku­virhe → lohko pois hiljaa. */
+const _ktJvEd = {};
+function _ktJvEdellinenPiirra(p) {
+  const el = document.getElementById('mvJvEdellinen'), J = window.TM_JAKSON_VALINTA, sit = _ktJvEd[p.id]; if (!el || !J) return;
+  const rivit = J.tmJvEdellinen(sit || null, { jf: p.jaksofokus, historia: p.jaksofokus_historia, tanaan: (typeof tmPaivaIso === 'function' ? tmPaivaIso(new Date()) : undefined), nimiFn: function (a, n) { return _mKonseptiNimiNayta(a, n); } });
+  el.innerHTML = rivit.length ? '<div class="pinfo-card" style="margin-top:14px;padding:12px 16px">' + J.tmJvEdellinenHTML({ rivit: rivit }, { esc: _mEsc, t: function (k) { const v = masterT(k); return v !== undefined ? v : k; }, pvm: function (v) { return (typeof tmPvmFi === 'function' ? tmPvmFi(typeof tmPaivaIso === 'function' ? tmPaivaIso(new Date(v)) : String(v).slice(0, 10)) : ''); } }) + '</div>' : '';
+}
+async function _ktJvEdellinenLataa(p) {
+  if (!p || _demo || !_seuraId || typeof _db === 'undefined' || !_db || !window.TM_IDP_PELAAJA_DOK) return;
+  if (_ktJvEd[p.id] !== undefined) { _ktJvEdellinenPiirra(p); return; }
+  _ktJvEd[p.id] = null;   // kesken → ei tuplalukua
+  try {
+    const vuosi = (typeof idpKausivuosi === 'function') ? idpKausivuosi(new Date()) : String(new Date().getFullYear());
+    const sn = await _db.collection('seurat').doc(_seuraId).collection('pelaajat').doc(p.id).collection('idp_kausi').doc(vuosi).get();
+    const l = await window.TM_IDP_PELAAJA_DOK.tmIdpSitoumusLataa(_db, _seuraId, p.id, vuosi, sn.exists ? sn.data() : null, { sitoumusPvm: p.idp_sitoumus_pvm });
+    _ktJvEd[p.id] = l && l.sit ? l.sit : null; _ktJvEdellinenPiirra(p);
+  } catch (e) { delete _ktJvEd[p.id]; console.warn('[kt jv edellinen]', e && (e.code || e.message)); }   // lukuvirhe → lohko pois (ei vaikuta muuhun Polkuun); seuraava avaus yrittää uudelleen
 }
 function _ktPaivita() { if (window._ktLippu && _ktS.pid && document.getElementById('ktNakyma')) _ktNayta(); }   // jakson tallennus → otsikkorivi + tila päivittyvät (_renderPinfoFirestore / _mIdpReRender kutsuvat)
 function _ktReitti(r) {
@@ -6941,29 +6960,9 @@ window._ktToimi = function (pid, avain) {
   if (avain === 'hylkaa') return window._kvkHylkaaAvaa(pid);
   if (avain === 'syvenna') return window._msSuljeJakso(pid);   // täysi sulkulomake
   if (avain === 'kirjaa_keskustelu') return window._ktKirjaaKeskustelu(pid);   // K1d: Kirjaa kehityskeskustelu (yhteenvetorytmi-kortti) — olemassa oleva _mIdpKirjaaReview
-  if (avain === 'vahvista_sitoumus') return window._ktVahvistaSitoumus(pid);   // A1: sitoumuksen vahvistus signaalista (sama polku kuin VP:llä)
   if (avain === 'havainto') return window._ktHavaintoAvaa(pid);   // A13 jatko 3: viikkohavainto paikallaan (sama paneeli kuin VP:ssä)
   if (avain === 'jatka' || avain === 'avaa_polku' || avain === 'kuorma') return window._ktValilehti(pid, 'polku');   // viikkohavainto / jatkaminen / kuorman tarkistus Polussa
   console.warn('[V4a] tuntematon toiminto:', avain, S.pid);
-};
-/* A1 — sitoumuksen vahvistus Masterissa (sama polku kuin VP:n _vpVahvistaSitoumus): kirjoittaa idp_kausi/{vuosi}.pelaaja_sitoumus.vahvistettu_* (nested merge) + pikakentän idp_sitoumus_vahv_jakso. Estää edellisen jakson sitoumuksen vahvistuksen uudelle jaksolle. */
-window._ktVahvistaSitoumus = async function (pid) {
-  const p = (typeof _ttPelaaja === 'function') ? _ttPelaaja(pid) : (_pelaajatData || []).find(function (x) { return x.id === pid; }); if (!p) return;
-  const jakso = (p.jaksofokus && p.jaksofokus.alkoi) || null;
-  if (_demo || !_seuraId || !_db) { toast(masterT('Sitoumus vahvistettu (demo)'), 'ok'); return; }
-  try {
-    const cu = firebase.auth().currentUser; await _mTuoreToken(cu);   // yhteystesti + tuore token (M_VERKKO)
-    const vuosi = (typeof idpKausivuosi === 'function') ? idpKausivuosi(new Date()) : String(new Date().getFullYear());
-    const pRef = _db.collection('seurat').doc(_seuraId).collection('pelaajat').doc(pid), kRef = pRef.collection('idp_kausi').doc(vuosi);
-    const sn = await kRef.get(), _IPD = window.TM_IDP_PELAAJA_DOK, _sl = _IPD ? await _IPD.tmIdpSitoumusLataa(_db, _seuraId, pid, vuosi, sn.exists ? sn.data() : null, { sitoumusPvm: p.idp_sitoumus_pvm }) : { sit: (sn.exists ? ((sn.data() || {}).pelaaja_sitoumus || null) : null), vuosi: vuosi }, s = _sl.sit;   // PR 1f-2 dual-read + vuodenvaihde: sitoumus voi olla edellisen vuoden dokumentissa → kirjoitus SAMAAN vuoteen (_sl.vuosi)
-    if (!s || !s.sitoumus_pvm) { toast(masterT('Sitoumusta ei löytynyt'), 'error'); return; }
-    if (s.jakso_alkoi != null && jakso != null && s.jakso_alkoi !== jakso) { toast(masterT('Sitoumus on edelliseltä jaksolta'), 'error'); return; }
-    const _sitV = { vahvistettu_pvm: new Date().toISOString(), vahvistettu_jakso_alkoi: jakso, vahvistaja_rooli: _kvkLahde() === 'vp' ? 'vp' : (_rooli || 'valmentaja'), vahvistaja_uid: cu ? cu.uid : null };
-    if (_IPD) await _IPD.tmIdpSitoumusKirjoita(_db, _seuraId, pid, _sl.vuosi, _sitV, { kausiLisa: { paivitetty: new Date().toISOString() } });   // PR 1f-2: idp_kausi + idp_pelaaja (lippu)
-    else await pRef.collection('idp_kausi').doc(_sl.vuosi).set({ pelaaja_sitoumus: _sitV, paivitetty: new Date().toISOString() }, { merge: true });
-    await pRef.set({ idp_sitoumus_vahv_jakso: jakso }, { merge: true });
-    p.idp_sitoumus_vahv_jakso = jakso; toast(masterT('Sitoumus vahvistettu ✓'), 'ok'); _ktPaivita();
-  } catch (e) { console.warn('[A1] vahvistaSitoumus:', e && e.message); toast(masterT('Vahvistus epäonnistui'), 'error'); }
 };
 window._msSuljeJakso = async function (pid) {
   var p = (typeof _ttPelaaja === 'function') ? _ttPelaaja(pid) : (_pelaajatData || []).find(function (x) { return x.id === pid; });
@@ -7019,7 +7018,7 @@ function _ktSigCtx(p, tila) {   // signaalin syöte; renderöinti libissä
 /* A11: jakson viikkokatsaukset (≤ 6 dokumenttia) VAIN kun jakso on käynnissä; luetaan kerran / pelaaja+jakso (välimuisti 5 min), sitten _ktPaivita. Rules: oman seuran henkilökunta lukee (VP + valmentaja). Päivä = tmPaivaIso() (paikallinen), ei UTC. */
 const _ktVkK = {};
 function _ktVkKooste(p, tila) {
-  const K4 = window.TM_VIIKKOKATSAUS; if (!K4 || !p || !p.jaksofokus || !tila || (tila.tila !== 'kaynnissa' && tila.tila !== 'vahvistettu')) return null;
+  const K4 = window.TM_VIIKKOKATSAUS; if (!K4 || !p || !p.jaksofokus || !tila || tila.tila !== 'kaynnissa') return null;
   const alkoi = K4.tmVkJaksoAlkoi(p.jaksofokus); if (!alkoi) return null;
   const c = _ktVkK[p.id];
   if (!c || c.alkoi !== alkoi || (!c.lataa && Date.now() - c.t > 300000)) { _ktVkKLataa(p, alkoi); }

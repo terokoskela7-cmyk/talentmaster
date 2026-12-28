@@ -88,16 +88,16 @@ describe('tmVkPaatos — jakson päätöskortti', () => {
   const SULJETTU = (lisa) => Object.assign({ konsepti_nimi: 'Kuljettaminen', sulkutapa: 'suljettu', alkoi: '2026-10-01', paattyi: '2026-11-08' }, lisa || {});
   it('suljettu jakso + lause → "Hyvä jakso" + lause; ei lausetta → "Hyvä jakso, {nimi} tehty"; kortissa ei nappia', () => {
     const l = V.tmVkPaatos(P({ jaksofokus: null, jaksofokus_historia: [SULJETTU({ lause: 'Hienoa kuljetusta!' })] }), { tanaan: KE });
-    expect(l).toEqual({ tila: 'lause', nimi: 'Kuljettaminen', lause: 'Hienoa kuljetusta!' });
+    expect(l).toMatchObject({ tila: 'lause', nimi: 'Kuljettaminen', lause: 'Hienoa kuljetusta!' });   // + alkoi/loppuPvm (ALOITUSSIVU B: lopun arvio sitoutuu jaksoon)
     const hl = V.tmVkPaatosHTML(l, {}); expect(hl).toContain('Hyvä jakso'); expect(hl).toContain('Hienoa kuljetusta!'); expect(hl).toContain('Valmentajalta'); expect(hl).not.toMatch(/<button/);
-    const e = V.tmVkPaatos(P({ jaksofokus: null, jaksofokus_historia: [SULJETTU()] }), { tanaan: KE }); expect(e).toEqual({ tila: 'ei_lausetta', nimi: 'Kuljettaminen', lause: null });
+    const e = V.tmVkPaatos(P({ jaksofokus: null, jaksofokus_historia: [SULJETTU()] }), { tanaan: KE }); expect(e).toMatchObject({ tila: 'ei_lausetta', nimi: 'Kuljettaminen', lause: null });
     const he = V.tmVkPaatosHTML(e, {}); expect(he).toContain('Hyvä jakso, Kuljettaminen tehty'); expect(he).not.toContain('Valmentajalta'); expect(he).not.toMatch(/<button/);
   });
   it('käyttää VIIMEISTÄ historiariviä; uusi jakso alkanut → kortti pois; umpeutunut sulkematta → "ei lausetta" (ei vanhan jakson lausetta); ei historiaa/jaksoa → ei korttia', () => {
     const hist = [SULJETTU({ lause: 'Vanha lause', konsepti_nimi: 'Vanha' }), SULJETTU({ lause: 'Uusin lause' })];
     expect(V.tmVkPaatos(P({ jaksofokus: null, jaksofokus_historia: hist }), { tanaan: KE }).lause).toBe('Uusin lause');
     expect(V.tmVkPaatos(P({ jaksofokus: JAKSO(), jaksofokus_historia: hist }), { tanaan: KE })).toBeNull();   // uusi jakso käynnissä
-    const umpi = JAKSO({ alkoi: new Date(2026, 9, 12).toISOString(), kesto_vk: 4 }); expect(V.tmVkPaatos(P({ jaksofokus: umpi, jaksofokus_historia: hist }), { tanaan: KE })).toEqual({ tila: 'ei_lausetta', nimi: 'Kuljettaminen', lause: null });   // päättyi 9.11. → 2 pv sitten
+    const umpi = JAKSO({ alkoi: new Date(2026, 9, 12).toISOString(), kesto_vk: 4 }); expect(V.tmVkPaatos(P({ jaksofokus: umpi, jaksofokus_historia: hist }), { tanaan: KE })).toMatchObject({ tila: 'ei_lausetta', nimi: 'Kuljettaminen', lause: null });   // päättyi 9.11. → 2 pv sitten
     expect(V.tmVkPaatos(P({ jaksofokus: null }), { tanaan: KE })).toBeNull(); expect(V.tmVkPaatos(P({ jaksofokus: null, jaksofokus_historia: [] }), { tanaan: KE })).toBeNull();
     expect(V.tmVkPaatos(P({ jaksofokus: { konsepti_nimi: 'Valittavana', tila: 'valittavana' }, jaksofokus_historia: hist }), { tanaan: KE }).lause).toBe('Uusin lause');   // K3-valinta kesken → kortti jää
   });

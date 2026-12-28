@@ -51,7 +51,7 @@ const KUORMA = { syntymaVuosi: 2013, jaksofokus: { konsepti_nimi: 'Voima', konse
 
 describe('tmSeuraavaAskel — jokaiselle säännölle oma tapaus (aina {avain, peruste})', () => {
   const TAPAUKSET = [
-    ['1 review_myohassa', MYOHASSA, 'review_myohassa'], ['2 ehdotus_odottaa', EHDOTUS, 'ehdotus_odottaa'], ['3 sitoumus', SITOUMUS, 'sitoumus'],
+    ['1 review_myohassa', MYOHASSA, 'review_myohassa'], ['2 ehdotus_odottaa', EHDOTUS, 'ehdotus_odottaa'],
     ['4 jakso_umpeutunut', UMPEUTUNUT, 'jakso_umpeutunut'], ['5 ei_jaksofokusta', EI_JAKSOA, 'ei_jaksofokusta'], ['6 idp_jumissa', JUMISSA, 'idp_jumissa'],
     ['7 valitavoite_valmis', VT_VALMIS, 'valitavoite_valmis'], ['8 review_eraantymassa', { review_viimeisin_pvm: iso(NYT - 38 * PV) }, 'review_eraantymassa'],
     ['9 havainto', HAVAINTO, 'havainto'], ['kuorma_tarkista', KUORMA, 'kuorma_tarkista'],
@@ -85,9 +85,8 @@ describe('tmSeuraavaAskel — kun kaksi ehtoa täyttyy yhtä aikaa, JÄRJESTYS r
   // [voittaja, häviäjä]-parit portaiden järjestyksestä: 0 kuorma · 1 myöhässä · 2 ehdotus · 3 sitoumus · 4 umpeutunut · 5 ei jaksoa · 6 jumissa · 7 vt valmis · 8 erääntymässä · 9 havainto
   const ERAANTYMASSA = { review_viimeisin_pvm: iso(NYT - 38 * PV) };
   const PARIT = [
-    ['kuorma_tarkista', KUORMA, 'review_myohassa', MYOHASSA], ['review_myohassa', MYOHASSA, 'ehdotus_odottaa', EHDOTUS], ['ehdotus_odottaa', EHDOTUS, 'sitoumus', SITOUMUS],
-    ['sitoumus', SITOUMUS, 'jakso_umpeutunut', UMPEUTUNUT], ['jakso_umpeutunut', UMPEUTUNUT, 'idp_jumissa', JUMISSA],
-    ['ehdotus_odottaa', EHDOTUS, 'idp_jumissa', JUMISSA], ['sitoumus', SITOUMUS, 'idp_jumissa', JUMISSA],
+    ['kuorma_tarkista', KUORMA, 'review_myohassa', MYOHASSA], ['review_myohassa', MYOHASSA, 'ehdotus_odottaa', EHDOTUS], ['ehdotus_odottaa', EHDOTUS, 'jakso_umpeutunut', UMPEUTUNUT], ['jakso_umpeutunut', UMPEUTUNUT, 'idp_jumissa', JUMISSA],
+    ['ehdotus_odottaa', EHDOTUS, 'idp_jumissa', JUMISSA], 
     ['ei_jaksofokusta', EI_JAKSOA, 'idp_jumissa', JUMISSA], ['idp_jumissa', JUMISSA, 'valitavoite_valmis', { _idpTavoite: Object.assign({}, JUMISSA._idpTavoite, VT_VALMIS._idpTavoite), jaksofokus: VT_VALMIS.jaksofokus }],
     ['valitavoite_valmis', VT_VALMIS, 'review_eraantymassa', ERAANTYMASSA], ['idp_jumissa', JUMISSA, 'review_eraantymassa', ERAANTYMASSA],
     ['review_eraantymassa', ERAANTYMASSA, 'havainto', HAVAINTO], ['havainto', HAVAINTO, 'yllapito', { signaali: 'xfactor' }],

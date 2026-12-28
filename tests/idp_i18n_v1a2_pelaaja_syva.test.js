@@ -29,7 +29,7 @@ describe('tm_lang pelaaja.* laajennettu (V1-A2) sv/en taydelliset', () => {
     });
     walk(fi, L.TM_LANG.sv.pelaaja, 'sv');
     walk(fi, L.TM_LANG.en.pelaaja, 'en');
-    expect(puuttuu.filter((p) => !(p.startsWith('sv.') && SV_ODOTTAA.indexOf('pelaaja.' + p.slice(3)) >= 0))).toEqual([]);   // sv-odotuslista
+    expect(puuttuu.filter((p) => !(p.startsWith('sv.') && SV_ODOTTAA.indexOf('pelaaja.' + p.slice(3)) >= 0))).toEqual([]);
   });
   it('fi ei rikkoudu: fi-arvo palautuu; puuttuva avain -> avain itse', () => {
     L.tmAsetaKieli('fi', false);

@@ -48,18 +48,18 @@ for (const sov of ['Master', 'VP']) {
       const e = ymp(sov); expect(e.tanaan({ id: 'a', etunimi: 'A' })).not.toContain('data-kt-kysymykset'); expect(e.tanaan({ id: 'b', etunimi: 'B', jaksofokus: { tila: 'valittavana', vaihtoehdot: [] } })).not.toContain('data-kt-kysymykset');
       const h = e.tanaan({ id: 'c', etunimi: 'C', jaksofokus: JF({ alkoi: new Date(Date.now() - 14 * 86400000).toISOString() }) }); expect(h).toContain('data-kt-kysymykset'); expect(h).toContain('Ei vielä tietoa');
     });
-    it('3 · "Sitoumus odottaa" (otsikkorivin tila vahvistettu) näkyy SIGNAALINA — ei "ylläpito" (D48: 4b, valinta odottaa pelaajaa -rivin jälkeen)', () => {
-      const e = ymp(sov), p = { id: 'p1', etunimi: 'Topias', jaksofokus: JF() }, tila = L.AJ.tmJaksoTila(p, { nyt: new Date() }); expect(tila.tila).toBe('vahvistettu'); expect(tila.rivitila.teksti).toContain('sitoumus odottaa');
-      const h = e.tanaan(p); expect(h).toContain('data-kt-signaali="sitoumus_odottaa"'); expect(h).toContain('Sitoumus odottaa pelaajaa'); expect(h).not.toContain('data-kt-signaali="yllapito"'); expect(h).toContain('Sitoumus odottaa');   // kysymys 3: "Sitoumus odottaa"
+    it('3 · "Valinta puuttuu" (jakson 1. viikko, ei valintaa) näkyy SIGNAALINA — ei "ylläpito"; tila pysyy käynnissä (ei vahvistusvaihetta)', () => {
+      const e = ymp(sov), p = { id: 'p1', etunimi: 'Topias', jaksofokus: JF() }, tila = L.AJ.tmJaksoTila(p, { nyt: new Date() }); expect(tila.tila).toBe('kaynnissa');
+      const h = e.tanaan(p); expect(h).toContain('data-kt-signaali="valinta_puuttuu"'); expect(h).not.toContain('data-kt-signaali="yllapito"');
     });
   });
 }
 
 describe('D48 + sitoumus: järjestys ja yksittäistapaukset', () => {
   const NYT = new Date('2026-10-01T10:00:00.000Z'), JFX = (o = {}) => JF(Object.assign({ alkoi: '2026-09-30T08:00:00.000Z' }, o)), S = (p, ctx = {}) => L.TS.tmTanaanSignaali(p, Object.assign({ nyt: NYT, profiili: 'oto', askel: null }, ctx));
-  it('vahvistettu (sitoumus puuttuu) → sitoumus_odottaa; suljettava ja valinta tehty voittavat sen; viikkokatsaus + havainto tulevat sen jälkeen', () => {
-    const p = { id: 'p', etunimi: 'T', jaksofokus: JFX() }; expect(S(p, { askel: { avain: 'yllapito' } }).ensisijainen.avain).toBe('sitoumus_odottaa'); expect(S(p, { askel: { avain: 'yllapito' } }).ensisijainen.nappi).toBeNull();
-    expect(S(p, { askel: { avain: 'havainto' }, vkEiVastattu: true }).ensisijainen.avain).toBe('sitoumus_odottaa'); expect(S(p, { askel: { avain: 'havainto' }, vkEiVastattu: true }).toinen.avain).toBe('vk_ei_vastattu');
+  it('valinta puuttuu → valinta_puuttuu; suljettava ja valinta tehty voittavat sen; viikkokatsaus + havainto tulevat sen jälkeen', () => {
+    const p = { id: 'p', etunimi: 'T', jaksofokus: JFX() }; expect(S(p, { askel: { avain: 'yllapito' } }).ensisijainen.avain).toBe('valinta_puuttuu'); expect(S(p, { askel: { avain: 'yllapito' } }).ensisijainen.nappi).toBeNull();
+    expect(S(p, { askel: { avain: 'havainto' }, vkEiVastattu: true }).ensisijainen.avain).toBe('valinta_puuttuu'); expect(S(p, { askel: { avain: 'havainto' }, vkEiVastattu: true }).toinen.avain).toBe('vk_ei_vastattu');
     expect(S(p, { askel: { avain: 'kuorma_tarkista' } }).ensisijainen.avain).toBe('kuorma');
     const sitoutunut = Object.assign({}, p, { idp_sitoumus_pvm: '2026-09-30T12:00:00.000Z' }); expect(S(sitoutunut, { askel: { avain: 'yllapito' } }).ensisijainen.avain).toBe('yllapito');
   });
@@ -81,10 +81,10 @@ describe('4 · Kehitys-välilehden pelaajapillerit → V4 (pickPlayer)', () => {
 describe('Jakso ei koskaan jää ilman signaalia (käsitesti: askel "sitoumus" aiheutti tyhjän Tänään-signaalin)', () => {
   const NYT = new Date('2026-10-01T10:00:00.000Z'), P = (o = {}) => ({ id: 'p', etunimi: 'T', idp_sitoumus_pvm: '2026-09-30T12:00:00.000Z', jaksofokus: JF({ alkoi: '2026-09-25T08:00:00.000Z' }), ...o });
   const S = (p, askel, extra = {}) => L.TS.tmTanaanSignaali(p, { nyt: NYT, profiili: 'oto', askel, ...extra });
-  it.each(['sitoumus', 'ehdotus_odottaa', 'idp_jumissa', 'valitavoite_valmis'])('askel %s → signaali "askel_muu" (nappi Avaa Polku), ei tyhjää', (a) => { const x = S(P(), { avain: a }); expect(x.ensisijainen.avain).toBe('askel_muu'); expect(x.ensisijainen.askel).toBe(a); expect(x.ensisijainen.teksti).not.toMatch(/^ts_/); expect(x.ensisijainen.nappi.avain).toBe(a === 'sitoumus' ? 'vahvista_sitoumus' : 'avaa_polku'); });   // A1: sitoumus → suora vahvistus
+  it.each(['ehdotus_odottaa', 'idp_jumissa', 'valitavoite_valmis'])('askel %s → signaali "askel_muu" (nappi Avaa Polku), ei tyhjää', (a) => { const x = S(P(), { avain: a }); expect(x.ensisijainen.avain).toBe('askel_muu'); expect(x.ensisijainen.askel).toBe(a); expect(x.ensisijainen.teksti).not.toMatch(/^ts_/); expect(x.ensisijainen.nappi.avain).toBe(a === 'sitoumus' ? 'vahvista_sitoumus' : 'avaa_polku'); });   // A1: sitoumus → suora vahvistus
   it('review_eraantymassa: ammatti nostaa (K1d: oma yhteenvetorytmi-kortti "rytmi"), oto ei (ei aikaikkunaa) — oto putoaa ylläpitoon', () => { expect(S(P(), { avain: 'review_eraantymassa' }, { profiili: 'ammatti' }).ensisijainen.avain).toBe('rytmi'); expect(S(P(), { avain: 'review_eraantymassa' }).ensisijainen.avain).toBe('yllapito'); });
   it('INVARIANTTI: jokaisella käynnissä olevalla jaksolla on aina ensisijainen signaali — kaikilla askelilla ja profiileilla', () => {
-    const askeleet = [null, 'kuorma_tarkista', 'review_myohassa', 'review_eraantymassa', 'valinta_odottaa', 'ehdotus_odottaa', 'sitoumus', 'jakso_umpeutunut', 'ei_jaksofokusta', 'idp_jumissa', 'valitavoite_valmis', 'havainto', 'yllapito', 'tuntematon_uusi'];
+    const askeleet = [null, 'kuorma_tarkista', 'review_myohassa', 'review_eraantymassa', 'valinta_odottaa', 'ehdotus_odottaa', 'jakso_umpeutunut', 'ei_jaksofokusta', 'idp_jumissa', 'valitavoite_valmis', 'havainto', 'yllapito', 'tuntematon_uusi'];
     for (const a of askeleet) for (const pr of ['oto', 'ammatti']) for (const sit of [true, false]) { const p = P(sit ? {} : { idp_sitoumus_pvm: undefined }); expect(S(p, a ? { avain: a } : null, { profiili: pr }).ensisijainen, a + '/' + pr + '/' + sit).not.toBeNull(); }
   });
 });

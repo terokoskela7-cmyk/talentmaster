@@ -42,7 +42,7 @@
 <script src="lib/tm_tukitavoitteet.js"></script>
 <script src="lib/tm_joukkue.js"></script>
 <script src="lib/tm_liput.js"></script>
-<script src="lib/tm_sitoumus.js"></script>
+<script src="lib/tm_sitoumus.js"></script><script src="lib/tm_ikavaihe.js"></script><script src="lib/tm_jakson_valinta.js"></script>
 <script src="lib/tm_aloita_jakso.js"></script>
 <script src="lib/tm_virhekoodi.js"></script>
 <script src="lib/tm_jaksokooste.js"></script>
@@ -178,7 +178,7 @@ button[data-kvk-arvo][aria-pressed="true"] { background:var(--fill) !important; 
 #ktJuuri .kt-chip { border-color:var(--line2); }
 #ktJuuri .kt-chip-ok { border-color:var(--teal); }
 #ktJuuri [data-kt-rivitila="ei_jaksoa"] { border-color:var(--amber); color:var(--ink); }   /* D112: "Ei jaksoa" = amber-reuna */
-@media (min-width:769px) { #ktJuuri .kt-ot-rivi { flex-wrap:nowrap; } #ktJuuri .kt-ot-rivi > * { flex:none; } #ktJuuri .kt-ot-rivi > .kt-meta:not([aria-label]) { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #ktJuuri .kt-nimi { white-space:nowrap; } }   /* otsikkorivin napit eivät putoa omalle riville (1024) */
+@media (min-width:769px) { #ktJuuri .kt-ot-rivi { flex-wrap:wrap; } #ktJuuri .kt-ot-rivi > * { flex:none; } #ktJuuri .kt-ot-rivi > .kt-ot-fyll { flex:1 1 20px; min-width:20px; } #ktJuuri .kt-nimi, #ktJuuri .kt-chip { white-space:nowrap; } }   /* otsikkorivi: ei ylitä leveyttä (1024, sv + GitHubin fontit) — ei mahdu → napit rivittyvät omalle riville, tilatekstiä ei katkaista eikä ellipsoida; täyttö ≥ 20 px */
 @media (max-width:768px) { #ktJuuri .kt-ot { padding:8px 16px 0; } #ktJuuri .kt-sivu { padding:14px 16px 32px; } }
 @media (max-width:768px) {
   .layout { grid-template-columns:minmax(0,1fr); }
@@ -354,7 +354,7 @@ function _sigCtx(p) {
   return { nyt: new Date(), profiili: _profiili(p), askel: askel, vkEiVastattu: false, nimi: p.etunimi || '' };
 }
 function _vkKooste(p, tila) {
-  const K4 = window.TM_VIIKKOKATSAUS; if (!K4 || !p || !p.jaksofokus || !tila || (tila.tila !== 'kaynnissa' && tila.tila !== 'vahvistettu')) return null;
+  const K4 = window.TM_VIIKKOKATSAUS; if (!K4 || !p || !p.jaksofokus || !tila || tila.tila !== 'kaynnissa') return null;
   const alkoi = K4.tmVkJaksoAlkoi(p.jaksofokus); if (!alkoi) return null;
   const c = _vk[p.id];
   if (!c || c.alkoi !== alkoi || (!c.lataa && Date.now() - c.t > 300000)) _vkLataa(p, alkoi);
@@ -548,22 +548,6 @@ window._ktHavaintoSheetTallenna = function (pid, avain, koodi) {
   const k = HV.tmKtLauseKelpaa(v.lause); if (!k.ok) return ilmoita(k.syy === 'pitka' ? 'kt_h_lause_pitka' : 'kt_h_lause_kielletty', k.syy === 'kielletty' ? k.loydetty : '');
   _sheet.tallennettu(id); _hk.tallenna(pid, avain, koodi, v.arvo, v.lause || undefined);
 };
-/* A1 — sitoumuksen vahvistus (sama polku kuin Masterissa/VP:llä): idp_kausi/{vuosi}.pelaaja_sitoumus.vahvistettu_* + pikakenttä idp_sitoumus_vahv_jakso; estää edellisen jakson sitoumuksen vahvistuksen uudelle jaksolle. Ei sheetiä: yksi napautus + toast. */
-window._ktVahvistaSitoumus = async function (pid) {
-  const p = _pelaaja(pid); if (!p || !_voiKirjoittaa(p)) return; const jakso = (p.jaksofokus && p.jaksofokus.alkoi) || null;
-  try {
-    const cu = _auth.currentUser; await cu.getIdToken(true);
-    const vuosi = (typeof idpKausivuosi === 'function') ? idpKausivuosi(new Date()) : String(new Date().getFullYear()), pRef = _db.collection('seurat').doc(_seuraId).collection('pelaajat').doc(pid), kRef = pRef.collection('idp_kausi').doc(vuosi);
-    const sn = await kRef.get(), _IPD = window.TM_IDP_PELAAJA_DOK, _sl = _IPD ? await _IPD.tmIdpSitoumusLataa(_db, _seuraId, pid, vuosi, sn.exists ? sn.data() : null, { sitoumusPvm: p.idp_sitoumus_pvm }) : { sit: (sn.exists ? ((sn.data() || {}).pelaaja_sitoumus || null) : null), vuosi: vuosi }, sit = _sl.sit;   // PR 1f-2 dual-read + vuodenvaihde: sitoumus voi olla edellisen vuoden dokumentissa → kirjoitus SAMAAN vuoteen (_sl.vuosi)
-    if (!sit || !sit.sitoumus_pvm) { toast(TT('Sitoumusta ei löytynyt')); return; }
-    if (sit.jakso_alkoi != null && jakso != null && sit.jakso_alkoi !== jakso) { toast(TT('Sitoumus on edelliseltä jaksolta')); return; }
-    const _sitV = { vahvistettu_pvm: new Date().toISOString(), vahvistettu_jakso_alkoi: jakso, vahvistaja_rooli: (_superAdmin || ['vp', 'urheilutoimenjohtaja'].indexOf(_rooli) >= 0) ? 'vp' : (_rooli || 'valmentaja'), vahvistaja_uid: cu ? cu.uid : null };
-    if (_IPD) await _IPD.tmIdpSitoumusKirjoita(_db, _seuraId, pid, _sl.vuosi, _sitV, { kausiLisa: { paivitetty: new Date().toISOString() } });   // PR 1f-2: idp_kausi + idp_pelaaja (lippu)
-    else await pRef.collection('idp_kausi').doc(_sl.vuosi).set({ pelaaja_sitoumus: _sitV, paivitetty: new Date().toISOString() }, { merge: true });
-    await pRef.set({ idp_sitoumus_vahv_jakso: jakso }, { merge: true });
-    p.idp_sitoumus_vahv_jakso = jakso; toast(TT('Sitoumus vahvistettu ✓')); _nayta();
-  } catch (e) { console.warn('[A1] vahvistaSitoumus:', e && e.message); toast(((typeof TM_VIRHEKOODI !== 'undefined' && TM_VIRHEKOODI.tmVirheTeksti) || String)(TT('Vahvistus epäonnistui'), e)); }
-};
 window._ktToimi = function (pid, avain) {
   document.querySelectorAll('.kt-valikko[open]').forEach(function (d) { d.removeAttribute('open'); });   // ⋯-valikko sulkeutuu kun toiminto valitaan (sheet ei jää valikon taakse)
   if (avain === 'havainto') return window._ktHavaintoLisaa(pid);
@@ -572,7 +556,6 @@ window._ktToimi = function (pid, avain) {
   if (avain === 'anna_valita') return _voiKirjoittaa(_pelaaja(pid)) ? _arviointiSheet().avaa(pid, { k3: true }) : false;   // K3a: sama sheet, K3-tarjousosio auki
   if (avain === 'hylkaa') return _voiKirjoittaa(_pelaaja(pid)) ? _hylkaaSheet().avaa(pid) : false;   // K3a: Hylkää valinta sheetinä
   if (avain === 'aseta_alue') return _voiKirjoittaa(_pelaaja(pid)) && _alueMahdollinen(_pelaaja(pid)) ? _alueSheet().avaa(pid) : false;   // PR B: alue klikkaamalla (D100-sheet)
-  if (avain === 'vahvista_sitoumus') return window._ktVahvistaSitoumus(pid);
   if (avain === 'taulu') return window._ktTauluAvaa(pid);   // K1b: taktiikkataulu modaalina pelaajakortin päälle
   if (avain === 'klippi') return window._ktKlippiAvaa(pid);   // K1: klipin lähetys sheetinä, ei paluuta Masteriin
   if (avain === 'kausitavoite') return _voiKirjoittaa(_pelaaja(pid)) ? _kausiSheet().avaa(pid) : false;

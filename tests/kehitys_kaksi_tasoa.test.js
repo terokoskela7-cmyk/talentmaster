@@ -291,7 +291,6 @@ describe('(3) Seuraava askel cockpitissa', () => {
     ['review_eraantymassa', '_vpKirjaaReview', 'Avaa kehityskeskustelu →'],
     ['ehdotus_odottaa', '_vpKehAvaaKausitavoite', 'Tarkista ehdotus'],
     ['idp_jumissa', '_vpKehAvaaVaihto', 'Vaihda tavoite…'],
-    ['sitoumus', '_vpVahvistaSitoumus', 'Vahvista'],
     ['ei_jaksofokusta', '_vpKehAvaaJaksofokus', '＋ Aloita jakso'],
   ];
 
@@ -352,8 +351,7 @@ describe('(3) Seuraava askel cockpitissa', () => {
     expect(iKutsu, 'kutsu jäi _vaihtui-haaran sisään').toBeGreaterThan(rr.indexOf('} else if (p && typeof _vpKehSuunnitelmaHTML'));
     /* ei-vacuous: kaikki kolme toimenpidepolkua todella kutsuvat re-renderiä (sitoumus ja
        kehityskeskustelu argumentilla false, K2) → laatikko päivittyy jokaisesta niistä. */
-    expect(pura('window._vpVahvistaSitoumus = async function (pid) {')).toContain('_vpKausitavoiteReRender(');
-    expect(pura('window._vpTallennaReview = async function (pid) {')).toContain('_vpKausitavoiteReRender(');
+        expect(pura('window._vpTallennaReview = async function (pid) {')).toContain('_vpKausitavoiteReRender(');
     expect(pura('window._vpTallennaTavoite = async function (pid, uusiStatus) {')).toContain('_vpKausitavoiteReRender()');
   });
 
@@ -443,9 +441,7 @@ describe('(4) Yksi rivi kerrallaan cockpitissa, monta raportissa', () => {
     expect(r.askel.innerHTML).not.toBe('VANHA-ASKEL');
   });
 
-  it('sitoumus ja kehityskeskustelu kutsuvat re-renderiä avaaKt=false', () => {
-    expect(pura('window._vpVahvistaSitoumus = async function (pid) {'))
-      .toContain('_vpKausitavoiteReRender(false)');
+  it('kehityskeskustelu kutsuu re-renderiä avaaKt=false (sitoumuksen vahvistus poistettu: ALOITUSSIVU B)', () => {
     expect(pura('window._vpTallennaReview = async function (pid) {'))
       .toContain('_vpKausitavoiteReRender(false)');
     // ei-vacuous: kausitavoitteen omat toiminnot EIVÄT välitä falsea

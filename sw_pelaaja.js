@@ -92,6 +92,7 @@ function onAllowlist(url) {
   if (url.indexOf('/lib/tm_pelaajatekstit') !== -1) return true;   // pelaajatekstit (sv-erä 115): ydinasioiden omat tekstit + data
   if (url.indexOf('/lib/tm_kentta_spec.js') !== -1) return true;   // C: pelaajan kenttäpiirros valmentajan asettamasta alueesta
   if (/\/lib\/tm_(liput|kielletyt|tukitavoitteet|joukkuejakso|taman_tueksi|tanaan_kentta|viikkokatsaus)\.js/.test(url)) return true;   // K1: Kenttä-näkymän libit (versioituja)
+  if (url.indexOf('/lib/tm_jakson_valinta') !== -1 || url.indexOf('/lib/tm_sitoumus.js') !== -1) return true;   // ALOITUSSIVU B: jakson valinta (versioitu)
   if (url.indexOf('/lib/tm_reitin_valinta.js') !== -1) return true;   // K3: pelaaja valitsee seuraavan reitin (versioitu)
   if (url.indexOf('/assets/fonts/archivo-latin-wdth-normal.woff2') !== -1) return true;   // D11: Archivo omalta palvelimelta (ei Google Fonts)
   if (/\/assets\/fonts\/(cormorant-garamond|dm-sans|dm-mono|barlow-condensed)-latin-[a-z0-9-]+\.woff2/.test(url)) return true;   // fontit omalta palvelimelta (GDPR) — offline-avaus

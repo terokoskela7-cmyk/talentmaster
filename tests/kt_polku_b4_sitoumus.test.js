@@ -18,13 +18,13 @@ const lohko = (h) => { const i = h.indexOf('data-kt-sitoumus-lohko'); return i <
 describe('Jakson sitoumus: näkyvyys', () => {
   it('nykyisen jakson sitoumus näkyy Pelaajan äänen alussa: otsikko, kysymykset q1–q3 järjestyksessä, vastaukset lainausmerkeissä', () => {
     const h = html(SIT());
-    expect(h).toContain('data-kt-aani'); expect(h).toContain(FI.ktp_s_ots);
+    expect(h).toContain('data-kt-aani'); expect(h).toContain('data-kt-sitoumus-lohko');
     const i1 = h.indexOf(FI.ktp_s_q1), i2 = h.indexOf(FI.ktp_s_q2), i3 = h.indexOf(FI.ktp_s_q3);
     expect(i1).toBeGreaterThan(0); expect(i2).toBeGreaterThan(i1); expect(i3).toBeGreaterThan(i2);
     expect(h).toContain('<div class="kt-aq">”Pallon suojaaminen”</div>'); expect(h).toContain('class="kt-as">' + FI.ktp_s_q1);
   });
-  it('vanhan jakson sitoumus ei näy (jakso_alkoi eri kuin nykyinen); osio puuttuu kun muita lähteitä ei ole', () => {
-    const h = html(SIT({ jakso_alkoi: '2026-09-01' }));
+  it('vanhan jakson sitoumus ei näy (jakso_alkoi eri kuin nykyinen); osio puuttuu kun muita lähteitä ei ole (jakso vk 3 → ei "ei valintaa" -riviä)', () => {
+    const h = html(SIT({ jakso_alkoi: '2026-09-01' }), null, pelaaja({ jaksofokus: Object.assign({}, JF, { alkoi: '2026-10-05' }) }));
     expect(h).not.toContain('data-kt-sitoumus-lohko'); expect(h).not.toContain('data-kt-aani');
   });
   it('jakso_alkoi puuttuu (vanha data) → näytetään nykyisen jakson sitoumuksena (sama sääntö kuin P7)', () => {
@@ -36,26 +36,26 @@ describe('Jakson sitoumus: näkyvyys', () => {
     expect(h).not.toContain(FI.ktp_s_q3);
   });
   it('ei sitoumusta / jaksoa ei ole → ei lohkoa eikä paikkamerkkiä (D105)', () => {
-    expect(html(null)).not.toContain('data-kt-aani');
+    expect(html(null, null, pelaaja({ jaksofokus: Object.assign({}, JF, { alkoi: '2026-10-05' }) }))).not.toContain('data-kt-aani');
     expect(html(SIT(), null, pelaaja({ jaksofokus: null }))).not.toContain('data-kt-sitoumus-lohko');
   });
 });
 
-describe('Jakson sitoumus: tilarivi', () => {
-  it('vahvistettu nykyiselle jaksolle → "Sitoutui {pvm} · vahvistettu {pvm}", ei vahvista-nappia', () => {
-    const h = html(SIT({ vahvistettu_pvm: '2026-10-20T16:00:00.000Z', vahvistettu_jakso_alkoi: '2026-10-20' }));
-    expect(h).toContain('data-kt-sitoumus-tila="vahvistettu"'); expect(h).toContain(F('ktp_s_sitoutui', { pvm: '20.10.' }) + ' · ' + F('ktp_s_vahvistettu', { pvm: '20.10.' }));
-    expect(lohko(h)).not.toContain('<button'); expect(h).not.toContain('vahvista_sitoumus');
+describe('Jakson valinta (ALOITUSSIVU B): valmentajan ja VP:n näkymä — ei vahvistusvaihetta', () => {
+  const VAL = (o) => SIT(Object.assign({ jaksot: { '2026-10-20': { valinta: { koodi: null, oma: 'Pidän pallon lähellä', teksti: 'Pidän pallon lähellä' }, viikkoteko: 'Harjoittelen kotona', loppu: { arvio: 'usein', teksti: 'Meni hyvin', pvm: '2026-11-30T10:00:00.000Z' } } } }, o || {}));
+  it('valinta, viikkoteko ja lopun arvio näkyvät otsikoin; ei vahvista-nappia eikä "odottaa vahvistusta" -tekstiä', () => {
+    const h = html(VAL());
+    expect(h).toContain('data-kt-jv="valinta"'); expect(h).toContain('Pidän pallon lähellä'); expect(h).toContain('data-kt-jv="teko"'); expect(h).toContain('Harjoittelen kotona');
+    expect(h).toContain('data-kt-jv="loppu"'); expect(h).toContain('Meni hyvin'); const JVF = require('../lib/tm_jakson_valinta.js').FI; expect(h).toContain(JVF.jv_pelaajan_valinta); expect(h).toContain(JVF.jv_teko); expect(h).toContain(JVF.jv_loppu);
+    expect(lohko(h)).not.toContain('<button'); expect(h).not.toContain('vahvista_sitoumus'); expect(h).not.toContain('data-kt-sitoumus-tila'); expect(h).not.toMatch(/odottaa vahvistust/);
   });
-  it('vahvistus edelliselle jaksolle → "odottaa vahvistustasi"', () => {
-    const h = html(SIT({ vahvistettu_pvm: '2026-09-02T16:00:00.000Z', vahvistettu_jakso_alkoi: '2026-09-01' }));
-    expect(h).toContain('data-kt-sitoumus-tila="odottaa"'); expect(h).toContain(F('ktp_s_sitoutui', { pvm: '20.10.' }) + ' · ' + FI.ktp_s_odottaa);
+  it('vk 1 ilman valintaa → "Pelaaja ei ole vielä valinnut." (jv_ei_valintaa); vk 3 ilman valintaa → ei riviä; vanha itsearvio-sitoumus luettavana edelleen', () => {
+    expect(html(null)).toContain('data-kt-jv="puuttuu"'); expect(html(null, null, pelaaja({ jaksofokus: Object.assign({}, JF, { alkoi: '2026-10-05' }) }))).not.toContain('data-kt-jv="puuttuu"');
+    expect(html(SIT())).toContain('data-kt-sitoumus-rivi="q1"');
   });
-  it('vanha data: vahvistettu_pvm ilman vahvistettu_jakso_alkoi -leimaa → "vahvistettu"', () => {
-    expect(html(SIT({ vahvistettu_pvm: '2026-10-20T16:00:00.000Z' }))).toContain('data-kt-sitoumus-tila="vahvistettu"');
-  });
-  it('ei vahvistusta → "odottaa vahvistustasi"', () => {
-    expect(html(SIT())).toContain('data-kt-sitoumus-tila="odottaa"');
+  it('FI-avaimet olemassa lib-kartassa (jv_*) ja sv:ssä (PM:n erä 116)', () => {
+    const JV = require('../lib/tm_jakson_valinta.js').FI;
+    for (const k of ['jv_pelaajan_valinta', 'jv_teko', 'jv_loppu', 'jv_ei_valintaa', 'jv_usein', 'jv_joskus', 'jv_ei_viela']) { expect(JV[k], k).toBeTruthy(); expect(SV[k], k).toBeTruthy(); }
   });
 });
 
@@ -109,7 +109,7 @@ describe('Kytkentä, kielet ja vartijat', () => {
     expect(KT).toContain('sitoumus: x.sitoumus');
   });
   it('sv-avaimet olemassa ja ei-tyhjiä (PM:n sv), paikkamerkit säilyvät', () => {
-    for (const k of ['ktp_s_ots', 'ktp_s_q1', 'ktp_s_q2', 'ktp_s_q3', 'ktp_s_sitoutui', 'ktp_s_vahvistettu', 'ktp_s_odottaa']) { expect(FI[k]).toBeTruthy(); expect(SV[k]).toBeTruthy(); expect((SV[k].match(/\{\w+\}/g) || [])).toEqual(FI[k].match(/\{\w+\}/g) || []); }
+    for (const k of ['ktp_s_q1', 'ktp_s_q2', 'ktp_s_q3']) { expect(FI[k]).toBeTruthy(); expect(SV[k]).toBeTruthy(); expect((SV[k].match(/\{\w+\}/g) || [])).toEqual(FI[k].match(/\{\w+\}/g) || []); }
   });
   it('§7.22: Pelaaja_v7 ja Vanhempi_v2 eivät lataa tm_kt_polku.js:ää (henkilökunnan näkymä)', () => {
     for (const f of ['TalentMaster_Pelaaja_v7.html', 'TalentMaster_Vanhempi_v2.html']) expect(readFileSync(f, 'utf8')).not.toMatch(/<script[^>]+src="lib\/tm_kt_polku\.js/);

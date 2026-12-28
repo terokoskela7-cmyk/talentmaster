@@ -58,7 +58,7 @@ describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('toimintakortt
   it('seuran hyväksytty konsepti-osuma ensin ("Seuran harjoite"), kolme kysymystä; ei videota ilman linkkiä; osarivit eivät näytä cuetä; ei vaakavieritystä 390/1024', async () => {
     await avaa(); try {
       for (const [w, h] of [[1280, 900], [1024, 900], [390, 844]]) {
-        const { sk, p } = await kaynnista(selain, { rooli: 'valmentaja', hash: '#pelaaja/p2/tanaan', leveys: w, korkeus: h, dokit: dok() }); await odota(p);
+        const { sk, p } = await kaynnista(selain, { rooli: 'valmentaja', hash: '#pelaaja/p2/tanaan', leveys: w, korkeus: h, dokit: dok(), jaksoPv: 2 }); await odota(p);   // jakson viikko 1 (ALOITUSSIVU B: otsikon rivitila ei enää ylitä 1024 px:ää)
         expect(await p.locator('[data-kt-tk-harjoite="seura"]').innerText()).toMatch(/Seuran harjoite[^]*Suuntapeli seuran mallilla/); expect(await p.locator('[data-kt-toimintakortti]').innerText()).not.toMatch(/Luonnos|Muu konsepti/);
         expect(await p.locator('[data-kt-tk-kysy] li').count()).toBe(3); expect(await p.locator('[data-kt-video]').count()).toBe(0); expect(await p.locator('[data-kt-lisaa-video]').count()).toBe(0);   // valmentaja ei lisää videota
         const kys = await p.locator('[data-kt-tk-kysy] li').first().innerText(); expect(await p.locator('[data-kt-osat]').innerText()).not.toContain(kys);   // cuet vain kortissa
