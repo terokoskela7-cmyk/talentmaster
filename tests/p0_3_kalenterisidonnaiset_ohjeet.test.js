@@ -21,7 +21,7 @@ function kaikkiHarjoitteet() {
 }
 const kuukausiViittaukset = () => kaikkiHarjoitteet().flatMap(({ polku, h }) => FIELDS.filter((f) => typeof h[f] === 'string' && KUUKAUSI_ALUSSA.test(h[f])).map((f) => polku + '/' + f));
 
-const UUSI = 'Syöttöhaaste: 20 syöttöä, eri etäisyydet (10/15/20 m). Laske pisteet: tarkka osuma = 1 p. Vertaa: oletko parempi kuin edellisellä kerralla?';
+const UUSI = 'Syötä 20 kertaa eri matkoilta: 10, 15 ja 20 metriä. Tarkasta osumasta saat yhden pisteen. Kirjoita pisteet muistiin.';   // erä 118 (C1): ei vertailua aiempaan
 const VANHA = 'Syöttöhaaste: 20 syöttöä, eri etäisyydet (10/15/20 m). Laske pisteet: tarkka osuma = 1 p. Vertaa: oletko parempi kuin joulukuun alussa?';
 
 describe('P0.3 korjaus — "joulukuun alussa" pois, muu ennallaan', () => {
@@ -30,7 +30,7 @@ describe('P0.3 korjaus — "joulukuun alussa" pois, muu ennallaan', () => {
     expect(kaikki.filter((x) => /joulukuun alussa/i.test(x))).toEqual([]);
   });
   it('syöttö vk4 ohje_rakentaja = kalenterista riippumaton "edellisellä kerralla"', () => {
-    const syotto = kaikkiHarjoitteet().filter(({ h }) => h.nimi === 'Syöttö-mittaus' && /Syöttöhaaste/.test(h.ohje_rakentaja || ''));
+    const syotto = kaikkiHarjoitteet().filter(({ h }) => h.nimi === 'Syöttö-mittaus' && /Syötä 20 kertaa/.test(h.ohje_rakentaja || ''));
     expect(syotto.length).toBe(1);
     expect(syotto[0].h.ohje_rakentaja).toBe(UUSI);
   });
@@ -40,11 +40,9 @@ describe('P0.3 korjaus — "joulukuun alussa" pois, muu ennallaan', () => {
     expect(h.ohje_showcase).toBe('Syöttösarja 11 muotoa — montako hallitset jo? Käy läpi ja arvioi itsesi. Harjoittele 2 heikkointa 10 min.');
     expect(h.kesto).toBe('20 min'); expect(h.xp).toBe(30); expect(h.yt).toBe('yGHMHi9mMOQ');
   });
-  it('rajaus: loka­kuun alussa -viittaus (pujottelu) EI kuulunut tähän korjaukseen — pinnattu näkyviin, ei muutettu', () => {
+  it('erä 118 poisti myös lokakuun alussa -viittauksen (pujottelu)', () => {
     const v = kuukausiViittaukset();
-    expect(v.length).toBe(1);
-    const h = kaikkiHarjoitteet().find(({ h }) => /lokakuun alussa/.test(h.ohje_rakentaja || '')).h;
-    expect(h.ohje_rakentaja).toBe('Ajanotto: pujottelu 5 kartio, 10 m. Tee 5 suoritusta. Laske paras aika. Vertaa: oletko nopeampi kuin lokakuun alussa?');
+    expect(v.length).toBe(0);   // erä 118 (C1): pujottelun lokakuu-viittaus poistettu
   });
   it('sv: vanha käännösavain poistettu (ei orpoa), uusi fi-teksti sai sv:n erässä 113 (26.12.2026)', () => {
     const map = H.HARJOITE_I18N.sv.sisalto;

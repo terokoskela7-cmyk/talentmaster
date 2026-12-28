@@ -50,7 +50,7 @@ function ymp(extra = {}) {
   }, extra);
   sb.window._db = extra.db || null; sb._db = sb.window._db;
   vm.createContext(sb);
-  vm.runInContext(['function _laskeStreak(', 'function _kirjausOnTreeni(', 'function _treeniPaivaIdt(', 'function _paivaIso(', 'function _hakuKirjaukset(', 'async function _lataaCStreak(', 'async function _kirjaaTakautuva(', 'async function _tallennaTakautuva(', 'function _haeStreak(']
+  vm.runInContext(['function _laskeStreak(', 'function _kirjausOnTreeni(', 'function _treeniPaivaIdt(', 'function _kirjausOnLepo(', 'function _lepoPaivaIdt(', 'function _paivaIso(', 'function _hakuKirjaukset(', 'async function _lataaCStreak(', 'async function _kirjaaTakautuva(', 'async function _tallennaTakautuva(', 'function _haeStreak(']
     .map(x => pura(x)).join('\n') + '\nthis.laske=_laskeStreak;this.treeni=_kirjausOnTreeni;this.cstreak=_lataaCStreak;this.kirjaa=_kirjaaTakautuva;this.tallenna=_tallennaTakautuva;this.hae=_haeStreak;', sb);
   return sb;
 }
@@ -92,9 +92,9 @@ describe('2 · mennyt päivä kasvattaa putkea myös kun päivällä on jo pelkk
     await sb.kirjaa('2026-12-25', 'jalkapallo', 60);
     expect(kirj[0].o.takautuva.tyyppi).toBe('jalkapallo'); expect(kirj[0].o.tyyppi).toBeUndefined(); expect(kirj[0].m).toEqual({ merge: true });
   });
-  it('lepo: nykyinen käytös säilyy (tyyppi lasketaan, ei muutettu) — raportoitu PM:lle', () => {
-    const sb = ymp(); expect(sb.treeni({ tyyppi: 'lepo', tehty: true })).toBe(true);
-    expect(sb.treeni({ fiilinki: 3, takautuva: { tyyppi: 'lepo', kesto_min: 0 } })).toBe(true);
+  it('lepo (osa C · C1): lepopäivä ei ole treeni — ei kasvata eikä katkaise putkea (säännöt: tests/c1_korjaukset.test.js)', () => {
+    const sb = ymp(); expect(sb.treeni({ tyyppi: 'lepo', tehty: true })).toBe(false);
+    expect(sb.treeni({ fiilinki: 3, takautuva: { tyyppi: 'lepo', kesto_min: 0 } })).toBe(false);
   });
   it('putki: 25.12. fiilis + takautuva, 26.12. ja 27.12. treeni → 3', () => {
     const sb = ymp(); const d = [doc('2026-12-27', { tehty: true }), doc('2026-12-26', { tyyppi: 'T' }), doc('2026-12-25', { fiilinki: 4, takautuva: { tyyppi: 'jalkapallo' } })];

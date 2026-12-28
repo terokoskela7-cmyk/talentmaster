@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>TalentMaster™ — Pelaaja v7</title>
 <script>/* Versio-tarkistus (cache): pakottaa reloadin kun uusi versio deployattu. APP_VERSION leimataan scripts/bump_version.js:llä. */
-(function(){var APP_VERSION='1798447052524';var RK='tm-reload-to';function check(){fetch('version.json?cb='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(d){if(!d||!d.v||d.v===APP_VERSION)return;if(sessionStorage.getItem(RK)===d.v)return;sessionStorage.setItem(RK,d.v);var u=new URL(location.href);u.searchParams.set('_v',d.v);location.replace(u.toString());}).catch(function(){});}check();document.addEventListener('visibilitychange',function(){if(!document.hidden)check();});setInterval(check,300000);})();</script>
+(function(){var APP_VERSION='1798465256419';var RK='tm-reload-to';function check(){fetch('version.json?cb='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(d){if(!d||!d.v||d.v===APP_VERSION)return;if(sessionStorage.getItem(RK)===d.v)return;sessionStorage.setItem(RK,d.v);var u=new URL(location.href);u.searchParams.set('_v',d.v);location.replace(u.toString());}).catch(function(){});}check();document.addEventListener('visibilitychange',function(){if(!document.hidden)check();});setInterval(check,300000);})();</script>
 <!-- B2 Sentry-virheseuranta (onboarding-kriittinen). PII-skrubi tm_sentry.js:ssä. Guard: offline → no-op.
      ⚠️ ENNEN PUSHIA: liitä EU-DSN tm_sentry.js:ään + verifioi integrity-hash bundle.min.js@10.58.0 (väärä SRI estää Sentryn hiljaa). -->
 <script>window.TM_SENTRY={app:'pelaaja'};</script>
@@ -2785,7 +2785,7 @@ function _p7NotifSisalto() {
   var _paivaTxt = function (p) { return p.tyyppi === 'tanaan' ? t('pelaaja.ilm_tanaan') : p.tyyppi === 'huomenna' ? t('pelaaja.ilm_huomenna') : p.pvmTxt; };
   var L = window.TM_ILMOITUS_LISTA, esc2 = esc;
   var tekstiX = function (x) { var teksti = x.r.paiva ? (_paivaTxt(x.r.paiva) + ': ' + x.r.runko) : x.r.runko; if (x.r.pvm) teksti += ' · ' + _p7Vkopv(x.r.pvm.getDay()) + ' ' + x.r.pvm.getDate() + '.' + (x.r.pvm.getMonth() + 1) + '.'; return teksti; };   // B: perutun tapahtuman päivä, sama muoto kuin tapahtumalistassa
-  var lo = { esc: esc2, t: function (k) { var l = (typeof window.tmLibT === 'function') ? window.tmLibT(k) : undefined; return l !== undefined ? l : t(k); }, teksti: tekstiX, ikoni: function (ty) { return '<span style="font-size:15px;flex-shrink:0">' + (_P7_NOTIF_IKO[ty] || '🔔') + '</span>'; }, tapFn: '_p7NotifTap', kuittaaFn: '_p7NotifKuittaa', kuittaaRyhmaFn: '_p7NotifKuittaaRyhma', kaikkiFn: '_p7NotifKuittaaKaikki', peruttuTeksti: function (nimi) { return t('yleiset.ilm_peruttu', { nimi: nimi }); } };
+  var lo = { esc: esc2, t: function (k) { var l = (typeof window.tmLibT === 'function') ? window.tmLibT(k) : undefined; return l !== undefined ? l : t(k); }, teksti: tekstiX, ikoni: function (ty) { return '<span style="font-size:15px;flex-shrink:0">' + (_P7_NOTIF_IKO[ty] || '🔔') + '</span>'; }, tapFn: '_p7NotifTap', kuittaaFn: '_p7NotifKuittaa', kuittaaRyhmaFn: '_p7NotifKuittaaRyhma', kaikkiFn: '_p7NotifKuittaaKaikki', peruttuTeksti: function (nimi) { return t('yleiset.ilm_peruttu', { nimi: nimi }); }, paivaTeksti: function (d) { return _p7Vkopv(d.getDay()) + ' ' + d.getDate() + '.' + (d.getMonth() + 1) + '.'; } };
   var kohteet = L.tmIlmoitusRyhmat(arr).slice(0, 6);   // K1c: saman nimiset perutut → yksi rivi
   var rows = kohteet.map(function (g) { return g.ryhma ? L.tmIlmoitusRyhmaHTML(g, lo) : L.tmIlmoitusRiviHTML(g.x, lo); }).join('');
   var kaikkiNappi = L.tmIlmoitusKaikkiNakyy(kohteet);   // vain kuitattavat rivit lasketaan
@@ -6396,29 +6396,30 @@ async function _kuittaaKehu() {
    Pelkkä fiilis (tmFiilinki → _tmKirjaa('fiilinki') luo päivädokin ilman treeniä) EI kasvata putkea. */
 function _kirjausOnTreeni(data) {
   if (!data || typeof data !== 'object') return false;
-  return data.tehty === true || !!data.tyyppi || !!(data.takautuva && data.takautuva.tyyppi) || (Array.isArray(data.sessiot) && data.sessiot.length > 0);   // takautuva = mennyt päivä lisätty olemassa olevaan päivädokiin
+  const lepo = data.tyyppi === 'lepo';   // lepopäivä ei ole treeni (ei kasvata putkea): { tyyppi:'lepo', tehty:true }; vain aitojen treenien merkit lasketaan
+  return (!lepo && data.tehty === true) || (!!data.tyyppi && !lepo) || !!(data.takautuva && data.takautuva.tyyppi && data.takautuva.tyyppi !== 'lepo') || (Array.isArray(data.sessiot) && data.sessiot.length > 0);   // takautuva = mennyt päivä lisätty olemassa olevaan päivädokiin
 }
+function _kirjausOnLepo(data) { return !!data && typeof data === 'object' && (data.tyyppi === 'lepo' || !!(data.takautuva && data.takautuva.tyyppi === 'lepo')) && !_kirjausOnTreeni(data); }   // lepopäivä: ei kasvata eikä katkaise putkea
 function _treeniPaivaIdt(snap) {
   return snap.docs.filter(function (d) { return _kirjausOnTreeni(d.data()); }).map(function (d) { return d.id; });
 }
+function _lepoPaivaIdt(snap) { return snap.docs.filter(function (d) { return _kirjausOnLepo(d.data()); }).map(function (d) { return d.id; }); }
 
 /* ══ OSA 2E — streak laskettuna kirjaushistoriasta (ei kenttää Firestoressa; tämä päivä PAIKALLISENA, päiväaritmetiikka Date.UTC) ══
    kirjaukset: array {pvm:'YYYY-MM-DD'} | {id} | 'YYYY-MM-DD'. Putki taaksepäin tästä päivästä.
    0 jos ei kirjauksia TAI eilinen puuttuu (tänään kesken sallitaan: putki säilyy eiliseen asti). */
-function _laskeStreak(kirjaukset) {
+function _laskeStreak(kirjaukset, lepo) {   // lepo: lepopäivien päivä-id:t — ne eivät kasva eivätkä katkaise (kaksi treeniä + lepopäivä välissä = 2); pelkkä lepopäivä ei aloita putkea
   var pvmt = (kirjaukset || []).map(function(k){ return (typeof k === 'string') ? k : (k && (k.pvm || k.id)) || ''; })
                                .filter(function(s){ return /^\d{4}-\d{2}-\d{2}$/.test(s); });
   var setti = {}; pvmt.forEach(function(s){ setti[s] = true; });
+  var lepoS = {}; (lepo || []).forEach(function(k){ var s = (typeof k === 'string') ? k : (k && (k.pvm || k.id)) || ''; if (/^\d{4}-\d{2}-\d{2}$/.test(s) && !setti[s]) lepoS[s] = true; });
   var DAY = 86400000;
   function iso(ms){ var d = new Date(ms); return d.getUTCFullYear() + '-' + String(d.getUTCMonth()+1).padStart(2,'0') + '-' + String(d.getUTCDate()).padStart(2,'0'); }
   var now = new Date();
   var cur = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());   // PAIKALLINEN päivä (§7.26) — UTC-päivä oli yöllä (0–3 EET) eilinen → putki katkesi/lipsahti
-  if (!setti[iso(cur)]) {                  // ei kirjattu tänään
-    if (setti[iso(cur - DAY)]) cur -= DAY; // mutta eilen on → putki elossa, tänään kesken
-    else return 0;                         // ei tänään eikä eilen → ei putkea
-  }
+  if (!setti[iso(cur)]) cur -= DAY;        // ei treeniä tänään (tai vain lepo) → tänään kesken: putki elää eiliseen asti
   var streak = 0;
-  while (setti[iso(cur)]) { streak++; cur -= DAY; }
+  while (setti[iso(cur)] || lepoS[iso(cur)]) { if (setti[iso(cur)]) streak++; cur -= DAY; }
   return streak;
 }
 
@@ -6443,7 +6444,7 @@ async function _alustaOmatoimi() {
   try {
     var snap = await _ennakkoOta('kirjaukset', _hakuKirjaukset);
     var ids = _treeniPaivaIdt(snap);   // vain treenipäivät (fiilis ei kasvata putkea)
-    _streak = _laskeStreak(ids);
+    _streak = _laskeStreak(ids, _lepoPaivaIdt(snap));
     _streakLastDate = ids.filter(function(s){ return /^\d{4}-\d{2}-\d{2}$/.test(s); }).sort().reverse()[0] || null;
     window._kirjauksiaYhteensa = snap.size;
     window._kompleksisuusTaso = snap.size < 7 ? 1 : snap.size < 14 ? 2 : 3;  // OSA 2: viikko 1 / 2 / 3+
@@ -6455,8 +6456,8 @@ async function _lataaCStreak() {   // yksi putkisääntö (_laskeStreak): tänä
   if (!_pelaaja?.id || !window._db) { _streak = 0; return; }
   if (!(window._seuraId || _pelaaja?.seuraId)) return;
   try {
-    const ids = _treeniPaivaIdt(await _hakuKirjaukset());
-    _streak = _laskeStreak(ids);
+    const snapC = await _hakuKirjaukset(), ids = _treeniPaivaIdt(snapC);
+    _streak = _laskeStreak(ids, _lepoPaivaIdt(snapC));
     _streakLastDate = ids.filter(s => /^\d{4}-\d{2}-\d{2}$/.test(s)).sort().reverse()[0] || null;
     draw(); // päivitä UI
   } catch(e) {

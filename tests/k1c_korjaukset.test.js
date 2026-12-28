@@ -147,7 +147,7 @@ describe.skipIf(!CHROME_PAALLA)('K1c/3 · ilmoitukset selaimessa (Pelaaja_v7 + V
     it(sivu + ': ryhmä "Peruttu: Harjoitukset · 3 kertaa", ✕ poistaa rivin paikallaan eikä muuta vieritystä eikä piirrä näkymää uudelleen; ryhmän ✕ kuittaa kaikki 3 kerralla; kuitattu ei palaa uudelleenpiirrossa; ei ❌', async () => {
       const selain = await selainKaynnista(); try {
         const { sk, p, virheet, S } = await ilmSivu(selain, sivu, KAIKKI_ILM());
-        expect(await p.locator('[data-ilm-rivi]').count()).toBe(3); expect(await p.locator('[data-ilm-ryhma-otsikko]').innerText()).toMatch(/Peruttu: Harjoitukset · 3 kertaa/); expect(await p.locator('#__host').innerText()).not.toContain('❌');
+        expect(await p.locator('[data-ilm-rivi]').count()).toBe(3); expect(await p.locator('[data-ilm-ryhma-otsikko]').innerText()).toMatch(/Peruttu: Harjoitukset · (3 kertaa|.*\d+\.\d+\.)/); expect(await p.locator('#__host').innerText()).not.toContain('❌');
         expect(await p.locator('[data-ilm-kaikki]').count(), 'Kuittaa kaikki näkyy kun rivejä ≥ 3').toBe(1);
         if (process.env.TM_KUVAT) { mkdirSync(KUVAT, { recursive: true }); await p.screenshot({ path: join(KUVAT, 'ilmoitukset-' + sivu + '-390.png') }); }
         await p.evaluate(() => { document.getElementById('__host').scrollTop = 160; }); const y0 = await p.evaluate(() => document.getElementById('__host').scrollTop); expect(y0).toBe(160);
