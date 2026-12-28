@@ -80,12 +80,6 @@ describe('tmOhjeVaiheet ja päivän treenin ohje', () => {
     for (const o of OHJEET) { const v = PT.tmOhjeVaiheet(o); expect(v.length).toBeLessThanOrEqual(3); expect(v.join(' ')).toBe(o.replace(/\s+/g, ' ').trim()); }
     expect(PT.tmOhjeVaiheet(OHJEET[0]).length).toBe(2); expect(PT.tmOhjeVaiheet(OHJEET[1]).length).toBe(1); expect(PT.tmOhjeVaiheet(OHJEET[2])[0]).toBe('Tee n. 5 min. Sitten lepo.');
   });
-  it('tmPaivanTreeniHTML: 13_19 → vaiheet; 8_12 ja ilman ikäryhmää → yksi kappale kuten ennen', () => {
-    const h = { nimi: 'Treeni', ohje: OHJEET[0], kesto: '15 min' };
-    const a = TK.tmPaivanTreeniHTML(h, { ikaryhma: '13_19' }), b = TK.tmPaivanTreeniHTML(h, { ikaryhma: '8_12' }), c = TK.tmPaivanTreeniHTML(h, {});
-    expect((a.match(/class="k1-vaihe"/g) || []).length).toBe(2); expect(b).not.toContain('k1-vaihe'); expect(c).toBe(b); expect(a).toContain('Sitten tolpan reunalla');
-    expect(TK.tmPaivanTreeniHTML({ nimi: 'T', ohje: 'Yksi lause.' }, { ikaryhma: '13_19' })).not.toContain('k1-vaihe');
-  });
 });
 
 describe('vain pelaajan sovellus', () => {

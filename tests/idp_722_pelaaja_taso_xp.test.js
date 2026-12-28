@@ -85,7 +85,7 @@ describe('rTDone palkintohetki (KOHTA 2b) - S7.22-turvallinen', () => {
 describe('Logiikka + Firestore-kirjoitus ennallaan + cache-bump', () => {
   it('XP-kirjoitus (tXP + xp: write) sailyy', () => {
     expect(PEL).toContain("_tallennaKirjaus('T', tXP, true, {");
-    expect(PEL).toContain('xp: (_pelaaja.xp || 0) + (xp || 0)');
+    expect(PEL).toContain('xp: (pel.xp || 0) + (xp || 0)');   // pel = _pelaaja lukittuna ennen await:ia (PR #1417: pelaajan vaihto kesken kirjauksen ei saa viedä XP:tä toiselle)
     expect(PEL).toContain('const tXP = taso===1 ? 20 : taso===2 ? 30 : 40');
   });
   it('SW-cache >= v15 (kestaa myohemmat bumpit, esim. i18n V4-A -> v16)', () => {

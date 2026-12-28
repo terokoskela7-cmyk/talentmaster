@@ -59,7 +59,7 @@ function luo(src, opts = {}) {
     rA1: () => '<button id="dKirjausBtn"></button><button id="sKirjausBtn"></button><button id="tKirjausBtn"></button>' + ctx._p7NotifHTML() + ctx._p7AikatauluHTML(), rMina: () => '<div id="minaSisalto"></div>', rMeista: () => '<div id="meistaSisalto"></div>', rTabs: () => '<nav id="tabs"></nav>',
     bind() {}, _p7KaavioPiirra() {}, _p7KenttaKaytossa: () => false, _p7AikatauluKortti: (ev) => '<k>' + ev.id + '</k>', _p7Vkopv: () => '', _p7DemoNotif: () => [], _p7DemoKalenteri: () => [],
     _laskeFlei: () => 1, _laskeStage: () => 1, _paivitaEXHarjoitelogiikasta() {}, _haePerhekehu: () => Promise.resolve(), _lataaTekniikka() {}, _tekniikkaData: null, _p6KaynnistakuuntelIja() {}, _tmPwaKehote() {}, tmKieliInitSeura() {}, _goPin() {}, _naytaTervetulo() {},
-    _flei: 0, _stage: 0, window: null, _db: db, _auth: { currentUser: {} }, _lataaCStreak() {}, _p7K1NaytaKuittaus() {} };
+    _flei: 0, _stage: 0, window: null, _db: db, _auth: { currentUser: {} }, _lataaCStreak() {} };
   ctx.window = ctx; ctx._p7Pelaaja = null;
   ctx.document = { getElementById: (id) => (id === 'phBody' ? body : els[id] || null), querySelectorAll: () => [], head: { appendChild() {} }, createElement: () => ({}), body };
   ctx._fbApp = { functions: () => ({ httpsCallable: (n) => () => Promise.resolve({ data: n === 'haePelaajanKalenteri' ? { tapahtumat: [{ id: 'e1' }] } : { k: 1 } }) }) };

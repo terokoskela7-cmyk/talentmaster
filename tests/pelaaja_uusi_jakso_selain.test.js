@@ -32,7 +32,7 @@ describe.skipIf(!CHROME_KAYTOSSA)('Pelaaja · uusi jakso (selain)', () => {
   }, o).then(() => a.p.waitForTimeout(150));
   const nayt = () => a.p.evaluate(() => {
     const top = (s) => { const e = document.querySelector(s); return e ? Math.round(e.getBoundingClientRect().top + scrollY) : null; }, teksti = (s) => { const e = document.querySelector(s); return e ? e.innerText : null; };
-    return { kentta: top('.k1-kentta'), treeni: top('.k1-treeni'), sit: top('[data-jv-kortti]'), klippi: top('[data-kp-kortti]'),
+    return { kentta: top('.k1-kentta'), treeni: top('[data-tr-kortti]'), sit: top('[data-jv-kortti]'), klippi: top('[data-kp-kortti]'),
       sitTeksti: teksti('[data-jv-kortti]'), body: document.body.innerText, osat: document.querySelectorAll('.k1-osa').length, tuleva: teksti('[data-k1-tuleva]'), tulevaTop: top('[data-k1-tuleva]'), hyva: Array.from(document.querySelectorAll('.k4-paatos')).map((e) => e.innerText).join('|'), hyvaTop: top('.k4-paatos'),
       textarea: document.querySelectorAll('[id^=p7sit_q], #jvOma, #jvTeko').length, nappi: (() => { const b = document.getElementById('jvTallenna'); return b ? { disabled: b.disabled } : null; })(), luku: document.querySelectorAll('[data-jv-luku]').length, kpMerkki: !!document.querySelector('[data-kp-merkki]'), vali: window.TM_P7_JAKSO.tmJaksoVali(_pelaaja.jaksofokus || {}) };
   });
