@@ -8595,14 +8595,14 @@ async function _vpLataaTeemat() {
 function _vpTeemaRivi(p) {
   const L = window.TM_VALMENNUSLINJA; if (!L || !p) return '';
   if (window._vpTeemat === undefined) _vpLataaTeemat();
-  return L.tmTeemaRiviHTML(L.tmJoukkueenTeemaNaytto(p.joukkue || (Array.isArray(p.joukkueet) ? p.joukkueet[0] : ''), tmPaivaIso(new Date()), window._vpTeemat, { henkilokunta: true }), { t: vpT });
+  return L.tmTeemaRiviHTML(L.tmJoukkueenTeemaNaytto(L.tmPelaajanTeemaJoukkue(p), tmPaivaIso(new Date()), window._vpTeemat, { henkilokunta: true }), { t: vpT });
 }
 /* ═══ YKSI POLKU (D4, 6.10.2026) — design 01: Tänään (vain luku) · Polku (ainoa muokkauspaikka) · Näyttö. Sama "Aloita jakso" -modaali kuin Masterissa (lib/tm_aloita_jakso.js + tmAloitaJakso). ═══ */
 function _vpJaksoKorttiHTML(p, lukuTila) {
   const JK = window.TM_JAKSOKORTTI; if (!JK || !p) return '';
   const VH = window.TM_VASTUUHENKILO, V = window.TM_VALMENNUSLINJA, KH = window.TM_KOTIHARJOITTEET;
   if (V && window._vpTeemat === undefined && typeof _vpLataaTeemat === 'function') _vpLataaTeemat();
-  const joukkue = p.joukkue || (Array.isArray(p.joukkueet) ? p.joukkueet[0] : '');
+  const joukkue = V ? V.tmPelaajanTeemaJoukkue(p) : '';   // PR 1b-2: { id, nimi } — teemarivi osuu joukkue_id:llä
   const teema = (V && window._vpTeemat) ? V.tmJoukkueenTeemaNaytto(joukkue, tmPaivaIso(new Date()), window._vpTeemat, { henkilokunta: true }) : null;
   const k = JK.tmJaksoKortti(p, { teema: teema, vastuuNimi: (p.vastuuhenkilo && VH) ? VH.tmVastuuhenkiloNimi(p.vastuuhenkilo, _valmentajat) : '', kotiharjoitteet: KH ? KH.tmKotiharjoitteet(p.jaksofokus) : [] }); if (k && k.onJakso && p.jaksofokus) { k.taito = _vpKonseptiNimiNaytto(p.jaksofokus) || k.taito; if (k.tukiosa && k.tukiosa.alue) k.tukiosa = Object.assign({}, k.tukiosa, { alue: _vpTaitoNimiNaytto(k.tukiosa.alue) }); }   // sv-aukot k13: näyttökopio, data pysyy suomena
   return JK.tmJaksoKorttiHTML(k, { esc: _jsvEsc, t: vpT, lukuTila: !!lukuTila, pid: p.id, aloitaFn: '_vpAloitaJaksoAvaa', muokkaaFn: '_vpAloitaJaksoAvaa', liitaFn: '_vpOhjKirjastoJaksolle', katsoFn: '_vpKotiharjoitteetKatso',

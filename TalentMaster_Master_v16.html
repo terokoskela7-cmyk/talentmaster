@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TalentMaster™ — Valmentaja v16</title>
 <script>/* Versio-tarkistus (cache): pakottaa reloadin kun uusi versio deployattu. APP_VERSION leimataan scripts/bump_version.js:llä. */
-(function(){var APP_VERSION='1798403369878';var RK='tm-reload-to';function check(){fetch('version.json?cb='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(d){if(!d||!d.v||d.v===APP_VERSION)return;if(sessionStorage.getItem(RK)===d.v)return;sessionStorage.setItem(RK,d.v);var u=new URL(location.href);u.searchParams.set('_v',d.v);location.replace(u.toString());}).catch(function(){});}check();document.addEventListener('visibilitychange',function(){if(!document.hidden)check();});setInterval(check,300000);})();</script>
+(function(){var APP_VERSION='1798445891355';var RK='tm-reload-to';function check(){fetch('version.json?cb='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(d){if(!d||!d.v||d.v===APP_VERSION)return;if(sessionStorage.getItem(RK)===d.v)return;sessionStorage.setItem(RK,d.v);var u=new URL(location.href);u.searchParams.set('_v',d.v);location.replace(u.toString());}).catch(function(){});}check();document.addEventListener('visibilitychange',function(){if(!document.hidden)check();});setInterval(check,300000);})();</script>
 <style>/* K1b: kirjautumislomaketta ei näytetä ennen kuin Firebase on kertonut istunnon tilan (deeplink ?ws=…&toiminto=… ei saa vilauttaa "kirjautumista ulos"). _naytaLogin() poistaa luokan. */
 html.tm-auth-odottaa #sLogin{display:none!important}
 html.tm-auth-odottaa body::after{content:"";position:fixed;left:50%;top:50%;width:28px;height:28px;margin:-14px 0 0 -14px;border:2px solid rgba(128,128,120,.3);border-top-color:#28B090;border-radius:50%;animation:tmAuthSpin .8s linear infinite}
@@ -8050,7 +8050,7 @@ async function _mLataaTeemat(uudelleen) {   // PR 1b: palauttaa lupauksen (kaikk
 function _mTeemaRivi(p) {
   const L = window.TM_VALMENNUSLINJA; if (!L || !p) return '';
   if (window._mTeemat === undefined) _mLataaTeemat();
-  return L.tmTeemaRiviHTML(L.tmJoukkueenTeemaNaytto(p.joukkue || (Array.isArray(p.joukkueet) ? p.joukkueet[0] : ''), tmPaivaIso(new Date()), window._mTeemat, { henkilokunta: true }), { t: masterT });
+  return L.tmTeemaRiviHTML(L.tmJoukkueenTeemaNaytto(L.tmPelaajanTeemaJoukkue(p), tmPaivaIso(new Date()), window._mTeemat, { henkilokunta: true }), { t: masterT });
 }
 /* D-3 — JAKSON ALOITUS (valmentaja/VP; 6.10.2026): ydinvahvuus (pelaajan valinta vahvistettuna tai oma), tukiosa {alue, perustelu}, kesto ikävaiheen mukaan (D7), vastuuhenkilö.
    Avaa myös #823:n "Liitä jakson kotiharjoitteiksi" (tukiosa syntyy tässä). EI: katselmukset, jakson sulku, joukkuejakso, automaattinen ehdotus. YKSI update (jaksofokus + historia + ydinvahvuus + vastuuhenkilö). */
