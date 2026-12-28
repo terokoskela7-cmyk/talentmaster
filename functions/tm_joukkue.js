@@ -155,7 +155,12 @@ function tmEtsiJoukkueDoc(joukkue, docs) {
 //   tunnisteeseen (sibbovargarna_p10 → "Sibbo-Vargarna P11" → sibbovargarna_p11) tai ei mihinkään ("KPV P13" → kpv_p13, doc on kpv_u13).
 //   tmJoukkueId(joukkue, docs) → docin id (joukkue = id tai nimi) tai null; tmPelaajanJoukkueId(p, docs) → pelaajan ensimmäinen jäsenyys (joukkueet[] ensin) tai null.
 function tmJoukkueId(joukkue, docs) { var d = tmEtsiJoukkueDoc(joukkue, docs); return d ? String(d.id) : null; }
-function tmPelaajanJoukkueId(p, docs) { var a = tmPelaajanJoukkueet(p, docs); return a.length ? a[0] : null; }
+function tmPelaajanJoukkueId(p, docs) {
+  var a = tmPelaajanJoukkueet(p, docs); if (!a.length) return null;
+  // Usean jäsenyyden pelaaja: ensin se jäsenyys, jonka joukkueen nimi (tai id) on pelaajan `joukkue`; muuten ensimmäinen. Nimi ei koskaan lisää jäsenyyttä.
+  if (a.length > 1 && p) { var d = tmEtsiJoukkueDoc(p.joukkue != null && p.joukkue !== '' ? p.joukkue : p.joukkueNimi, docs); if (d && a.indexOf(String(d.id)) >= 0) return String(d.id); }
+  return a[0];
+}
 //   tmOnJoukkueessa(p, joukkue, docs) → kuuluuko pelaaja joukkueeseen (jäsenyys tunnisteesta; ilman doc-osumaa normalisoitu nimivertailu legacy-kenttiin).
 function tmOnJoukkueessa(p, joukkue, docs) {
   if (!p) return false; var d = tmEtsiJoukkueDoc(joukkue, docs);

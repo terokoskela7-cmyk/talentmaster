@@ -23196,9 +23196,15 @@ async function _vpPelUusiJoukkue() {
   var id = nimi.toLowerCase().replace(/[åä]/g, 'a').replace(/ö/g, 'o').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
   if (!id) { toast(vpT('Nimestä ei saatu tunnistetta'), 'virhe'); return; }
   try {
-    await db.collection('seurat').doc(_seuraId).collection('joukkueet').doc(id).set({
-      nimi: nimi, luotu: firebase.firestore.FieldValue.serverTimestamp()
-    }, { merge: true });
+    /* Luonti ei koskaan kirjoita olemassa olevaan dokumenttiin (nimenvaihdon jälkeen vanha tunniste voi olla eri joukkueen): transaktio, varattu tunniste saa vapaan jatkeen _2, _3… */
+    var kok = db.collection('seurat').doc(_seuraId).collection('joukkueet');
+    id = await db.runTransaction(async function (tx) {
+      for (var n = 1; n <= 50; n++) {
+        var ehdo = n === 1 ? id : id + '_' + n, r = kok.doc(ehdo);
+        if (!(await tx.get(r)).exists) { tx.set(r, { nimi: nimi, luotu: firebase.firestore.FieldValue.serverTimestamp() }); return ehdo; }
+      }
+      throw new Error('no free team id');
+    });
     _joukkueNimet[id] = nimi;
     _vpPelTaytaKohdeValitsin();
     var sel = document.getElementById('vpPelSiirtoKohde'); if (sel) sel.value = id;
