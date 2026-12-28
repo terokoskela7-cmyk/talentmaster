@@ -21,7 +21,7 @@ describe('2 · avoin testi — YKSI määritelmä', () => {
     expect(LU.avoimetTestit(null, 'X')).toEqual([]); expect(LU.avoimetTestit([null, undefined], 'X')).toEqual([]);
   });
   it('Tänään-badge, Testit-sivu, mittaririvi ja Kausi-nauha kutsuvat samaa funktiota samalla joukkueella → sama luku', () => {
-    expect((MA.match(/TM_KOTI_LUVUT\.avoimetTestit\(_testitapahtumat, _joukkue\)/g) || []).length).toBeGreaterThanOrEqual(5);
+    expect((MA.match(/TM_KOTI_LUVUT\.avoimetTestit\(_testitapahtumat, \{ id: _calJoukkueId\(\), nimi: _joukkue \}\)/g) || []).length).toBeGreaterThanOrEqual(5);
     expect(MA).not.toMatch(/_testitapahtumat\s*(\|\|\s*\[\])?\)?\.filter\(t\s*=>\s*t\.tila\s*!==\s*'suljettu'/);   // ei enää omaa avoin-ehtoa
     expect(MA).not.toMatch(/\(_testitapahtumat\|\|\[\]\)\.filter\(t\s*=>\s*t\.tila\s*!==\s*'suljettu'\)/);
   });

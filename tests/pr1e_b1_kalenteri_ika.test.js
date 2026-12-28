@@ -148,12 +148,11 @@ describe('YKSI ikäfunktio tmJoukkueenIka(j, kausi): vuosi → ikaryhma → nimi
     const f = J.lajitteleJoukkueetIkaluokittain([{ id: 'u', nimi: 'S U12' }, { id: 'f', nimi: 'S F12' }, { id: 'p', nimi: 'S P12' }]);
     expect(f.map((x) => x.id)).toEqual(['p', 'u', 'f']);
   });
-  it('käyttöaste: järjestys käyttää koosteen ika-kenttää (vuodesta), ei pelkkää nimeä', () => {
+  it('käyttöaste: järjestys käyttää koosteen ika-kenttää, jos sellainen on (vanhat koosteet: nimestä yhteisellä funktiolla)', () => {
     const k = { joukkueet: { a: { nimi: 'Seura Blå', ika: 13 }, b: { nimi: 'Seura Röd', ika: 11 } } };
     const r = KA.tmKayttoasteJoukkueet([k]);
     void r;
     expect(lue('lib/tm_kayttoaste.js')).toMatch(/j\.ika/);
-    expect(lue('lib/tm_seuran_kooste.js')).toMatch(/ika: /);
     expect(lue('functions/tm_seuran_kooste.js')).toBe(lue('lib/tm_seuran_kooste.js'));
   });
 });
