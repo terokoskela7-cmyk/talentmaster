@@ -482,8 +482,8 @@ function _videoSheet() {
 window._ktLisaaVideo = function (pid, id) { return _videoSheet().avaa(pid, id); }; window._ktVideoTallenna = function (id) { return _videoSheet().tallenna(id); };
 /* PR B (D172–D174): ydinvahvuuden alue klikkaamalla sheetinä (lib/tm_kt_alue.js); pelimuoto kysytään kerran ja tallennetaan joukkueet/{jid}.pelimuodot (B1) */
 function _ktJoukkueDoc(p) {
-  const AJ = window.TM_ALOITA_JAKSO, slug = AJ && AJ.tmAjJoukkueId ? AJ.tmAjJoukkueId(p.joukkue || '') : null;
-  return _joukkueDocs.filter(function (d) { return (Array.isArray(p.joukkueet) && p.joukkueet.indexOf(d.id) >= 0) || d.id === slug; })[0] || null;
+  const AJ = window.TM_ALOITA_JAKSO, jid = AJ && AJ.tmAjJoukkueId ? AJ.tmAjJoukkueId(p, _joukkueDocs) : null;   // PR 1e-A: docin id, ei slugia nimestä
+  return _joukkueDocs.filter(function (d) { return (Array.isArray(p.joukkueet) && p.joukkueet.indexOf(d.id) >= 0) || d.id === jid; })[0] || null;
 }
 function _alueMahdollinen(p) { const A = window.TM_KT_ALUE; return !A || A.tmKtAlueMahdollinen(_ktJoukkueDoc(p), { ika: _ika(p) }); }   // 5v5: ei aluevalintaa → linkkiä ei näytetä
 let _alueInst = null;

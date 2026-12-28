@@ -2865,10 +2865,10 @@ async function _lataaPelaajat() {
     if (_joukkue) {
       // §18: kaksoiskysely — joukkue (näyttönimi "SJK P14") + joukkueet[] (id "sjk_p14").
       // Pelaajalla voi olla vain toinen (esim. kutsuflow'n Kerkko: joukkue="sjk_p14").
-      const jId = _kanonJ ? _kanonJ.id : _joukkue.toLowerCase().replace(/\s+/g, '_');
+      const jId = _kanonJ ? _kanonJ.id : null;   // PR 1e-A: ei slugia nimestä; ei docia → vain nimihaku
       const [s1, s2] = await Promise.all([
         col.where('joukkue', '==', _joukkue).get(),
-        col.where('joukkueet', 'array-contains', jId).get().catch(() => ({ docs: [] }))
+        (jId ? col.where('joukkueet', 'array-contains', jId).get() : Promise.resolve({ docs: [] })).catch(() => ({ docs: [] }))
       ]);
       const m = new Map();
       s1.docs.forEach(d => m.set(d.id, d));
@@ -2953,7 +2953,7 @@ function _mSeuraId() { return _demo ? null : (_seuraId || null); }
    niiden rosteri — sama rajaus jonka firestore.rules pakottaa kirjoituksessa.
    §7.22 — PELAAJALISTASSA VAIN id + nimi: _pelaajatData-objektit sisältävät TKI/H-H/PHV-arvoja,
    ja koko objektin läpäisy vuotaisi ne jaettuun libiin ilman että kukaan päättää niin. */
-function _mKaavioJoukkueId(nimi) { return String(nimi || '').toLowerCase().replace(/\s+/g, '_'); }
+function _mKaavioJoukkueId(nimi) { return tmJoukkueId(nimi, _mJoukkueDocs); }   // PR 1e-A: docin id tai null, ei slugia nimestä
 function _mKaavioJoukkueet() {
   // Lähde 1: kayttajat-dokin joukkueet[] = ID-lista, sama jota rules (valmentajanJoukkueet) ja
   // policy (kaavioJoukkueOsuu) vertaavat review.joukkueId:hen. Nimi tunnetaan vain nykyiselle
@@ -2966,7 +2966,7 @@ function _mKaavioJoukkueet() {
       if (_mJoukkueDocs.length) { _mPJ(p).forEach(function (id) { if (!nahty[id]) { nahty[id] = 1; lista.push({ id: id, nimi: _mJNimi(id) }); } }); return; }   // §7.18: jäsenyys tunnisteesta
       var nimi = String(p.joukkue || p.joukkueNimi || '').trim(), id = nimi ? _mKaavioJoukkueId(nimi) : null;
       if (id && !nahty[id]) { nahty[id] = 1; lista.push({ id: id, nimi: nimi }); }
-      (Array.isArray(p.joukkueet) ? p.joukkueet : []).forEach(function (j) { if (j && !nahty[j]) { nahty[j] = 1; lista.push({ id: j, nimi: j }); } });
+      (Array.isArray(p.joukkueet) ? p.joukkueet : []).forEach(function (j, i, ar) { if (j && !nahty[j]) { nahty[j] = 1; lista.push({ id: j, nimi: (ar.length === 1 && nimi) || j }); } });   // ei docia: nimi vain jos pelaajalla on yksi jäsenyys
     });
     if (lista.length) return lista.sort(function (a, b) { return a.nimi.localeCompare(b.nimi); });
   }
@@ -3330,10 +3330,10 @@ async function _generoiExcel(tap) {
       const col = _db.collection('seurat').doc(_seuraId).collection('pelaajat');
       if (_joukkue) {
         // §18 kaksoiskysely (sama kuin _lataaPelaajat)
-        const jId = _joukkue.toLowerCase().replace(/\s+/g, '_');
+        await _mLataaJoukkueDocs(); const jId = tmJoukkueId(_joukkue, _mJoukkueDocs);   // PR 1e-A: docin id, ei slugia nimestä
         const [s1, s2] = await Promise.all([
           col.where('joukkue','==',_joukkue).get(),
-          col.where('joukkueet','array-contains',jId).get().catch(() => ({ docs: [] }))
+          (jId ? col.where('joukkueet','array-contains',jId).get() : Promise.resolve({ docs: [] })).catch(() => ({ docs: [] }))
         ]);
         const m = new Map();
         s1.docs.forEach(d => m.set(d.id, d));
@@ -3536,10 +3536,10 @@ function _palauteEsc(s) {
     .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-// Joukkuetunniste = slug _joukkue-nimestä (auth-kontekstista). Sama kirjoituksessa JA luvussa.
+// Joukkuetunniste = joukkuedokumentin id (PR 1e-A: ei slugia nimestä; ei docia → null). Sama kirjoituksessa JA luvussa.
 function _joukkueTunniste() {
   if (!_joukkue) return null;
-  return String(_joukkue).trim().toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '');
+  return tmJoukkueId(_joukkue, _mJoukkueDocs);
 }
 
 /* HENKILÖN NÄYTTÖNIMI — EI KOSKAAN DOC-ID. Pelaaja- ja kayttaja-dokumenttien doc-id ON
@@ -6991,7 +6991,7 @@ window._msSuljeJakso = async function (pid) {
 function _ktAskel(p) { try { return window.TM_SEURAAVA_ASKEL ? window.TM_SEURAAVA_ASKEL.tmSeuraavaAskel(p, { nyt: Date.now() }) : null; } catch (e) { return null; } }
 window._kvkProfiilit = {};          // joukkue-tunniste → 'ammatti'|'oto' (välimuisti; oletus oto, myös kun joukkuedokumenttia ei ole §7.21)
 window._kvkProfiiliLadataan = {};
-function _kvkJid(p) { return p && p.joukkue ? String(p.joukkue).trim().toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '') : null; }
+function _kvkJid(p) { return p ? tmPelaajanJoukkueId(p, _mJoukkueDocs) : null; }   // PR 1e-A: jäsenyys joukkueet[]:stä, ei nimen slug
 function _kvkProfiili(p) { const j = _kvkJid(p); return (j && window._kvkProfiilit[j]) || 'oto'; }
 async function _kvkProfiiliLataa(p) {   // TAUSTALLA ensipiirron jälkeen: yksi luku / joukkue / sessio (ei estä eikä lisää avauksen lukuja); virhe → oto
   const j = _kvkJid(p), K = window.TM_KEVYT_KATSELMUS;
@@ -8092,7 +8092,7 @@ async function _mAjHaeHavainnot(p) {
   catch (e) { console.warn('[V1] lähde havainnot:', e && e.message); return null; }
 }
 async function _mAjHaeTuki(p, pp) {
-  const AJ = window.TM_ALOITA_JAKSO, jid = AJ.tmAjJoukkueId(p.joukkue || (Array.isArray(p.joukkueet) ? p.joukkueet[0] : ''));
+  const AJ = window.TM_ALOITA_JAKSO, jid = AJ.tmAjJoukkueId(p, _mJoukkueDocs);
   const r = await Promise.all([_mAjHaeYhteinen(jid), _mAjHaeHavainnot(p)]);   // RINNAKKAIN
   return Object.assign({}, r[0], { havainnot: r[1] });
 }
@@ -8232,15 +8232,14 @@ async function _mJjRender() {
   if (!J || _demo || !_seuraId) { el.innerHTML = ''; return; }
   const liput = await _mJjLataaLiput();
   if (liput.kentta !== true) { el.innerHTML = ''; return; }
-  const jid0 = _joukkueTunniste();
-  if (!jid0) { el.innerHTML = '<div style="font-size:12px;color:var(--ink3);margin-bottom:24px">' + masterT('Valitse joukkue nähdäksesi joukkueen jakson.') + '</div>'; return; }
+  if (!_joukkue) { el.innerHTML = '<div style="font-size:12px;color:var(--ink3);margin-bottom:24px">' + masterT('Valitse joukkue nähdäksesi joukkueen jakson.') + '</div>'; return; }
   if (window._mTeemat === undefined && typeof _mLataaTeemat === 'function') _mLataaTeemat();
-  let data = null, jid = (tmEtsiJoukkueDoc(_joukkue, _mJoukkueDocs) || {}).id || jid0;   // id jo ladatusta joukkuedokumentista (doc-id ≠ nimestä johdettu tunniste → ei koko kokoelman lukua jokaisella piirrolla)
+  let data = null, jid = (tmEtsiJoukkueDoc(_joukkue, _mJoukkueDocs) || {}).id || _joukkueTunniste();   // id jo ladatusta joukkuedokumentista (PR 1e-A: null jos docia ei ole → lista-polku + ohje) (doc-id ≠ nimestä johdettu tunniste → ei koko kokoelman lukua jokaisella piirrolla)
   /* Audit 27 §3 P0 (Kausi: "Joukkuedokumenttia ei ole" vaikka joukkueessa on pelaajia): doc-id EI ole aina nimestä johdettu tunniste ('KPV P13' → kpv_p13, mutta doc voi olla kpv_u13).
      Joukkue ratkaistaan §7.18:n yhdellä säännöllä (tmPelaajanJoukkueet: nimi → kanoninen doc); vasta sitten nimestä johdettu tunniste. */
   try {
     const kok = _db.collection('seurat').doc(_seuraId).collection('joukkueet');
-    const sn = await kok.doc(jid).get(); data = sn.exists ? Object.assign({ id: jid }, sn.data()) : null;   // yleinen polku: nimestä johdettu tunniste on doc-id (ei lisälukua)
+    const sn = jid ? await kok.doc(jid).get() : null; data = sn && sn.exists ? Object.assign({ id: jid }, sn.data()) : null;   // yleinen polku: ladatun docin id (ei lisälukua)
     if (!data) {   // doc-id ≠ nimestä johdettu tunniste → ratkaise §7.18:n säännöllä (lista on luettavissa vain tässä poikkeustapauksessa)
       try { const all = await kok.get(), docs = all.docs.map(d => ({ id: d.id, nimi: d.data().nimi })), ids = typeof window.tmPelaajanJoukkueet === 'function' ? window.tmPelaajanJoukkueet({ joukkue: _joukkue }, docs) : []; const d0 = ids[0] && all.docs.filter(d => d.id === ids[0])[0]; if (d0) { jid = ids[0]; data = Object.assign({ id: jid }, d0.data()); } }
       catch (e0) { /* lista ei luettavissa → tila selitetään alla */ }

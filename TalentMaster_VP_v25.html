@@ -8695,7 +8695,7 @@ async function _vpLataaLiput() {
   if (_seuraLiput === _seuraId) window._vpLiput[_seuraLiput] = l; return l;
 }
 async function _vpAjHaeTuki(p) {
-  const AJ = window.TM_ALOITA_JAKSO, jid = AJ.tmAjJoukkueId(p.joukkue || (Array.isArray(p.joukkueet) ? p.joukkueet[0] : '')), seura = db.collection('seurat').doc(_seuraId);
+  const AJ = window.TM_ALOITA_JAKSO, jid = AJ.tmAjJoukkueId(p, _vpJoukkueDocs), seura = db.collection('seurat').doc(_seuraId);
   const hae = function (nimi, f) { return Promise.resolve().then(f).catch(function (e) { console.warn('[V1] lähde ' + nimi + ':', e && e.message); return null; }); };
   const r = await Promise.all([
     hae('joukkuejakso', async function () { if (!jid) return null; const sn = await seura.collection('joukkueet').doc(jid).get(); return sn.exists ? { jid: jid, data: Object.assign({ id: jid }, sn.data()) } : null; }),
@@ -11192,7 +11192,7 @@ window._vpSulkuTila = null;   // { pid, p, jf, alkoi, loppu, harjoituksia, lasna
 /* Käsitesti 7.10.: 13 §1 kolme kysymystä Tänään-välilehdelle (vain kun jakso on aktiivinen; henkilökunnalle lukuina). Data: tmPolunTila (lib/tm_polun_tila.js) — blokit-lukua ei haeta (§26, ei kyselyjä) → "Ei vielä tietoa". */
 function _ktAskel(p) { try { return window.TM_SEURAAVA_ASKEL ? window.TM_SEURAAVA_ASKEL.tmSeuraavaAskel(p, { nyt: Date.now() }) : null; } catch (e) { return null; } }
 window._kvkProfiilit = window._kvkProfiilit || {};   // joukkue-tunniste → 'ammatti'|'oto'
-function _kvkJid(p) { return p && p.joukkue ? String(p.joukkue).trim().toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '') : null; }
+function _kvkJid(p) { return p ? tmPelaajanJoukkueId(p, _vpJoukkueDocs) : null; }   // PR 1e-A: jäsenyys joukkueet[]:stä, ei nimen slug
 function _kvkProfiili(p) { const j = _kvkJid(p); return (j && window._kvkProfiilit[j]) || 'oto'; }
 function _kvkLahde() { return (window._vpSA || ['vp', 'urheilutoimenjohtaja'].indexOf(window._vpRooli) >= 0) ? 'vp' : 'valmentaja'; }
 const _ktVk = {};   // pid → { pvm, vastattu } kuluvan viikon viikkokatsaus: YKSI luku (doc-id = sunnuntain pvm), vain sunnuntaisin; muuten 0 lukua avauksessa
