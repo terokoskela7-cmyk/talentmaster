@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TalentMaster™ — Kehitystyöpöytä</title>
 <script>/* Versio-tarkistus (cache): pakottaa reloadin kun uusi versio deployattu. APP_VERSION leimataan scripts/bump_version.js:llä. */
-(function(){var APP_VERSION='1798465256419';var RK='tm-reload-to';function check(){fetch('version.json?cb='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(d){if(!d||!d.v||d.v===APP_VERSION)return;if(sessionStorage.getItem(RK)===d.v)return;sessionStorage.setItem(RK,d.v);var u=new URL(location.href);u.searchParams.set('_v',d.v);location.replace(u.toString());}).catch(function(){});}check();document.addEventListener('visibilitychange',function(){if(!document.hidden)check();});})();</script>
+(function(){var APP_VERSION='1798482333810';var RK='tm-reload-to';function check(){fetch('version.json?cb='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(d){if(!d||!d.v||d.v===APP_VERSION)return;if(sessionStorage.getItem(RK)===d.v)return;sessionStorage.setItem(RK,d.v);var u=new URL(location.href);u.searchParams.set('_v',d.v);location.replace(u.toString());}).catch(function(){});}check();document.addEventListener('visibilitychange',function(){if(!document.hidden)check();});})();</script>
 <!-- Kehitystyöpöytä omana sivuna (kierros B · B7, D106/D246; docs/CODE_BRIEF_22_KEHITYSTYOPOYTA.md): V-KOTI-kuori (lib/tm_valmentaja_nav.js) + pelaajan työpöytä #pelaaja/{pid}/tanaan|polku|naytto.
      Näkyy vain kun liput.kehitystyopoyta_v2 on päällä (V-KOTI-kuori erikseen valmentaja_v2:lla); Master ja VP linkittävät tänne (Pelaajat → pelaaja). Sivun lataus-/reititysglue: lib/tm_kt_sivu.js. B1–B6 rakennetaan suoraan tälle sivulle. -->
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -482,8 +482,8 @@ function _videoSheet() {
 window._ktLisaaVideo = function (pid, id) { return _videoSheet().avaa(pid, id); }; window._ktVideoTallenna = function (id) { return _videoSheet().tallenna(id); };
 /* PR B (D172–D174): ydinvahvuuden alue klikkaamalla sheetinä (lib/tm_kt_alue.js); pelimuoto kysytään kerran ja tallennetaan joukkueet/{jid}.pelimuodot (B1) */
 function _ktJoukkueDoc(p) {
-  const AJ = window.TM_ALOITA_JAKSO, slug = AJ && AJ.tmAjJoukkueId ? AJ.tmAjJoukkueId(p.joukkue || '') : null;
-  return _joukkueDocs.filter(function (d) { return (Array.isArray(p.joukkueet) && p.joukkueet.indexOf(d.id) >= 0) || d.id === slug; })[0] || null;
+  const AJ = window.TM_ALOITA_JAKSO, jid = AJ && AJ.tmAjJoukkueId ? AJ.tmAjJoukkueId(p, _joukkueDocs) : null;   // PR 1e-A: docin id, ei slugia nimestä
+  return _joukkueDocs.filter(function (d) { return (Array.isArray(p.joukkueet) && p.joukkueet.indexOf(d.id) >= 0) || d.id === jid; })[0] || null;
 }
 function _alueMahdollinen(p) { const A = window.TM_KT_ALUE; return !A || A.tmKtAlueMahdollinen(_ktJoukkueDoc(p), { ika: _ika(p) }); }   // 5v5: ei aluevalintaa → linkkiä ei näytetä
 let _alueInst = null;

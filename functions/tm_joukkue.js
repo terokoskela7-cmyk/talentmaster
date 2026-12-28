@@ -151,6 +151,16 @@ function tmEtsiJoukkueDoc(joukkue, docs) {
   for (i = 0; i < docs.length; i++) if (docs[i] && tmNormJoukkueAvain(docs[i].nimi) === k) return docs[i];
   return null;
 }
+//   PR 1e-A: joukkueen tunniste = joukkuedokumentin id. EI KOSKAAN johdeta nimestä (slug): nimenvaihdon jälkeen slug osuu toisen joukkueen
+//   tunnisteeseen (sibbovargarna_p10 → "Sibbo-Vargarna P11" → sibbovargarna_p11) tai ei mihinkään ("KPV P13" → kpv_p13, doc on kpv_u13).
+//   tmJoukkueId(joukkue, docs) → docin id (joukkue = id tai nimi) tai null; tmPelaajanJoukkueId(p, docs) → pelaajan ensimmäinen jäsenyys (joukkueet[] ensin) tai null.
+function tmJoukkueId(joukkue, docs) { var d = tmEtsiJoukkueDoc(joukkue, docs); return d ? String(d.id) : null; }
+function tmPelaajanJoukkueId(p, docs) {
+  var a = tmPelaajanJoukkueet(p, docs); if (!a.length) return null;
+  // Usean jäsenyyden pelaaja: ensin se jäsenyys, jonka joukkueen nimi (tai id) on pelaajan `joukkue`; muuten ensimmäinen. Nimi ei koskaan lisää jäsenyyttä.
+  if (a.length > 1 && p) { var d = tmEtsiJoukkueDoc(p.joukkue != null && p.joukkue !== '' ? p.joukkue : p.joukkueNimi, docs); if (d && a.indexOf(String(d.id)) >= 0) return String(d.id); }
+  return a[0];
+}
 //   tmOnJoukkueessa(p, joukkue, docs) → kuuluuko pelaaja joukkueeseen (jäsenyys tunnisteesta; ilman doc-osumaa normalisoitu nimivertailu legacy-kenttiin).
 function tmOnJoukkueessa(p, joukkue, docs) {
   if (!p) return false; var d = tmEtsiJoukkueDoc(joukkue, docs);
@@ -296,6 +306,8 @@ function tmValitseValmentajaJoukkue(lista, tallennettu, nykyinen, docs) {
 
 if (typeof window !== 'undefined') {
   window.tmPelaajanJoukkueet = tmPelaajanJoukkueet;
+  window.tmJoukkueId = tmJoukkueId;
+  window.tmPelaajanJoukkueId = tmPelaajanJoukkueId;
   window.tmJasenyysPaivitys = tmJasenyysPaivitys;
   window.tmJasenyysDiagnoosi = tmJasenyysDiagnoosi;
   window.tmJasenyysRaportti = tmJasenyysRaportti;
@@ -315,6 +327,8 @@ if (typeof module !== 'undefined' && module.exports) {
     lajitteleJoukkueetIkaluokittain: lajitteleJoukkueetIkaluokittain,
     tmPelaajanJoukkueet: tmPelaajanJoukkueet,
     tmEtsiJoukkueDoc: tmEtsiJoukkueDoc,
+    tmJoukkueId: tmJoukkueId,
+    tmPelaajanJoukkueId: tmPelaajanJoukkueId,
     tmOnJoukkueessa: tmOnJoukkueessa,
     tmJasenyysPaivitys: tmJasenyysPaivitys,
     tmJasenyysDiagnoosi: tmJasenyysDiagnoosi,

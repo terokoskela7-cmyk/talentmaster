@@ -30,7 +30,7 @@ function db(log) {
 function ymp({ rooli = 'vp', claimRooli, superAdmin = false, joukkue = 'KPV U13', tallennettu = {} } = {}) {
   const log = [], tallennukset = {}, valitsimet = [];
   const sel = { id: '', style: {}, children: [], appendChild(o) { this.children.push(o); }, setAttribute() {}, insertAdjacentElement() {}, remove() {} };
-  const c = { _db: db(log), _seuraId: 'kpv', _demo: false, _joukkue: joukkue, _rooli: rooli, _superAdmin: superAdmin, _pelaajatData: [], _mJoukkueDocs: [], _mJoukkueDocsSeura: null, _mJoukkueSnapMuisti: null, tmKanonisoiJoukkue: Jlib.tmKanonisoiJoukkue, tmPelaajanJoukkueet: Jlib.tmPelaajanJoukkueet, _kirjaukset: [], _kirjauksetLadattu: false,
+  const c = { _db: db(log), _seuraId: 'kpv', _demo: false, _joukkue: joukkue, _rooli: rooli, _superAdmin: superAdmin, _pelaajatData: [], tmJoukkueId: require('../lib/tm_joukkue.js').tmJoukkueId, tmPelaajanJoukkueId: require('../lib/tm_joukkue.js').tmPelaajanJoukkueId, _mJoukkueDocs: [], _mJoukkueDocsSeura: null, _mJoukkueSnapMuisti: null, tmKanonisoiJoukkue: Jlib.tmKanonisoiJoukkue, tmPelaajanJoukkueet: Jlib.tmPelaajanJoukkueet, _kirjaukset: [], _kirjauksetLadattu: false,
     window: { _tmClaimRooli: claimRooli, _valmentajaData: { joukkueet: ['kpv_u13'], joukkue: 'KPV U13' } }, console: { warn() {} }, Promise, Map, Set, Array, Object, String,
     localStorage: { getItem: (k) => (k in tallennettu ? tallennettu[k] : null), setItem: (k, v) => { tallennukset[k] = v; }, removeItem: (k) => { tallennukset[k] = null; } },
     normalisioiJoukkue: (x) => String(x).trim().toUpperCase().replace(/_/g, ' '), masterT: (x) => x,
@@ -113,7 +113,7 @@ describe('UI-3 · taktiikkataulun kohdistuslista', () => {
   });
   it('talenttivalmentaja ja SA: sama; tavallinen valmentaja: vain oma (kayttajat.joukkueet) — ennallaan; VP ilman ladattuja pelaajia → varapolku (oma lista)', async () => {
     for (const o of [{ rooli: 'talenttivalmentaja' }, { rooli: 'valmentaja', superAdmin: true }]) { const e = ymp(o); await e.c._rakennaSAJoukkueValitsin('kpv', { oletusKaikki: true }); await e.c._lataaPelaajat(); expect(e.c._mKaavioJoukkueet().length, JSON.stringify(o)).toBe(3); }
-    const v = ymp({ rooli: 'valmentaja', joukkue: 'KPV U13' }); await v.c._lataaPelaajat(); expect(v.c._mKaavioJoukkueet()).toEqual([{ id: 'kpv_u13', nimi: 'KPV U13' }]);
-    const tyhja = ymp({ rooli: 'vp', joukkue: 'KPV U13' }); expect(tyhja.c._mKaavioJoukkueet()).toEqual([{ id: 'kpv_u13', nimi: 'KPV U13' }]);
+    const v = ymp({ rooli: 'valmentaja', joukkue: 'KPV U13' }); await v.c._lataaPelaajat(); expect(v.c._mKaavioJoukkueet()).toEqual([{ id: 'kpv_u13', nimi: 'kpv_u13' }]);   // PR 1e-A: ei joukkuedocia → nimeä ei arvata (id näkyy sellaisenaan); docin kanssa nimi tulee docista
+    const tyhja = ymp({ rooli: 'vp', joukkue: 'KPV U13' }); expect(tyhja.c._mKaavioJoukkueet()).toEqual([{ id: 'kpv_u13', nimi: 'kpv_u13' }]);   // PR 1e-A: tunniste tulee käyttäjän joukkueet[]:stä; nimeä ei arvata ilman joukkuedocia
   });
 });
