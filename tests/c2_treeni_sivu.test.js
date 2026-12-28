@@ -18,9 +18,16 @@ describe('C2 · ohjeen vaiheet ja kesto', () => {
     const v = TR.tmTreeniVaiheet(pitka); expect(v.length).toBeLessThanOrEqual(3); expect(v.join(' ')).toBe(pitka);
     expect(TR.tmTreeniVaiheet('Vain yksi lause.')).toEqual(['Vain yksi lause.']); expect(TR.tmTreeniVaiheet('')).toEqual([]);
   });
-  it('"Miksi?" vain jos harjoitteella on jo miksi-teksti; ei generoida', () => {
-    const c = (h) => TR.tmTrOhjeHTML({ st: { h: TR.tmTreeniNaytto(h) }, fn: {} });
-    expect(c(H)).toContain('data-tr-miksi'); expect(c(Object.assign({}, H, { cue: null }))).not.toContain('data-tr-miksi');
+  it('"Miksi?": cue ei näy koskaan; jakson aiheesta tmPelaajaMiksi(aihe, kieli) fi/sv; muuten ei kohtaa (ei jaksoa, ei tekstiä, en)', () => {
+    const PT = require('../lib/tm_pelaajatekstit.js'), A = 'y_h1', J = Object.assign({}, H, { jaksosta: true });
+    const c = (h, aihe, kieli) => TR.tmTrOhjeHTML({ kieli, st: { h: TR.tmTreeniNaytto(h, aihe) }, fn: {} });
+    expect(c(J, A, 'fi')).toContain('data-tr-miksi'); expect(c(J, A, 'fi')).toContain(PT.tmPelaajaMiksi(A, 'fi')); expect(c(J, A, 'sv')).toContain(PT.tmPelaajaMiksi(A, 'sv'));
+    for (const [h, aihe, kieli] of [[J, A, 'fi'], [J, A, 'sv'], [J, A, 'en'], [H, A, 'fi'], [J, null, 'fi'], [J, 'tuntematon', 'fi']]) expect(c(h, aihe, kieli), JSON.stringify([!!h.jaksosta, aihe, kieli])).not.toContain('hyökkäys');   // cue: 'Vastaanotto on jo hyökkäys.'
+    expect(c(H, A, 'fi')).not.toContain('data-tr-miksi');            // treeni ei tule jakson aiheesta (pankin yleinen harjoite)
+    expect(c(J, null, 'fi')).not.toContain('data-tr-miksi');         // ei aihetta
+    expect(c(J, 'tuntematon', 'fi')).not.toContain('data-tr-miksi'); // aiheella ei pelaajatekstiä
+    expect(c(J, A, 'en')).not.toContain('data-tr-miksi');            // en: teksti puuttuu tarkoituksella
+    expect(TR.tmTreeniNaytto(J, A)).not.toHaveProperty('cue'); expect(JSON.stringify(TR.tmTreeniNaytto(J, A))).not.toContain('hyökkäys');
   });
   it('otsikkorivillä vain minuutit (ei välineitä); ei minuutteja → ei riviä', () => {
     const o = TR.tmTrOhjeHTML({ st: { h: TR.tmTreeniNaytto(H) }, fn: {} }); expect(o).toContain('15 min'); expect(o).not.toMatch(/pallo ja seinä/);
@@ -91,7 +98,7 @@ describe('C2 · kytkentä: lippu pois = vanha sivu ennallaan', () => {
   it('rA1() ei tunne uutta: ei C2-tunnisteita; uusi sivu vain Kenttä-haarassa; rTreeniSivu/avaus vartioitu lipulla', () => {
     const rA1 = pura('function rA1()'); expect(rA1).not.toMatch(/TM_TREENI_SIVU|_p7Tr|rTreeniSivu/); expect(rA1).toContain("_kirjaaHarjoite('D')");
     const draw = pura('function draw()'); expect(draw).toContain("_p7KenttaKaytossa()) ? (_trs ? rTreeniSivu() : rA1Kentta()) : rA1()");
-    expect(pura('function _p7TrSivu()')).toContain('_p7KenttaKaytossa()'); expect(pura('async function _p7TrLataa()')).toContain('_p7KenttaKaytossa()');
+    expect((pura('function _p7TrL()').match(/_p7KenttaKaytossa\(\)/g) || []).length).toBeGreaterThanOrEqual(2); expect(pura('function _p7TrSivu()')).toContain('TM_TREENI_SIVU'); expect(pura('function _p7TrLataa()')).toContain('TM_TREENI_SIVU');   // sivu ja luku: lipun ehto kulkee tmTrLiima:n env.kaytossa/lataaSaa:n kautta
   });
   it('vanha kirjausreitti ennallaan oletuksilla; eiNollaa vain pallo-rivillä', () => {
     expect(pura('async function _kirjaaHarjoite(')).toContain('eiNollaa: !!(valinnat && valinnat.eiNollaa)');
@@ -106,4 +113,55 @@ describe('C2 · tekstit: PM:n erät 116 + 118 merkki merkiltä (fi + sv); en Cod
     for (const [era, k] of V.RIVIT) { const a = V.avain(k); expect(L.fi.pelaaja[a], a).toBe(P[era][k].fi); expect(L.sv.pelaaja[a], a).toBe(P[era][k].sv); expect(L.en.pelaaja[a], a).toBeTruthy(); expect(TR.OLETUS[a], a).toBe(P[era][k].fi); }
   });
   it('vienti idempotentti', () => { const t = V.vie({ kirjoita: false }); expect(t.virheet).toEqual([]); expect(t.lisatty).toBe(0); expect(t.ohitettu.length).toBe(14); });
+});
+
+/* PR #1417: pelaajan vaihto (uloskirjaus tai toinen pelaaja samalla puhelimella). Tila kuuluu yhdelle pelaajalle; kesken oleva tallennus/luku ei saa päätyä uudelle pelaajalle. */
+describe('C2 · tmTrLiima — pelaajan vaihto', () => {
+  const A = { id: 'a1', seuraId: 's' }, B = { id: 'b1', seuraId: 's' };
+  const odota = () => { let ok; const p = new Promise((r) => { ok = r; }); return { p, ok }; };
+  function luo(o = {}) {
+    const win = { _p7Tr: null, _p7TrH: { nimi: 'Treeni', ohje: 'Yksi. Kaksi.', kesto: '10 min' }, addEventListener() {} }, ymp = { pelaaja: A, piirrot: 0, kirjaukset: [], arvot: [], virheet: [], jo: 0, ok: 0 };
+    const env = Object.assign({ win, hist: { pushState() {}, back() {} }, doc: { querySelector: () => null }, paiva: () => '2026-12-28', pelaaja: () => ymp.pelaaja, kaytossa: () => true, lataaSaa: () => true, aihe: () => null,
+      ctx: () => ({}), yla: () => '', piirra: () => { ymp.piirrot++; }, onJoKirjattu: async () => false, kirjaaTehty: async (pvm, nimi) => { ymp.kirjaukset.push([ymp.pelaaja.id, pvm, nimi]); return true; },
+      kirjaaArvo: async (k, v) => { ymp.arvot.push([ymp.pelaaja.id, k, v]); return true; }, lueKirjaus: async () => null, virhe: (a) => ymp.virheet.push(a), jo: () => { ymp.jo++; }, onnistui: () => { ymp.ok++; }, varoita() {} }, o);
+    return { win, ymp, L: TR.tmTrLiima(env) };
+  }
+  const vaihda = (win, ymp, uusi, nollaa) => { ymp.pelaaja = uusi; if (nollaa) { win._p7Tr = null; win._p7TrH = null; } };
+  it('A tekee treenin → uloskirjaus (nollaus) → B samana päivänä: ei "tehty", sivu kiinni, B:n kirjaus menee B:lle', async () => {
+    const { win, ymp, L } = luo(); L.S(); L.avaa(); await L.tein(); expect(win._p7Tr.tehty).toBe(true); expect(ymp.kirjaukset).toEqual([['a1', '2026-12-28', 'Treeni']]);
+    vaihda(win, ymp, B, true); win._p7TrH = { nimi: 'Treeni', ohje: 'Yksi. Kaksi.', kesto: '10 min' };
+    const S = L.S(); expect(S.tehty).toBe(false); expect(S.sivu).toBeNull(); expect(S.ladattu).toBeNull(); expect(S.pid).toBe('s/b1');
+    L.avaa(); expect(win._p7Tr.sivu).toBe('ohje'); await L.tein(); expect(ymp.kirjaukset[1]).toEqual(['b1', '2026-12-28', 'Treeni']);
+  });
+  it('sama, mutta nollaus jää tekemättä (pelaajaa vaihdetaan): S.pid erottaa pelaajat, A:n "tehty" ja "ladattu" eivät periydy', async () => {
+    const { win, ymp, L } = luo(); L.S(); L.avaa(); await L.tein(); win._p7Tr.ladattu = '2026-12-28'; vaihda(win, ymp, B, false);
+    expect(L.sivu()).toBeNull(); const S = L.S(); expect(S.tehty).toBe(false); expect(S.ladattu).toBeNull(); expect(S.pid).toBe('s/b1');
+  });
+  it('tallennus kesken vaihdon aikana: kirjausta ei tehdä uudelle pelaajalle, ei virhetoastia, B:n tila puhdas', async () => {
+    const jo = odota(), { win, ymp, L } = luo({ onJoKirjattu: () => jo.p }); L.S(); L.avaa(); const p = L.tein();
+    vaihda(win, ymp, B, true); jo.ok(false); await p;
+    expect(ymp.kirjaukset).toEqual([]); expect(ymp.virheet).toEqual([]); expect(ymp.ok + ymp.jo).toBe(0); const S = L.S(); expect(S.tehty).toBe(false); expect(S.tallentaa).toBe(false);
+  });
+  it('kirjaus ehti alkaa, sitten pelaaja vaihtuu: tulos ei piirry eikä toastaa B:lle (virhe ei vuoda)', async () => {
+    const k = odota(), { win, ymp, L } = luo({ kirjaaTehty: () => k.p }); L.S(); L.avaa(); const p = L.tein(); await Promise.resolve(); await Promise.resolve();
+    const piirrot = ymp.piirrot; vaihda(win, ymp, B, true); k.ok(false); await p;
+    expect(ymp.virheet).toEqual([]); expect(ymp.piirrot).toBe(piirrot); expect(L.S().tehty).toBe(false);
+  });
+  it('päivän luku kesken vaihdon aikana: A:n "tehty" ei päädy B:lle', async () => {
+    const l = odota(), { win, ymp, L } = luo({ lueKirjaus: () => l.p }); L.S(); const p = L.lataa();
+    vaihda(win, ymp, B, true); l.ok({ tehty_D: true, fiilinki: 4, rpe: 5 }); await p;
+    const S = L.S(); expect(S.tehty).toBe(false); expect(S.fiilis).toBeNull(); expect(S.raskaus).toBeNull(); expect(ymp.piirrot).toBe(0);
+  });
+  it('B:n oma luku toimii A:n jälkeen (ladattu-merkintä ei estä): B:n kirjaus luetaan', async () => {
+    const { win, ymp, L } = luo({ lueKirjaus: async () => ({ tehty_D: true, fiilinki: 2 }) }); L.S(); win._p7Tr.ladattu = '2026-12-28'; vaihda(win, ymp, B, true);
+    await L.lataa(); expect(L.S().tehty).toBe(true); expect(L.S().fiilis).toBe(2);
+  });
+  it('fiilis kesken vaihdon aikana: arvoa ei kirjoiteta B:lle eikä toastata', async () => {
+    const t = odota(), { win, ymp, L } = luo({ kirjaaArvo: () => t.p }); L.S(); win._p7Tr.tehty = true; win._p7Tr.sivu = 'tehty'; const p = L.arvo('fiilis', 4);
+    vaihda(win, ymp, B, true); t.ok(false); await p; expect(ymp.virheet).toEqual([]); expect(L.S().fiilis).toBeNull();
+    const { win: w2, ymp: y2, L: L2 } = luo(); L2.S(); w2._p7Tr.tehty = true; const q = L2.arvo('raskaus', 5); vaihda(w2, y2, B, true); await q; expect(y2.arvot).toEqual([['a1', 'rpe', 5]]);   // kirjoitus alkoi A:lle ennen vaihtoa
+  });
+  it('toinen laite / ei vaihtoa: oma tila säilyy (sama pelaaja, sivu auki) — S() ei nollaa', () => {
+    const { win, L } = luo(); const S = L.S(); L.avaa(); expect(L.S()).toBe(S); expect(win._p7Tr.sivu).toBe('ohje');
+  });
 });
