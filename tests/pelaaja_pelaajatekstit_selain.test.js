@@ -53,8 +53,11 @@ describe.skipIf(!CHROME_KAYTOSSA)('Pelaajatekstit (selain)', () => {
     await aseta({ ika: 14, sivu: 'mina' }); let b = await a.p.evaluate(() => document.body.textContent); expect(b).toContain('Kun ensimmäinen kosketus menee oikeaan suuntaan, olet askeleen edellä puolustajaa.');
     await aseta({ ika: 14, sivu: 'mina', kieli: 'sv' }); b = await a.p.evaluate(() => document.body.textContent); expect(b).toContain('När första touchen går åt rätt håll är du ett steg före försvararen.'); await aseta({ ika: 14, kieli: 'fi' });
   }, 60000);
-  it('päivän treenin ohje 13–19 v: enintään kolme vaihetta; 8–12 v yksi kappale', async () => {
-    await aseta({ ika: 14 }); const v = await a.p.evaluate(() => { const o = document.querySelector('.k1-treeni'); return o ? { n: o.querySelectorAll('.k1-vaihe').length, teksti: o.innerText } : null; }); expect(v).not.toBeNull(); expect(v.n === 0 || (v.n >= 2 && v.n <= 3)).toBe(true);
-    await aseta({ ika: 10 }); expect(await a.p.evaluate(() => document.querySelectorAll('.k1-vaihe').length)).toBe(0);
+  it('päivän treenin ohje (C2: ohjesivulla, kaikki ikäryhmät samalla lauserajasäännöllä): enintään kolme vaihetta; kortilla ei ohjetta', async () => {
+    for (const ika of [14, 10]) {
+      await aseta({ ika }); const k = await a.p.evaluate(() => { const o = document.querySelector('[data-tr-kortti]'); return o ? { vaiheita: o.querySelectorAll('[data-tr-vaihe]').length } : null; }); expect(k).not.toBeNull(); expect(k.vaiheita).toBe(0);
+      await a.p.click('[data-tr-aloita]'); await a.p.waitForSelector('[data-tr-ohje]'); const n = await a.p.evaluate(() => document.querySelectorAll('[data-tr-vaihe]').length); expect(n).toBeGreaterThanOrEqual(1); expect(n).toBeLessThanOrEqual(3);
+      await a.p.evaluate(() => _p7TrSulje(true)); await a.p.waitForTimeout(100);
+    }
   }, 60000);
 });

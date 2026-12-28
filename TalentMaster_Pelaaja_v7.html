@@ -561,7 +561,7 @@ input::placeholder,textarea::placeholder{color:#8C8B86;opacity:1}
 <script src="lib/tm_taman_tueksi.js"></script>   <!-- K1: Tämän tueksi + Joukkueen jakso -->
 <script src="lib/tm_pelaajatekstit_data.js"></script><script src="lib/tm_pelaajatekstit.js"></script>   <!-- pelaajatekstit (sv-erä 115): ydinasioiden omat tekstit pelaajalle — ennen tm_tanaan_kentta -->
 <script src="lib/tm_kentta_spec.js"></script>   <!-- C: Kenttä-spec pelaajadokumentista (sama adapteri kuin henkilökunnalla, rooli pelaaja) — ennen tm_tanaan_kentta -->
-<script src="lib/tm_tanaan_kentta.js"></script>   <!-- K1: rA1Kentta-lohkot (tila, osat, päivän treeni, kuittaus) · C: tmKenttaPelaajalle -->
+<script src="lib/tm_tanaan_kentta.js"></script><script src="lib/tm_treeni_sivu.js"></script>   <!-- TÄNÄÄN C2: treenin ohjesivu + Tehty (vain Kenttä-lipun takana) -->   <!-- K1: rA1Kentta-lohkot (tila, osat, päivän treeni, kuittaus) · C: tmKenttaPelaajalle -->
 <script src="lib/tm_mediaviesti.js"></script>   <!-- R6.4: linkin tunnistus + tyyppinimet (pelaajan klippi-ketju) -->
 <script src="lib/tm_klippi_perhe.js"></script>   <!-- R6.4 PR 2: Valmentajalta klippi (Tänään) -->
 <script src="lib/tm_merkki_nakyma.js"></script>   <!-- palaute-näkyvyys 0a: merkkisääntö + oma mittaus (Kohti seuraavaa, oma parannus; ei rajoja) -->
@@ -795,7 +795,9 @@ if (typeof window.tmLangLataa === 'function') {   // draw():n portti kutsuu tmLa
 
 function draw(){
   if (typeof tmLangValmis === 'function' && !tmLangValmis()) { tmLangLataa().then(function () { draw(); }); return; }   // erä (a): sv/en-haarukka ennen renderiä (ei fi-vilahdusta); fi → ei tee mitään
-  const hideTabs=_sc==='pin'||_sc==='train'||_sc==='lataa'||_sc==='jvalinta'||_sc==='jloppu';
+  if (window._p7Tr && window._p7Tr.sivu && _tab !== 'tanaan' && typeof _p7TrSulje === 'function') _p7TrSulje(true);   // C2: toiselle välilehdelle → ohje/Tehty-sivu kiinni
+  const _trs = (typeof _p7TrSivu === 'function') ? _p7TrSivu() : null;   // C2: null kun lippu pois
+  const hideTabs=_sc==='pin'||_sc==='train'||_sc==='lataa'||_sc==='jvalinta'||_sc==='jloppu'||_trs==='ohje';
   let html='';
   if(_sc==='lataa')      html=rLataa();
   else if(_sc==='pin')   html=rPin();
@@ -811,7 +813,7 @@ function draw(){
   else {
     if      (_tab==='mina')   html=rMina();
     else if (_tab==='meista') html=rMeista();
-    else                      html=(typeof _p7KenttaKaytossa==='function' && _p7KenttaKaytossa()) ? rA1Kentta() : rA1();  // 'tanaan' default; K1: Kenttä-näkymä vain lipulla liput/julkiset.kentta (muuten rA1() täsmälleen ennallaan)
+    else                      html=(typeof _p7KenttaKaytossa==='function' && _p7KenttaKaytossa()) ? (_trs ? rTreeniSivu() : rA1Kentta()) : rA1();  // 'tanaan' default; K1: Kenttä-näkymä vain lipulla liput/julkiset.kentta (muuten rA1() täsmälleen ennallaan)
   }
   const card='';  // rCard() poistettu — FIFA-kortti renderöityy #fcOv overlayhyn (naytaFcOverlay)
   const tabs=hideTabs?'':rTabs();
@@ -820,6 +822,7 @@ function draw(){
   if(_vt)TM_P7_NAKYMA.palauta(body,_vt,_nk);
   bind();
   if (typeof _paivitaTehtyNapit === 'function') _paivitaTehtyNapit();   // KORJAUS 1: "✓ Tehty jo" -napit KOTI-latauksessa
+  if (typeof _p7TrLataa === 'function') _p7TrLataa();                      // C2: tänään jo tehty → kortti + Tehty-sivun valinnat
   if (typeof _p7KaavioPiirra === 'function') _p7KaavioPiirra();          // erä D1: SVG on DOM-solmu → jälkipiirto innerHTML:n jälkeen
 }
 
@@ -1330,10 +1333,6 @@ function _p7RubT(s) { var v = (typeof window.tmLibT === 'function') ? window.tmL
 function _p7K1T(k) { const lib = (typeof window.tmLibT === 'function') ? window.tmLibT(k) : undefined; if (lib !== undefined) return lib; /* jaettu libikartta (lib/tm_lib_i18n.js, sv) ensin */ const v = T(k); return (v === 'pelaaja.' + k) ? k : v; }   // puuttuva tm_lang-avain → avain → libin fi-oletus
 /* Tekijän näyttönimi pelaajakortilla: jaettu sääntö (lib/tm_tekija_nimi.js). Puuttuva nimi (tekija_nimi: null), vanhojen havaintojen kovakoodattu 'Valmentaja' (ei datamigraatiota) ja sähköposti → käännetty oletus (pelaaja.valmentaja → sv 'Tränare'). */
 function _p7TekijaNimi(n) { return window.tmTekijaNimiNaytto(n, T('valmentaja')); }
-function _p7K1NaytaKuittaus() {
-  const el = document.getElementById('k1Kuittaus'); if (!el) return; el.style.display = 'block';
-  if (window._p7VieritaKuittaus) { window._p7VieritaKuittaus = false; el.scrollIntoView({ block: 'nearest' }); }   // erä 1 (1): vain pelaajan oman kirjauksen jälkeen, ei taustapiirrossa
-}
 function _p7K1KehuHTML() {
   if (!_viimeisinKehu) return '';
   return '<div class="k1-kehu" style="margin:12px 20px;padding:14px 16px;background:var(--card);border:.5px solid var(--amber);border-radius:12px;display:flex;align-items:center;gap:12px">'
@@ -1525,7 +1524,8 @@ function rA1Kentta() {
     if (typeof valitsePaivanHarjoite === 'function' && window.PANKKI) {
       const h = valitsePaivanHarjoite(_pelaaja, window.PANKKI, tanaan, window._p7SeuraPankki || null, { jaksoEnsin: true });   // jakso ensin (konsepti_avain), sitten testit
       if (h && h.nimi) (window._p7HarjoiteNimi = window._p7HarjoiteNimi || {}).D = h.nimi;
-      treeni = K.tmPaivanTreeniHTML(h, Object.assign({ kirjausFn: '_kirjaaHarjoite', ikaryhma: window.TM_PELAAJATEKSTIT ? window.TM_PELAAJATEKSTIT.tmPelaajaIkaryhma(_laskeStage(_pelaaja.syntymaVuosi, _pelaaja)) : null }, o));
+      window._p7TrH = h && h.nimi ? h : null;   // C2: ohjesivu avautuu tästä (kopio otetaan avattaessa)
+      treeni = window.TM_TREENI_SIVU ? window.TM_TREENI_SIVU.tmTrKorttiHTML({ esc: _thEsc, t: _p7K1T, h: h, st: _p7TrS(), fn: { avaa: '_p7TrAvaa' } }) : '';
     }
   } catch (e) { console.warn('[K1 päivän treeni]', e && e.message); }
   const kentta = function (spec) { return (typeof window.tmKentta === 'function') ? window.tmKentta(spec, { wrap: true, t: _p7K1T }) : ''; };
@@ -1544,7 +1544,6 @@ function rA1Kentta() {
   ${jakso ? TU.tmTamanTueksiHTML(TU.tmTamanTueksiRivit(jf), Object.assign({ nimiFn: _p7TaitoNimi }, o)) : ''}
   ${jakso ? TU.tmJoukkueenJaksoRiviHTML(jf && jf.joukkuejakso_viite, tanaan, o) : ''}
   ${treeni}
-  ${K.tmKuittausHTML(Object.assign({ leikkija: _stage === '1_leikkija' }, o))}
   ${_p7JvKortti(tanaan)}
   ${_p7KpHTML('ala')}
   ${rae}
@@ -1553,7 +1552,7 @@ function rA1Kentta() {
   ${_p7K1KehuHTML()}
   <div class="k1-pallo" style="margin:12px 20px;padding:14px 16px;background:var(--card);border:.5px dashed var(--border);border-radius:12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
     <span style="font-size:20px">⚽</span><div style="flex:1 1 120px;font-family:var(--font-k);font-size:14px;font-weight:600;color:var(--text)">${_thEsc(T('pallo_joka_paiva'))}</div>
-    <button id="tKirjausBtn" type="button" onclick="_kirjaaHarjoite('T')" class="btn-p" style="width:auto;flex:0 0 auto;padding:8px 14px;margin:0">✓ ${_thEsc(T('kirjaa_tehdyksi'))}</button>
+    <button id="tKirjausBtn" type="button" onclick="_kirjaaHarjoite('T',{eiNollaa:true})" class="btn-p" style="width:auto;flex:0 0 auto;padding:8px 14px;margin:0">✓ ${_thEsc(T('kirjaa_tehdyksi'))}</button>
   </div>
   <div class="k1-kortti" data-card style="margin:12px 20px;padding:12px 16px;background:var(--card);border:.5px solid var(--border);border-radius:12px;cursor:pointer;display:flex;align-items:center;justify-content:space-between"><span style="font-family:var(--font-k);font-size:14px;font-weight:600;color:var(--text)">${T('oma_kehityskorttisi')}</span><span style="color:var(--ink3)">→</span></div>
   <a onclick="_avaaTakautuvaModal()" style="display:block;text-align:center;padding:18px;color:var(--ink3);font-size:12px;letter-spacing:.06em;text-decoration:none;cursor:pointer">${T('takautuva_linkki')}</a>
@@ -5148,11 +5147,11 @@ function _p7KirjausVirheTeksti(e) {
 }
 
 // Firestore-kirjaus — kutsu aina kun tehty-nappia painetaan
-async function _tmKirjaa(avain, arvo) {
+async function _tmKirjaa(avain, arvo, pvmYli) {   // pvmYli (C2): kirjaus sille päivälle, jonka treeni näytettiin (päivä vaihtui kesken); oletus tämä päivä
   if (_isDemoUser) return true;                        // demo: ei Firestore-kirjoitusta, UI reagoi silti
   if (!_pelaaja?.id || !window._db) return false;
   if (!_p7Verkossa()) return false;   // ei verkkoa → ei jonoon jäävää kirjoitusta; kutsuja näyttää toastin
-  const pvm = _paivaIso();
+  const pvm = pvmYli || _paivaIso(), pid = _pelaaja.id;   // pid lukitaan ennen await:ia: uloskirjaus/pelaajan vaihto kesken ei saa viedä kirjausta toiselle pelaajalle
   const seuraId = window._seuraId || _pelaaja?.seuraId || null;
   // Varmista tuore token ennen kirjoitusta (kuten _tallennaKirjaus) — vanhentunut sessio →
   // muuten permission-denied joka aiemmin niellettiin = valeonnistuminen (ks. silent-failure-muistiinpano).
@@ -5164,9 +5163,9 @@ async function _tmKirjaa(avain, arvo) {
     // Oikea polku: seurat/{seuraId}/pelaajat/{uid}/kirjaukset/{pvm}
     const ref = seuraId
       ? window._db.collection('seurat').doc(seuraId)
-          .collection('pelaajat').doc(_pelaaja.id)
+          .collection('pelaajat').doc(pid)
           .collection('kirjaukset').doc(pvm)
-      : window._db.collection('pelaajat').doc(_pelaaja.id)
+      : window._db.collection('pelaajat').doc(pid)
           .collection('kirjaukset').doc(pvm); // fallback legacy
     await _p7Aikaraja(ref.set(
       {
@@ -5197,6 +5196,7 @@ async function _tallennaKirjaus(tyyppi, xp, kaikki, ekstra) {
   // ekstra: { rpe, fiilinki, kesto_min, konteksti } — AI-agentti lukee nämä myöhemmin
   if (_isDemoUser) return true;                 // demo: ei Firestore-kirjoitusta, UI reagoi silti
   if (!_pelaaja || !window._db) return false;
+  const pel = _pelaaja;   // lukitaan: XP ja streak kirjataan sille pelaajalle, jonka treeni tallennettiin, vaikka pelaaja vaihtuu commitin aikana
 
   const sid = window._seuraId || _pelaaja.seuraId;
   const pid = _pelaaja.id;
@@ -5211,7 +5211,7 @@ async function _tallennaKirjaus(tyyppi, xp, kaikki, ekstra) {
     if (u) await u.getIdToken(true);
   } catch (_) { /* ei estä kirjausta */ }
 
-  const pvm = _paivaIso();
+  const pvm = (ekstra && ekstra.pvm) || _paivaIso();   // C2: ekstra.pvm = päivä jonka treeni näytettiin
   const db  = window._db;
   const pelaajaDok = db.collection('seurat').doc(sid).collection('pelaajat').doc(pid);
   const kirjausDok = pelaajaDok.collection('kirjaukset').doc(pvm);
@@ -5244,6 +5244,7 @@ async function _tallennaKirjaus(tyyppi, xp, kaikki, ekstra) {
   // harjoite_nimi (string ≤ 80): kortilla näytetty harjoite, jotta valmentaja näkee mitä pelaaja teki (Master Viestit). Vain jos tiedossa.
   const _hNimi = (typeof ekstra?.harjoite_nimi === 'string' && ekstra.harjoite_nimi.trim()) ? ekstra.harjoite_nimi.trim().slice(0, 80) : null;
   if (_hNimi) kirjausData.harjoite_nimi = _hNimi;
+  if (ekstra && ekstra.eiNollaa) ['kesto_min', 'rpe', 'fiilinki', 'joukkuetreeni'].forEach(function (k) { if (kirjausData[k] == null) delete kirjausData[k]; });   // C2: kirjaus ei nollaa saman päivän jo tallennettua fiilistä/raskautta
   kirjausData['tehty_' + tyyppi] = true;   // KORJAUS 1: tyyppikohtainen dedup-merkintä (päivädoc = yksi, merge)
 
   try {
@@ -5269,7 +5270,7 @@ async function _tallennaKirjaus(tyyppi, xp, kaikki, ekstra) {
 
     // 2. Pelaajadokumentti: XP + streak atomisesti samassa commitissa
     const paivitys = {
-      xp: (_pelaaja.xp || 0) + (xp || 0),
+      xp: (pel.xp || 0) + (xp || 0),
     };
     if (kaikki) {
       // Ei lisätä streakia jos sama päivä on jo kirjattu
@@ -5281,8 +5282,8 @@ async function _tallennaKirjaus(tyyppi, xp, kaikki, ekstra) {
 
     await _p7Aikaraja(batch.commit());
     // Paikallinen tila VASTA onnistuneen commitin jälkeen (ei XP:n/streakin kasvua epäonnistuneesta kirjauksesta).
-    _pelaaja.xp = paivitys.xp;
-    if (kaikki) { _streak = paivitys.streak; _streakLastDate = pvm; }
+    pel.xp = paivitys.xp;
+    if (kaikki && _pelaaja === pel) { _streak = paivitys.streak; _streakLastDate = pvm; }
     console.log('[v5] Kirjaus OK:', tyyppi, xp, 'XP | streak:', _streak);
     return true;
 
@@ -5313,7 +5314,7 @@ function _p7KirjattavaNimi(tyyppi) {
   } catch (_) { /* nimi on lisätieto — kirjaus ei saa kaatua siihen */ }
   return null;
 }
-async function _kirjaaHarjoite(tyyppi) {
+async function _kirjaaHarjoite(tyyppi, valinnat) {
   const xpMap        = { D: 60, S: 30, T: 20 };
   const kontekstiMap = { D: 'paivan_ohjelma', S: 'kohdennettu', T: 'bola_siempre' };
   const btnIdMap     = { D: 'dKirjausBtn',    S: 'sKirjausBtn',  T: 'tKirjausBtn' };
@@ -5325,7 +5326,7 @@ async function _kirjaaHarjoite(tyyppi) {
     return;
   }
   try {
-    const ok = await _tallennaKirjaus(tyyppi, xpMap[tyyppi], false, { konteksti: kontekstiMap[tyyppi], harjoite_nimi: (typeof _p7KirjattavaNimi === 'function') ? _p7KirjattavaNimi(tyyppi) : null });
+    const ok = await _tallennaKirjaus(tyyppi, xpMap[tyyppi], false, { konteksti: kontekstiMap[tyyppi], harjoite_nimi: (typeof _p7KirjattavaNimi === 'function') ? _p7KirjattavaNimi(tyyppi) : null, eiNollaa: !!(valinnat && valinnat.eiNollaa) });
     if (ok) {
       _harjoiteVahvistus(btnIdMap[tyyppi]);
       // Päivitä streak (kirjaukset-kokoelmasta laskettu) viiveellä, jotta Firestore-write ehtii valmistua.
@@ -5359,21 +5360,20 @@ function _harjoiteVahvistus(btnId) {
   btn.style.opacity = '0.55';
   btn.style.cursor = 'default';
   if (navigator.vibrate) navigator.vibrate(40);
-  if (btnId === 'dKirjausBtn') { window._p7VieritaKuittaus = true; _p7K1NaytaKuittaus(); }   // erä 1 (1): kuittauskortti näkyviin kirjauksen jälkeen
 }
 
 /* ══ KORJAUS 1 — DEDUP-APURIT ═══════════════════════════════════
    Päiväkirjaus tallentuu yhteen doc:iin (id=pvm, merge). Tyyppikohtainen
    merkintä tehty_<tyyppi> kertoo onko D/S/T jo kirjattu tänään.
 ═════════════════════════════════════════════════════════════════ */
-async function _onkoKirjattuTanaan(tyyppi) {
+async function _onkoKirjattuTanaan(tyyppi, pvmYli) {
   if (_isDemoUser) return false;
   if (!_pelaaja?.id || !window._db) return false;
   const sid = window._seuraId || _pelaaja?.seuraId, pid = _pelaaja.id;
   if (!sid || !pid) return false;
   try {
     const snap = await window._db.collection('seurat').doc(sid)
-      .collection('pelaajat').doc(pid).collection('kirjaukset').doc(_paivaIso()).get();
+      .collection('pelaajat').doc(pid).collection('kirjaukset').doc(pvmYli || _paivaIso()).get();
     return !!(snap.exists && snap.data() && snap.data()['tehty_' + tyyppi] === true);
   } catch (e) { console.warn('[dedup luku]', e.message); return false; }  // luku ei onnistu → ei estetä kirjausta
 }
@@ -5385,7 +5385,6 @@ function _merkitseNappiTehdyksi(btnId) {
   btn.textContent = T('tehty_jo');
   btn.style.opacity = '0.55';
   btn.style.cursor = 'default';
-  if (btnId === 'dKirjausBtn' && typeof _p7K1NaytaKuittaus === 'function') _p7K1NaytaKuittaus();   // K1: fiilis + kuormitus kuittauksena vasta kun päivän treeni on kirjattu
 }
 
 // KOTI-latauksessa: merkitse tänään jo kirjatut napit "✓ Tehty jo" -tilaan (yksi doc-luku).
@@ -5421,6 +5420,26 @@ function _naytaInfoToast(viesti) {
 
 // CLAUDE.md §17 #21: HTML onclick= vaatii window._-globaaleja
 window._kirjaaHarjoite = _kirjaaHarjoite;
+
+/* ══ TÄNÄÄN C2 — treenin ohjesivu + Tehty (vain Kenttä-lipun takana). Koko ohjaus lib/tm_treeni_sivu.js tmTrLiima; tila window._p7Tr (nollaus lib/tm_p7_nakyma.js IKKUNA_OLETUKSET + pelaajakohtainen S.pid) ═══ */ let _p7TrLi = null;
+function _p7TrL() {
+  return _p7TrLi || (_p7TrLi = window.TM_TREENI_SIVU.tmTrLiima({
+    win: window, hist: history, doc: document, paiva: () => _paivaIso(), pelaaja: () => _pelaaja, piirra: () => draw(),
+    kaytossa: () => _tab === 'tanaan' && typeof _p7KenttaKaytossa === 'function' && _p7KenttaKaytossa(),
+    lataaSaa: () => !_isDemoUser && _tab === 'tanaan' && typeof _p7KenttaKaytossa === 'function' && _p7KenttaKaytossa() && !!(_pelaaja && _pelaaja.id && window._db),
+    aihe: () => _pelaaja && _pelaaja.jaksofokus && _pelaaja.jaksofokus.konsepti_avain,
+    ctx: () => ({ esc: _thEsc, t: _p7K1T, leikkija: _stage === '1_leikkija', kieli: _p7Kieli() }),
+    yla: () => hdr((_pelaaja?.etunimi||T('pelaaja'))+' · '+(_pelaaja?.pelaajaProfiili||'')),
+    onJoKirjattu: (pvm) => _onkoKirjattuTanaan('D', pvm), kirjaaTehty: (pvm, nimi) => _tallennaKirjaus('D', 60, false, { konteksti: 'paivan_ohjelma', harjoite_nimi: nimi, pvm: pvm }),
+    kirjaaArvo: (k, v, pvm) => _tmKirjaa(k, v, pvm),
+    lueKirjaus: async (pvm) => { const snap = await _ennakkoOta('kirjaus_' + pvm, _hakuKirjausPaiva); return snap && snap.exists ? (snap.data() || {}) : null; },
+    virhe: (a, e) => _naytaKirjausVirhe(a === 'tein' ? (e ? _p7KirjausVirheTeksti(e) : T('kirjausta_ei_voitu_tallentaa_kirja')) : T(a === 'fiilis' ? 'fiiliksen_tallennus_ei_onnistunut' : 'kuormituksen_tallennus_ei_onnistun')),
+    jo: () => _naytaInfoToast(T('tama_harjoite_on_jo_kirjattu')), onnistui: () => { if (navigator.vibrate) navigator.vibrate(40); if (typeof _lataaCStreak === 'function') setTimeout(_lataaCStreak, 400); },
+    varoita: (e) => console.warn('[C2 tehty-luku]', e && e.message) }));
+}
+function _p7TrS() { return _p7TrL().S(); }  function _p7TrSulje(ui) { return _p7TrL().sulje(ui); }  function rTreeniSivu() { return _p7TrL().sivuHTML(); }
+function _p7TrSivu() { return window.TM_TREENI_SIVU ? _p7TrL().sivu() : null; }  function _p7TrLataa() { return window.TM_TREENI_SIVU ? _p7TrL().lataa() : undefined; }
+window._p7TrAvaa = () => _p7TrL().avaa(); window._p7TrTakaisin = () => _p7TrL().takaisin(); window._p7TrTein = () => _p7TrL().tein(); window._p7TrFiilis = (a) => _p7TrL().arvo('fiilis', a); window._p7TrRaskaus = (a) => _p7TrL().arvo('raskaus', a);
 
 /* ══════════════════════════════════════════════════════════
    TAKAUTUVA LIIKUNTAKIRJAUS — 'jalkikateen'-tyyppi

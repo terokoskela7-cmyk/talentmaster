@@ -63,7 +63,7 @@ describe('tmTanaanOsat — jaksofokus.osat → konsepti_avain → kpi → piiloo
   });
 });
 
-describe('tmTanaanKenttaHTML / tmPaivanTreeniHTML / tmKuittausHTML', () => {
+describe('tmTanaanKenttaHTML', () => {
   const kentta = (spec) => TKent.tmKentta(spec, { wrap: true });
   const x = (p, tanaan) => Object.assign(K.tmTanaanTila(p, { tanaan: tanaan || TANAAN }), { osat: [{ k: 'a', teksti: 'Laukaus vauhdista' }, { k: 'b', teksti: 'Heikompi jalka' }] });
   it('jakso: "Viikko N" + jakson nimi · kesto · vahvuus; kenttä (koko puoli, EI asetta eikä reittiä); osat a–b sanoin', () => {
@@ -79,14 +79,6 @@ describe('tmTanaanKenttaHTML / tmPaivanTreeniHTML / tmKuittausHTML', () => {
   it('ilman kenttä-funktiota ei kaadu; arvot escapataan; t() läpi (avain → fi-oletus)', () => {
     expect(() => K.tmTanaanKenttaHTML(x(TOPIAS()), {})).not.toThrow(); const p = TOPIAS(); p.jaksofokus.konsepti_nimi = '<b>x</b>'; const h = K.tmTanaanKenttaHTML(x(p), { kentta }); expect(h).not.toContain('<b>x'); expect(h).toContain('&lt;b&gt;x');
     expect(K.tmTanaanKenttaHTML(x(TOPIAS()), { t: (k) => (k === 'k1_viikko' ? 'Vecka' : k) })).toContain('Vecka 1');
-  });
-  it('päivän treeni: nimi, kesto, "jaksosta"-merkintä, kirjaa-nappi (#dKirjausBtn → _kirjaaHarjoite(\'D\')); ei treeniä → tyhjä', () => {
-    const h = K.tmPaivanTreeniHTML({ nimi: 'Porttikuljetus', kesto: '12 min', ohje: 'Kuljeta.', jaksosta: true }, { kirjausFn: '_kirjaaHarjoite' }); expect(h).toContain('Päivän treeni · 12 min · jaksosta'); expect(h).toContain('id="dKirjausBtn"'); expect(h).toContain("_kirjaaHarjoite('D')"); expect(h).toContain('Porttikuljetus');
-    expect(K.tmPaivanTreeniHTML({ nimi: 'X' }, {})).not.toContain('jaksosta'); expect(K.tmPaivanTreeniHTML(null, {})).toBe(''); expect(K.tmPaivanTreeniHTML({}, {})).toBe('');
-  });
-  it('kuittaus: piilossa oletuksena (#k1Kuittaus display:none), käyttää olemassa olevia tmFiilinki/tmKuormitus-kahvoja ja id:itä fiiRow/kuormitusRow; Leikkijällä 3 hymiötä', () => {
-    const h = K.tmKuittausHTML({}); expect(h).toContain('id="k1Kuittaus"'); expect(h).toContain('display:none'); expect(h).toContain('id="fiiRow"'); expect(h).toContain('id="kuormitusRow"'); expect(h).toContain('tmFiilinki(5,this)'); expect(h).toContain('tmKuormitus(8,this)'); expect(h.match(/tmFiilinki\(/g).length).toBe(4);
-    expect(K.tmKuittausHTML({ leikkija: true }).match(/tmFiilinki\(/g).length).toBe(3);
   });
 });
 
@@ -106,10 +98,10 @@ function ymp({ p = TOPIAS(), julkiset = { kentta: true }, julkisetPuuttuu = fals
     rA1: () => 'VANHA-RA1', _p7NotifHTML: () => '<div class="notif-merkki"></div>', _p7AikatauluHTML: () => '<div class="aikataulu-merkki"></div>', draw: () => { log.draw++; }, valitsePaivanHarjoite: HL.valitsePaivanHarjoite, PANKKI: HL.PANKKI,
     tmKonseptiKaanon: (a) => (a === 'y_h2' ? { kpi: [{ koodi: 'a', teksti: 'Laukaus vauhdista' }, { koodi: 'b', teksti: 'Heikompi jalka' }] } : null) };
   sb._db = node('seurat').doc ? { collection: (c) => node(c) } : null;
-  sb.window = sb;
-  if (libit) Object.assign(sb, { TM_LIPUT: require('../lib/tm_liput.js'), TM_TANAAN_KENTTA: K, TM_TAMAN_TUEKSI: require('../lib/tm_taman_tueksi.js'), tmKentta: TKent.tmKentta, tmKenttaCss: TKent.tmKenttaCss, TM_JOUKKUEJAKSO: JJ, TM_TUKITAVOITTEET: require('../lib/tm_tukitavoitteet.js'), TM_KIELLETYT: require('../lib/tm_kielletyt.js'), TM_KOTIHARJOITTEET: require('../lib/tm_kotiharjoitteet.js') });
+  sb.window = sb; sb.history = {}; sb.addEventListener = () => {};   // C2: tmTrLiima rekisteröi popstate-kuuntelijan ja saa history-olion
+  if (libit) Object.assign(sb, { TM_LIPUT: require('../lib/tm_liput.js'), TM_TANAAN_KENTTA: K, TM_TREENI_SIVU: require('../lib/tm_treeni_sivu.js'), TM_TAMAN_TUEKSI: require('../lib/tm_taman_tueksi.js'), tmKentta: TKent.tmKentta, tmKenttaCss: TKent.tmKenttaCss, TM_JOUKKUEJAKSO: JJ, TM_TUKITAVOITTEET: require('../lib/tm_tukitavoitteet.js'), TM_KIELLETYT: require('../lib/tm_kielletyt.js'), TM_KOTIHARJOITTEET: require('../lib/tm_kotiharjoitteet.js') });
   vm.createContext(sb);
-  vm.runInContext(['function _p7Kieli(', 'function _p7TtSv(', 'function _p7KonseptiNimi(', 'function _p7TaitoNimi(', 'function _p7KaanonNaytto(', 'function _p7KaanonFn(', 'function _p7PtFn(', 'function _ennakkoId(', 'function _ennakkoOta(', 'function _hakuLiput(', 'function _hakuPankki(', 'async function _p7LataaLiput(', 'function _p7KenttaKaytossa(', 'async function _p7LataaSeuranPankki(', 'function _p7K1T(', 'function _p7K1NaytaKuittaus(', 'function _p7K1KehuHTML(', 'function _p7K3Lisa(', 'function _p7JvO(', 'function _p7JvOsat(', 'function _p7JvTanaan(', 'function _p7JvPuuttuu(', 'function _p7JvKortti(', 'function _p7JvAihe(', 'function _p7JvTeksti(', 'function _p7JvViikolla(', 'function _p7JvLoppuPaatos(', 'function _p7JvLoppuNappi(', 'function _p7VkHTML(', 'function rA1Kentta('].map(pura).concat(['function _p7KpHTML() { return ""; }', 'var _ennakko = { id: null, p: Object.create(null) }']).join(';\n') + ';\nthis._p7LataaLiput=_p7LataaLiput;this._p7KenttaKaytossa=_p7KenttaKaytossa;this._p7LataaSeuranPankki=_p7LataaSeuranPankki;this._p7K1NaytaKuittaus=_p7K1NaytaKuittaus;this.rA1Kentta=rA1Kentta;', sb);
+  vm.runInContext(['function _p7Kieli(', 'function _p7TtSv(', 'function _p7KonseptiNimi(', 'function _p7TaitoNimi(', 'function _p7KaanonNaytto(', 'function _p7KaanonFn(', 'function _p7PtFn(', 'function _ennakkoId(', 'function _ennakkoOta(', 'function _hakuLiput(', 'function _hakuPankki(', 'async function _p7LataaLiput(', 'function _p7KenttaKaytossa(', 'async function _p7LataaSeuranPankki(', 'function _p7K1T(', 'function _p7TrL(', 'function _p7TrS(', 'function _p7K1KehuHTML(', 'function _p7K3Lisa(', 'function _p7JvO(', 'function _p7JvOsat(', 'function _p7JvTanaan(', 'function _p7JvPuuttuu(', 'function _p7JvKortti(', 'function _p7JvAihe(', 'function _p7JvTeksti(', 'function _p7JvViikolla(', 'function _p7JvLoppuPaatos(', 'function _p7JvLoppuNappi(', 'function _p7VkHTML(', 'function rA1Kentta('].map(pura).concat(['var _p7TrLi = null;', 'function _p7KpHTML() { return ""; }', 'var _ennakko = { id: null, p: Object.create(null) }']).join(';\n') + ';\nthis._p7LataaLiput=_p7LataaLiput;this._p7KenttaKaytossa=_p7KenttaKaytossa;this._p7LataaSeuranPankki=_p7LataaSeuranPankki;this.rA1Kentta=rA1Kentta;', sb);
   sb.document = { getElementById: (id) => (id === 'k1Kuittaus' ? { style: { set display(v) { log.kuittaus = v; } } } : null) };
   return { sb, log };
 }
@@ -131,12 +123,12 @@ describe('Pelaaja_v7 · lippu liput/julkiset', () => {
     const n = ymp(); n.sb._db = null; await n.sb._p7LataaLiput(); expect(n.sb._p7KenttaKaytossa()).toBe(false);
   });
   it('lähdetaso: dispatcher valitsee rA1Kentta vain lipulla; rA1() on TÄSMÄLLEEN ennallaan (snapshot-hash) eikä sisällä K1-koodia; skriptit ja SW-allowlist', () => {
-    expect(SRC).toContain("html=(typeof _p7KenttaKaytossa==='function' && _p7KenttaKaytossa()) ? rA1Kentta() : rA1();");
+    expect(SRC).toContain("html=(typeof _p7KenttaKaytossa==='function' && _p7KenttaKaytossa()) ? (_trs ? rTreeniSivu() : rA1Kentta()) : rA1();");   // C2: ohje/Tehty-sivu vain Kenttä-haarassa
     // hash päivitetty sv-läpiajo PR 2:ssa: rA1:n suomenkieliset tekstit reititetty T()-kutsuiksi (fi-renderöinti identtinen, todennettu läpiajon fi-dumpilla) · hash päivitetty 26.12.2026 (päivän treeni jakson aiheesta): rA1:n päivän treeni saa seuraPankin · hash päivitetty 26.12.2026 (uusi jakso kohta 2): rA1:n jakson aiheen treenin otsikko kulkee _p7KonseptiNimi:n (sanasto) kautta — ainoa muutos rA1:ssä kuten Kenttä + jakson aiheen treenillä ei testidatan kehityskohteen otsikkoa/perustetta; ilman aihetta ja ilman seuran pankkia ennallaan
     const ra1 = pura('function rA1()'); expect(createHash('sha256').update(ra1).digest('hex')).toBe('9dd814637e9a31745f1ca5563fdb6a8754774acb77ac0579d4cddeca7f837f27'); expect(ra1).not.toMatch(/K1|rA1Kentta|k1-/);
     for (const s of ['tm_liput.js', 'tm_kielletyt.js', 'tm_tukitavoitteet.js', 'tm_joukkuejakso.js', 'tm_taman_tueksi.js', 'tm_kentta_spec.js', 'tm_tanaan_kentta.js']) expect(SRC, s).toContain('<script src="lib/' + s + '"></script>');
     const sw = readFileSync(join(juuri, 'sw_pelaaja.js'), 'utf8'); expect(sw).toMatch(/const CACHE = 'tm-pelaaja-dev'/); expect(sw).toContain('tm_(liput|kielletyt|tukitavoitteet|joukkuejakso|taman_tueksi|tanaan_kentta');   // K4 lisäsi |viikkokatsaus
-    expect(SRC).toContain("if (btnId === 'dKirjausBtn' && typeof _p7K1NaytaKuittaus === 'function') _p7K1NaytaKuittaus();");
+    expect(SRC).not.toContain('_p7K1NaytaKuittaus');   // C2: kuittauskortti (#k1Kuittaus) poistui Kenttä-näkymästä → sen näyttäjä oli kuollutta koodia
   });
 });
 
@@ -146,7 +138,7 @@ describe('Pelaaja_v7 · rA1Kentta — Topias neljässä tilassa + §7.22-portti'
     const h = kortti(VIIKKO());
     expect(h).toContain('data-k1-tila="jakso"'); expect(h).toContain('Viikko 1'); expect(h).toContain('Kuljettaminen · 6 viikkoa'); expect(h).toContain('Laukaus vauhdista'); expect(h).toContain('Heikompi jalka'); expect(h).not.toContain('class="kt"');   // C: ei valmentajan asettamaa aluetta → ei kenttäpiirrosta (ks. pelaaja_kentta_alue.test.js)
     expect(h).toContain('Tämän tueksi'); expect(h).toContain('Kehonhallinta'); expect(h).toContain('Tukee vahvuuttasi (Tempokuljetus): kehonhallinta.'); expect(h).toContain('Seinäsyöttö'); expect(h).toContain('Keksitty FC');
-    expect(h).toContain('Joukkueen jakso · Viikko 1'); expect(h).toContain('Ensikosketus pelaa'); expect(h).toContain('Päivän treeni'); expect(h).toContain('id="dKirjausBtn"'); expect(h).toContain('id="k1Kuittaus"'); expect(h).toContain('display:none'); expect(h).toContain('id="tKirjausBtn"'); expect(h).toContain('Pallo joka päivä');
+    expect(h).toContain('Joukkueen jakso · Viikko 1'); expect(h).toContain('Ensikosketus pelaa'); expect(h).toContain('Päivän treeni'); expect(h).toContain('data-tr-aloita'); expect(h).not.toContain('id="dKirjausBtn"'); expect(h).not.toContain('id="k1Kuittaus"'); expect(h).toContain('id="tKirjausBtn"');   // C2: Aloita → ohjesivu; kuittaus Tehty-sivulla expect(h).toContain('Pallo joka päivä');
     expect(h).toContain('notif-merkki'); expect(h).toContain('aikataulu-merkki'); expect(h).toContain('data-card'); expect(h).not.toContain('VANHA-RA1');
   });
   it('EI JAKSOA (vahvuus näkyy): Oma kenttä + valmentaja valmistelee; ei Tämän tueksi -korttia eikä joukkueen jaksoa; päivän treeni silti', () => {
@@ -177,13 +169,12 @@ describe('Pelaaja_v7 · rA1Kentta — Topias neljässä tilassa + §7.22-portti'
   it('PÄIVÄN TREENI: jakso ensin — seuran hyväksytty koti-rivi jonka konsepti = jakson konsepti_avain → treeni siitä + "jaksosta"; ilman riviä testipolku (TM-pankki); seuran pankki ladataan vain kerran ja vain kahdella yhtäsuuruusehdolla', async () => {
     const rivi = { nimi: 'Seuran porttikuljetus', tyyppi: 'T', lahde: 'seura', tila: 'hyvaksytty', kaytto: 'koti', konsepti: 'y_h2', ohje: 'Kuljeta pallo porttien läpi.', kesto_min: 12, ika_min: 10, ika_max: 16 };
     const e = ymp({ pankki: [rivi] }); e.sb._ladattu = {}; kortti(e); await lopeta(); await lopeta(); expect(e.log.luvut).toContain('seurat/kpv/harjoitepankki?tila==hyvaksytty&kaytto==koti'); kortti(e); expect(e.log.luvut.filter((x) => /harjoitepankki/.test(x))).toHaveLength(1);
-    const h = kortti(e); expect(h).toContain('Seuran porttikuljetus'); expect(h).toContain('12 min · jaksosta'); expect(h).toContain('Kuljeta pallo porttien läpi.');
-    const ilman = ymp({ pankki: [Object.assign({}, rivi, { konsepti: 'y_h9' })] }); kortti(ilman); await lopeta(); await lopeta(); const hi = kortti(ilman); expect(hi).not.toContain('Seuran porttikuljetus'); expect(hi).toContain('Päivän treeni'); expect(hi).not.toContain('jaksosta');
+    const h = kortti(e); expect(h).toContain('Seuran porttikuljetus'); expect(h).toContain('Päivän treeni · 12 min');   // C2: ohje on ohjesivulla, kortilla nimi + minuutit
+    const ilman = ymp({ pankki: [Object.assign({}, rivi, { konsepti: 'y_h9' })] }); kortti(ilman); await lopeta(); await lopeta(); const hi = kortti(ilman); expect(hi).not.toContain('Seuran porttikuljetus'); expect(hi).toContain('Päivän treeni');
   });
-  it('VARAPOLKU: libit puuttuvat → vanha rA1(); päivän treenin virhe ei kaada näkymää; kuittaus paljastuu kun treeni kirjattu (_p7K1NaytaKuittaus)', () => {
+  it('VARAPOLKU: libit puuttuvat → vanha rA1(); päivän treenin virhe ei kaada näkymää', () => {
     expect(kortti(ymp({ libit: false }))).toBe('VANHA-RA1');
     const e = ymp(); e.sb.valitsePaivanHarjoite = () => { throw new Error('x'); }; const h = kortti(e); expect(h).toContain('Viikko 1'); expect(h).not.toContain('id="dKirjausBtn"');
-    const k = ymp(); k.sb._p7K1NaytaKuittaus(); expect(k.log.kuittaus).toBe('block');
   });
 });
 
