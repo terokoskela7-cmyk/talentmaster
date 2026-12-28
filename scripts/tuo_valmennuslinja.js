@@ -154,6 +154,8 @@ function muunna(opts) {
   // ── Joukkuekohtaiset aikajaksot: Teemat → teemat (hyväksytyt) + teemat_luonnos · Joukkueharjoittelu → joukkueharjoittelu (hyväksytyt) + joukkueharjoittelu_luonnos. Kaikki vain henkilökunnalle
   //    paitsi `teemat` (pelaajan luettava, Rules v3.40). Joukkue validoidaan SJK:n joukkuelistaa vasten (opts.joukkueet): tuntematon nimi = varoitus + luonnos; ESIMERKKI-alkuiset rivit ohitetaan aina. ──
   const joukkueLista = Array.isArray(opts.joukkueet) && opts.joukkueet.length ? opts.joukkueet.map(norm) : null;
+  // PR 1b-2: joukkue_id kun nimi vastaa YHTÄ nykyistä joukkuedokumenttia (opts.joukkueDocit [{id, nimi}]); jo olemassa oleva id säilyy. Tuntematon/monitulkintainen nimi → ei id:tä (ei arvausta).
+  const idNimesta = (nimi) => { const o = (Array.isArray(opts.joukkueDocit) ? opts.joukkueDocit : []).filter((d) => d && norm(d.nimi) === norm(nimi)); return norm(nimi) && o.length === 1 ? o[0].id : null; };
   const jaksoLohko = (sn, tunnus, polkuHyv, polkuLuonnos, avain, muodosta) => {
     if (!taulut[sn]) return;
     const vanhat = {}; [polkuHyv, polkuLuonnos].forEach((p) => ((nyk[p] || {})[avain] || []).forEach((j) => { vanhat[j.id] = j; }));
@@ -167,6 +169,7 @@ function muunna(opts) {
       if (placeholder) { rap.huomiot.push(sn + ' rivi ' + r.rivi + ': joukkue "' + (a.joukkue || '') + '" ei ole oikea joukkuenimi (esimerkkiteksti/tyhjä) — rivi pysyy luonnoksena kunnes joukkueet on kirjoitettu'); t.tila = 'luonnos'; }
       else if (joukkueLista && joukkueLista.indexOf(norm(a.joukkue)) < 0) { rap.huomiot.push(sn + ' rivi ' + r.rivi + ': joukkue "' + a.joukkue + '" ei ole seuran joukkuelistalla (' + joukkueLista.join(', ') + ') — rivi pysyy luonnoksena'); t.tila = 'luonnos'; }
       const j = Object.assign({ id }, muodosta(a));
+      const vanhaId = vanhat[id] && vanhat[id].joukkue_id, jid = vanhaId || idNimesta(a.joukkue); if (jid) j.joukkue_id = jid;
       const v = vanhat[id], sama = v && sisaltoAvain(Object.assign({}, v, { tila: 0 })) === sisaltoAvain(Object.assign({}, j, { versio: v.versio, tila: 0, tarkistettu_pvm: v.tarkistettu_pvm, tarkistaja: v.tarkistaja }));
       leima(j, t.tila); j.versio = !v ? 1 : (sama && v.tila === t.tila ? v.versio : (v.versio || 0) + 1); if (sama && v.tila === t.tila) { j.tarkistettu_pvm = v.tarkistettu_pvm; j.tarkistaja = v.tarkistaja; }
       uudet[id] = j;
@@ -267,7 +270,7 @@ async function main(args) {
     const admin = require('firebase-admin'); admin.initializeApp({ credential: admin.credential.applicationDefault() }); db = admin.firestore();   // gcloud ADC (ei SA-avainta)
     const lue = async (p) => { const s = await db.doc('seurat/' + o.seura + '/' + p).get(); if (s.exists) opts.nykyinen[p] = s.data(); };
     await Promise.all(['valmennuslinja/ikavaiheet', 'valmennuslinja/teemat', 'valmennuslinja/teemat_luonnos'].map(lue));
-    if (!opts.joukkueet) { const jk = await db.collection('seurat/' + o.seura + '/joukkueet').get(); const nimet = []; jk.forEach((d) => { if (d.data().nimi) nimet.push(d.data().nimi); }); opts.joukkueet = nimet.length ? nimet : null; }   // joukkuelista seuran omasta kokoelmasta
+    { const jk = await db.collection('seurat/' + o.seura + '/joukkueet').get(); const nimet = [], docit = []; jk.forEach((d) => { if (d.data().nimi) { nimet.push(d.data().nimi); docit.push({ id: d.id, nimi: d.data().nimi }); } }); opts.joukkueDocit = docit; if (!opts.joukkueet) opts.joukkueet = nimet.length ? nimet : null; }   // joukkuelista seuran omasta kokoelmasta
     for (const c of ['ohjelmat', 'harjoitepankki']) { const s = await db.collection('seurat/' + o.seura + '/' + c).where('laatija_rooli', '==', 'tuonti').get(); s.forEach((d) => { opts.nykyinen[c + '/' + d.id] = d.data(); }); }
   }
   const r = muunna(opts);

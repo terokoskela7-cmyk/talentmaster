@@ -46,11 +46,20 @@
   // Vuosikellon viikkojako (J4 B): teemarivin valinnainen `viikkotavoitteet: [{vk (jakson viikko 1..N), tavoite}]`. KPV/SJK:n nykyisessä aineistossa EI ole viikkojakoa
   // (teemat.viikot = viikkoväli-teksti, joukkueharjoittelu per jakso) → esitäyttö tyhjä kunnes seuran linjaan tulee kenttä. Tavoite kulkee silti KIELLETYT-vartijan läpi tallennettaessa.
   function _vuosikello(r) { return (Array.isArray(r && r.viikkotavoitteet) ? r.viikkotavoitteet : []).filter(function (v) { return v && Number(v.vk) >= 1 && Number(v.vk) <= VK_MAX && typeof v.tavoite === 'string' && v.tavoite.trim(); }).map(function (v) { return { vk: Number(v.vk), tavoite: v.tavoite.trim() }; }); }
+  /* 1b-2 SÄÄNTÖ ALKU */
+  // PR 1b-2: teemarivin joukkue = joukkue_id, jos rivillä on se (vain se ratkaisee); muuten täsmällinen nimi. j = { id, nimi } tai pelkkä nimi (vanha kutsu).
+  function _teemariviOsuu(r, j) {
+    var o = j && typeof j === 'object', id = o ? j.id : null, nimi = o ? j.nimi : j;
+    if (!r) return false;
+    if (r.joukkue_id != null && r.joukkue_id !== '') return id != null && id !== '' && String(r.joukkue_id) === String(id);
+    return !!nimi && r.joukkue === nimi;
+  }
+  /* 1b-2 SÄÄNTÖ LOPPU */
   // ── valinnat ──────────────────────────────────────────────────────────────────────────────
   function tmJoukkuejaksoValinnat(ctx) {
     ctx = ctx || {};
     var kerros = ctx.teemat && ctx.teemat.hyvaksytty ? ctx.teemat.hyvaksytty : null, tanaan = ctx.tanaan;
-    var rivit = (kerros && Array.isArray(kerros.jaksot) ? kerros.jaksot : []).filter(function (r) { return r && r.joukkue === ctx.joukkue && typeof r.teema === 'string' && r.teema.trim(); })
+    var rivit = (kerros && Array.isArray(kerros.jaksot) ? kerros.jaksot : []).filter(function (r) { return _teemariviOsuu(r, { id: ctx.jid, nimi: ctx.joukkue }) && typeof r.teema === 'string' && r.teema.trim(); })
       .sort(function (a, b) { return String(a.alkaa) < String(b.alkaa) ? -1 : 1; });
     var nyt = null, seur = null;
     rivit.forEach(function (r) { if (!nyt && r.alkaa <= tanaan && tanaan <= r.paattyy) nyt = r; });
