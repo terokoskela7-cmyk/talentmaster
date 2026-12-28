@@ -23,4 +23,22 @@ describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('Kehitystyöp�
       } finally { await selain.close(); }
     }, 180000);
   }
+  /* Fonttivaraus (GitHubin ja Teron koneen fontit eroavat, sv · päättynyt ylitti +11 px): tilateksti pysyy kokonaisena (ei katkaisua) ja tilatekstin ja nappien väliin jää ≥ 20 px — tai napit rivittyvät omalle riville. */
+  it('tilateksti ei katkea eikä ellipsoidu ja varaa on ≥ 20 px (fi + sv, kaikki tilat)', async () => {
+    const selain = await selainKaynnista();
+    try {
+      for (const kieli of ['fi', 'sv']) for (const [nimi, o] of TILAT) {
+        const { sk, p } = await kaynnista(selain, Object.assign({ leveys: 1024, korkeus: 900, dokit: { 'seurat/demo': { nimi: 'Demo FC', kieli } } }, o));
+        await p.waitForSelector('.kt-ot', { timeout: 15000 });
+        const m = await p.evaluate(() => {
+          const chip = document.querySelector('.kt-ot .kt-chip[data-kt-rivitila]'), fyll = document.querySelector('.kt-ot-fyll'), cs = getComputedStyle(chip), c = chip.getBoundingClientRect(), f = fyll.getBoundingClientRect();
+          const ensimmainen = Array.from(document.querySelector('.kt-ot-rivi').children).filter((e) => e !== chip && e.getBoundingClientRect().left >= f.right - 0.5 && e.getBoundingClientRect().width > 0)[0];
+          const sama = !ensimmainen || Math.abs(ensimmainen.getBoundingClientRect().top - c.top) < c.height;   // napit samalla rivillä kuin tilateksti?
+          return { katkeaa: chip.scrollWidth > chip.clientWidth + 0.5, rivita: c.height > 2 * parseFloat(cs.lineHeight || '0') + 8 && parseFloat(cs.lineHeight || '0') > 0, ellipsi: cs.textOverflow === 'ellipsis', vara: sama ? f.width : 99 };
+        });
+        expect(m.katkeaa, kieli + ' · ' + nimi).toBe(false); expect(m.ellipsi, kieli + ' · ' + nimi).toBe(false); expect(m.vara, kieli + ' · ' + nimi).toBeGreaterThanOrEqual(20);
+        await sk.close();
+      }
+    } finally { await selain.close(); }
+  }, 240000);
 });

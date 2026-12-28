@@ -7495,10 +7495,12 @@ window._vpValitavoiteAktivoi = function (pid, i) {
 function _vpSitoumusHTML(p, pid) {
   const s = p._idpSitoumus, JV = window.TM_JAKSON_VALINTA, esc = _jsvEsc;
   const puuttuu = !!(JV && !_isDemoMode && JV.tmJvPuuttuu(p, { tanaan: (typeof tmPaivaIso === 'function' ? tmPaivaIso(new Date()) : undefined) }));
+  const _ed = (JV && s) ? JV.tmJvEdellinen(s, { jf: p.jaksofokus, historia: p.jaksofokus_historia, tanaan: (typeof tmPaivaIso === 'function' ? tmPaivaIso(new Date()) : undefined), nimiFn: function (a, n) { return _vpKonseptiNimiAvaimella(a, n); } }) : [];   // edellisen jakson loppuarvio (≤ 28 pv) — näkyy myös kun jakso suljettu / uusi alkanut
   if (!s && !puuttuu) return '';
   const ia = (s && s.jakso_alkoi != null && p.jaksofokus && String(s.jakso_alkoi) === String(p.jaksofokus.alkoi) && s.itsearvio) || {};
   let h = '<div class="jsp-kt-box" style="margin-top:10px;border-color:rgba(40,176,144,.3)">';
   if (JV) h += JV.tmJvKatsausHTML({ sit: s, jf: p.jaksofokus, osat: [], puuttuu: puuttuu }, { esc: esc, t: function (k) { const v = typeof tmLibT === 'function' ? tmLibT(k) : undefined; return v !== undefined ? v : k; } }).replace(/class="kt-ar"|class="kt-as"|class="kt-aq"|class="kt-meta"|class="kt-aani-sit"/g, 'style="font-size:13px;color:var(--ink2);margin:3px 0"');
+  if (JV && _ed.length) h += JV.tmJvEdellinenHTML({ rivit: _ed }, { esc: esc, pvm: function (v) { return (typeof tmPvmFi === 'function' ? tmPvmFi(typeof tmPaivaIso === 'function' ? tmPaivaIso(new Date(v)) : String(v).slice(0, 10)) : ''); }, t: function (k) { const v = typeof tmLibT === 'function' ? tmLibT(k) : undefined; return v !== undefined ? v : k; } }).replace(/class="kt-ar"|class="kt-as"|class="kt-aq"|class="kt-meta"|class="kt-aani-sit"/g, 'style="font-size:13px;color:var(--ink2);margin:3px 0"');
   h += [ia.q1, ia.q2, ia.q3].filter(function (x) { return x && String(x).trim(); }).map(function (q) { return '<div style="font-family:var(--font-serif,\'Cormorant Garamond\');font-style:italic;font-size:14px;color:var(--ink2);margin:3px 0">”' + esc(q) + '”</div>'; }).join('');
   return h + '</div>';
 }
