@@ -186,3 +186,40 @@ describe('Samannimisen joukkueen luonti estetty (VP ja Seura-sivu)', () => {
     expect(db.store.size).toBe(2); expect(viestit.some((m) => /Tämänniminen joukkue on jo olemassa/.test(m))).toBe(true);
   });
 });
+
+/* ── Katselmointi #1418: Täytä viikko tietää joukkueen iän (vuosi/ikaryhma yhteisestä funktiosta, viikon vuodella) ── */
+describe('Täytä viikko: joukkueen ikä yhteisestä ikäfunktiosta täytettävän viikon vuodella', () => {
+  const TT = require('../lib/tm_kalenteri_taytto.js');
+  const POHJAT = VP.tmPalloliitonPohjat(JSON.parse(lue('docs/data/spl_viikkopohjat_2023.json')));
+  async function tilaViikolle(jd, ma) {
+    const doc = { get: async () => ({ exists: true, data: () => ({ pohjat: POHJAT }) }), collection: () => ({ doc: () => doc }) };
+    const env = { db: { collection: () => ({ doc: () => doc }) }, seuraId: () => 's', uid: () => 'u', demo: () => false, joukkue: () => jd.nimi, joukkueDocit: () => [jd], lataaJoukkueDocit: async () => [jd], tapahtumat: () => [], pelaajat: () => [],
+      johto: () => true, saaKirjoittaa: () => true, maanantai: () => ma, rerender() {}, toast() {}, t: (x) => x, palvelinAika: () => 'TS', ts: () => ({}) };
+    const c = TT.tmKalTayttoLuo(env); await c.lataa(); return c.tila(ma);
+  }
+  it('{ikaryhma:"U13", vuosi:2013, pelimuoto:"8v8"} → nuoruusvaiheen pohja (ennen: ika-kenttiä ei ollut → lapsuus)', async () => {
+    const t = await tilaViikolle({ id: 'kpv_u13', nimi: 'KPV P13', ikaryhma: 'U13', vuosi: 2013, pelimuoto: '8v8' }, '2026-10-19');
+    expect(t.tyyppi).toBe('tayta'); expect(t.pohjaNimi).toBe(POHJAT.filter((p) => p.avain === 'spl_8v8_nuoruus')[0].nimi);
+  });
+  it('viikon vuosi ratkaisee: sama joukkue vuonna 2027 on 14-vuotias → edelleen nuoruus; vuosi tekstinä ("2013") toimii samoin', async () => {
+    const nuor = POHJAT.filter((p) => p.avain === 'spl_8v8_nuoruus')[0].nimi;
+    expect((await tilaViikolle({ id: 'kpv_u13', nimi: 'KPV P14', vuosi: '2013', pelimuoto: '8v8' }, '2027-01-18')).pohjaNimi).toBe(nuor);
+  });
+  it('nuori joukkue (vuosi 2018, 8 v) saa lapsuusvaiheen pohjan', async () => {
+    const lap = POHJAT.filter((p) => p.avain === 'spl_8v8_lapsuus')[0].nimi;
+    expect((await tilaViikolle({ id: 'a_u8', nimi: 'A P8', vuosi: 2018, pelimuoto: '8v8' }, '2026-10-19')).pohjaNimi).toBe(lap);
+  });
+});
+
+describe('Kehitystyöpöytä: tauko pelaajan joukkueen kautta vain tunnisteilla (nimi vain jos tunnisteita ei ole)', () => {
+  const KT = require('../lib/tm_kehitystyopoyta.js'), H = (s) => Date.parse(s + '+03:00'), NYT = H('2026-10-14T12:00:00');
+  const tauko = (o) => Object.assign({ tyyppi: 'seuran_tauko', nimi: 'Leiri', alkaa: H('2026-10-14T00:00:00'), paattyy: H('2026-10-14T23:59:00') }, o);
+  it('nimenvaihdon jälkeen: kpv_u12:n pelaaja (nimi "KPV P13") EI saa kpv_u13:n taukoa, vaikka tapahtuman joukkue_nimi on "KPV P13"', () => {
+    const p = { id: 'p', joukkue: 'KPV P13', joukkueet: ['kpv_u12'] };
+    expect(KT.tmKtKalenteri(p, [tauko({ joukkue: 'kpv_u13', joukkue_nimi: 'KPV P13', joukkueet: ['kpv_u13'] })], NYT).tauko).toBeNull();
+    expect(KT.tmKtKalenteri(Object.assign({}, p, { joukkueet: ['kpv_u13'] }), [tauko({ joukkue: 'kpv_u13', joukkue_nimi: 'KPV P13', joukkueet: ['kpv_u13'] })], NYT).tauko).toMatchObject({ nimi: 'Leiri' });
+  });
+  it('ilman tunnisteita pelaajalla nimi toimii edelleen (vanha data)', () => {
+    expect(KT.tmKtKalenteri({ id: 'p', joukkue: 'KPV U13' }, [tauko({ joukkue_nimi: 'KPV U13' })], NYT).tauko).toMatchObject({ nimi: 'Leiri' });
+  });
+});
