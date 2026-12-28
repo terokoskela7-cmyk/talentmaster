@@ -58,6 +58,8 @@ describe('HARJOITE_I18N.sv - sisalto kattaa reachable-joukon taydellisesti', () 
   });
   it('sv.sisalto avaimet ovat kaikki live-PANKKIsta (ei orpoja avaimia)', () => {
     const live = reachableStrings();
+    // erä 118: progressiivisten tehtävien mittari-kentät (pelaajalle näkyvä ohje) ovat sisalto-kartassa, vaikka eivät kuulu T-pankin kenttiin
+    readFileSync(join(__dir, '..', 'harjoitelogiikka_v4.js'), 'utf8').replace(/\n\s*mittari: '((?:[^'\\]|\\.)*)',/g, (m, x) => { live.add(x.replace(/\\'/g, "'")); return m; });
     const orvot = Object.keys(H.HARJOITE_I18N.sv.sisalto).filter((k) => !live.has(k));
     expect(orvot).toEqual([]);
   });
