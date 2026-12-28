@@ -594,12 +594,19 @@ async function tallennaJoukkue() {
     // Järjestysnumero ikäluokan perusteella (U10=10, U15=15 jne.)
     const jarjestys = parseInt(ika.replace(/\D/g, '')) || 99;
 
-    await db.collection('seurat').doc(tila.seuraId)
-      .collection('joukkueet').doc(id)
-      .set({
-        nimi, ikaryhma: ika, vuosi: vuosi || null,
-        jarjestys, luotu: firebase.firestore.FieldValue.serverTimestamp(),
-      });
+    // Luonti ei koskaan korvaa olemassa olevaa dokumenttia (nimenvaihdon jälkeen vanha tunniste voi kuulua toiselle joukkueelle):
+    // transaktio, varattu tunniste saa vapaan jatkeen _2, _3…
+    const kok = db.collection('seurat').doc(tila.seuraId).collection('joukkueet');
+    await db.runTransaction(async (tx) => {
+      for (let n = 1; n <= 50; n++) {
+        const r = kok.doc(n === 1 ? id : id + '_' + n);
+        if (!(await tx.get(r)).exists) {
+          tx.set(r, { nimi, ikaryhma: ika, vuosi: vuosi || null, jarjestys, luotu: firebase.firestore.FieldValue.serverTimestamp() });
+          return;
+        }
+      }
+      throw new Error('no free team id');
+    });
 
     nappi.disabled    = false;
     nappi.textContent = tmHT('Tallenna joukkue');

@@ -525,13 +525,14 @@ exports.korjaaJoukkueenTestipvm = functions
     // 2. Hae seuran pelaajat, suodata joukkue case-insensitively (sama logiikka kuin VP/Master).
     const snap = await db.collection('seurat').doc(seuraId).collection('pelaajat').get();
     const jLow = String(joukkue).toLowerCase().trim();
-    const jId = jLow.replace(/\s+/g, '_');
+    const jDocs = []; (await db.collection('seurat').doc(seuraId).collection('joukkueet').get()).forEach(function (d) { jDocs.push({ id: d.id, nimi: (d.data() || {}).nimi }); });
+    const jDoc = require('./tm_joukkue.js').tmEtsiJoukkueDoc(joukkue, jDocs), jId = jDoc ? String(jDoc.id).toLowerCase().trim() : null;   // PR 1e-A: joukkuedokumentin id, ei slugia nimestä
     const kohteet = [];
     snap.forEach(function (doc) {
       const d = doc.data();
       const jk = String(d.joukkue || d.joukkueNimi || '').toLowerCase().trim();
       const arr = Array.isArray(d.joukkueet) ? d.joukkueet.map(function (x) { return String(x).toLowerCase().trim(); }) : [];
-      if (jk !== jLow && arr.indexOf(jLow) < 0 && arr.indexOf(jId) < 0) return;
+      if (jk !== jLow && arr.indexOf(jLow) < 0 && (!jId || arr.indexOf(jId) < 0)) return;
       // Vain pelaajat joilla on jokin korjattava kenttä (testattu tässä sessiossa).
       const omatKentat = kentat.filter(function (k) { return d[k] != null && d[k] !== ''; });
       if (!omatKentat.length) return;
