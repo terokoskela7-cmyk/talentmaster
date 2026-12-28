@@ -120,7 +120,7 @@ describe.skipIf(!CHROME_KAYTOSSA)('Pelaaja erä 1 PR A (selain)', () => {
       return { taustaVieritys, vieritetty: s.scrollTop > 0, nakyy: nakyy(), top: s.scrollTop };
     });
     if (!r.ei) { expect(r.taustaVieritys).toBe(0); expect(r.vieritetty).toBe(true); expect(r.nakyy).toBe(true); }
-    expect(r.ei, 'k1Kuittaus puuttuu Kenttä-näkymästä').toBeUndefined();
+    expect(r.ei, 'TÄNÄÄN C2: kuittaus (fiilis + raskaus) siirtyi Tehty-sivulle (tests/c2_treeni_sivu_selain.test.js) → Kenttä-näkymässä ei enää #k1Kuittaus-korttia').toBe(true);
     await sulje();
   }, 60000);
 
