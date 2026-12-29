@@ -113,7 +113,7 @@ describe('#3b scripts/korjaa_kalenterin_joukkue.js: nimi → id, joukkueettomia 
 });
 
 describe('#4 Kalenterin poisto ilman oikeutta: syy näkyviin, Poista piilossa etukäteen', () => {
-  const syy = 'Voit muokata ja poistaa vain oman joukkueesi tapahtumia tai itse luomiasi tapahtumia.';
+  const syy = 'Et voi muokata tätä tapahtumaa. Pyydä muutosta tapahtuman luojalta tai seuran johdolta.';
   it('tmPoistoEste: luoja ✓, johto ✓, SA ✓; toisen luoma tai luojaton valmentajalle → syy', () => {
     expect(K.tmPoistoEste({ luoja_uid: 'u1' }, { uid: 'u1' })).toBeNull(); expect(K.tmPoistoEste({ luoja_uid: 'u2' }, { uid: 'u1', johto: true })).toBeNull(); expect(K.tmPoistoEste({ luoja_uid: 'u2' }, { uid: 'u1', sa: true })).toBeNull();
     expect(K.tmPoistoEste({ luoja_uid: 'u2' }, { uid: 'u1' })).toEqual({ syy }); expect(K.tmPoistoEste({}, { uid: 'u1' })).toEqual({ syy }); expect(K.tmPoistoEste({ luoja_uid: 'u1' }, { uid: '' })).toEqual({ syy }); expect(K.tmPoistoEste({ luoja_uid: 'u1' }, null)).toEqual({ syy });

@@ -18145,14 +18145,14 @@ function _vpMuokkaaTapahtuma(t) {
       tall.disabled = true; tall.textContent = vpT('Tallennetaan…');
       try {
         var cu = firebase.auth().currentUser; if (cu) await cu.getIdToken(true);
-        var muid = _uid || (cu ? cu.uid : null);
+        var muid = _uid || (cu ? cu.uid : null), _mkNimi = await _vpOmaNimi();   // PR 1f: muokkaaja_nimi + muokattu_pvm aina yhdessä ("Viimeksi muutti")
         var yhteiset = {
           nimi: nimiI.value.trim() || t.nimi || null,
           paikka: paikkaI.value.trim() || null,
           tila: tilaI.value,
           pelaajaviesti: pviestiI.value.trim().slice(0, 200) || null,   // P7-c fix2 (B); tyhjennetty → null
           paivitetty: firebase.firestore.FieldValue.serverTimestamp(),
-          muokkaaja_uid: muid
+          muokkaaja_uid: muid, muokkaaja_nimi: _mkNimi, muokattu_pvm: firebase.firestore.FieldValue.serverTimestamp()
         };
         // P7-c.2: logistiikka (vain ei-tyhjät kentät; tyhjennetty → null = ei näytetä).
         if (showLog) {
@@ -18314,12 +18314,12 @@ function avaaKalenteriTapahtuma(tapahtumaId) {
       poista.disabled = true; poista.textContent = vpT('Poistetaan…');
       try {
         var cu = firebase.auth().currentUser; if (cu) await cu.getIdToken(true);
-        var uid = _uid || (cu ? cu.uid : null);
+        var uid = _uid || (cu ? cu.uid : null), _mkNimi = await _vpOmaNimi();   // PR 1f: kuka peruutti
         var docit = await _vpSkooppiDocit(t, scope);
         var batch = db.batch();
         var col = db.collection('seurat').doc(_seuraId).collection('kalenteri');
         docit.forEach(function(d) {
-          batch.set(col.doc(d.id), { poistettu: true, poistettu_uid: uid, poistettu_pvm: firebase.firestore.FieldValue.serverTimestamp(), paivitetty: firebase.firestore.FieldValue.serverTimestamp(), muokkaaja_uid: uid }, { merge: true });
+          batch.set(col.doc(d.id), { poistettu: true, poistettu_uid: uid, poistettu_pvm: firebase.firestore.FieldValue.serverTimestamp(), paivitetty: firebase.firestore.FieldValue.serverTimestamp(), muokkaaja_uid: uid, muokkaaja_nimi: _mkNimi, muokattu_pvm: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
         });
         await batch.commit();
         toast(vpT('Poistettu (') + docit.length + ')', 'ok');

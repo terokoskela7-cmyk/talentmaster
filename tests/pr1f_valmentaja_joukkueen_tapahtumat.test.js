@@ -30,17 +30,39 @@ describe('PR 1f · tmKalSaaMuokata — YKSI oikeusfunktio (Rules v3.86 peilaus)'
   });
   it('tmPoistoEste käyttää samaa funktiota: oman joukkueen VP:n tapahtuma → ei estettä; toisen joukkueen → syy', () => {
     expect(KY.tmPoistoEste(T(), VAL)).toBeNull(); expect(KY.tmPoistoEste(T({ joukkue: 'fcl_p12' }), VAL)).toEqual({ syy: KY.POISTO_SYY });
-    expect(KY.POISTO_SYY).toMatch(/joukkue/); expect(KY.tmPoistoEste(T({ tyyppi: 'seuran_tauko' }), VP)).toBeNull();
+    expect(KY.POISTO_SYY).toBe('Et voi muokata tätä tapahtumaa. Pyydä muutosta tapahtuman luojalta tai seuran johdolta.'); expect(KY.tmPoistoEste(T({ tyyppi: 'seuran_tauko' }), VP)).toBeNull();
   });
   it('lib ja Rules samat tyypit: harjoitus|ottelu; Rules-haara olemassa ja versio 3.86', () => {
     expect(RULES).toMatch(/firestore\.rules v3\.86/); expect(RULES).toMatch(/function kalJoukkueMuokkaus/); expect(RULES).toMatch(/kalTyyppi\(d\) in \['harjoitus', 'ottelu'\]/);
     expect(RULES).toMatch(/\|\| kalJoukkueMuokkaus\(seuraId\)/); expect(RULES).toMatch(/Muutokset v3\.85 → v3\.86/);
     const sallitut = KY.JOUKKUE_MUOKKAUS_TYYPIT; expect(sallitut).toEqual(['harjoitus', 'ottelu']);
   });
-  it('muokkaajarivi: nimi + päivä näkyy, puuttuva nimi → tyhjä', () => {
-    const t = (s) => 'T:' + s;
-    expect(KY.tmKalMuokkaajaRivi({ muokkaaja_nimi: 'Matti Meikäläinen', paivitetty: { toDate: () => new Date(2027, 0, 4, 12) } }, t)).toBe('T:Viimeksi muutti: Matti Meikäläinen · 4.1.2027');
-    expect(KY.tmKalMuokkaajaRivi({ muokkaaja_nimi: 'Matti' }, t)).toBe('T:Viimeksi muutti: Matti'); expect(KY.tmKalMuokkaajaRivi({}, t)).toBe(''); expect(KY.tmKalMuokkaajaRivi(null, t)).toBe('');
+  it('muokkaajarivi: nimi + päivä muokattu_pvm:stä; paivitetty (läsnäolo, RPE) ei vaikuta; puuttuva nimi → tyhjä', () => {
+    const t = (x) => 'T:' + x, pvm = (y, k, p) => ({ toDate: () => new Date(y, k - 1, p, 12) });
+    expect(KY.tmKalMuokkaajaRivi({ muokkaaja_nimi: 'Matti Meikäläinen', muokattu_pvm: pvm(2027, 1, 4), paivitetty: pvm(2027, 1, 9) }, t)).toBe('T:Viimeksi muutti: Matti Meikäläinen · 4.1.2027');
+    expect(KY.tmKalMuokkaajaRivi({ muokkaaja_nimi: 'Matti', paivitetty: pvm(2027, 1, 9) }, t)).toBe('T:Viimeksi muutti: Matti');   // ei päivää paivitetystä
+    expect(KY.tmKalMuokkaajaRivi({ muokattu_pvm: pvm(2027, 1, 4) }, t)).toBe(''); expect(KY.tmKalMuokkaajaRivi({}, t)).toBe(''); expect(KY.tmKalMuokkaajaRivi(null, t)).toBe('');
+  });
+  it('valmentaja muokkaa → toinen merkitsee läsnäolon → rivi ei muutu (läsnäolon kirjoitus ei koske muokkaaja_nimi/muokattu_pvm)', () => {
+    let doc = { muokkaaja_nimi: 'Valmentaja V', muokattu_pvm: { toDate: () => new Date(2027, 0, 4) }, paivitetty: { toDate: () => new Date(2027, 0, 4) } };
+    const rivi = () => KY.tmKalMuokkaajaRivi(doc, (x) => x), ennen = rivi();
+    doc = Object.assign({}, doc, { lasnaolo_kooste: { paikalla: 8 }, paivitetty: { toDate: () => new Date(2027, 0, 11) }, muokkaaja_uid: 'toinen' });   // Masterin läsnäolokirjoitus (_tapPaiv)
+    expect(rivi()).toBe(ennen);
+    expect(MASTER).toMatch(/var _tapPaiv = \{ lasnaolo_kooste: kooste, paivitetty: [^}]*muokkaaja_uid: muid \}/);   // läsnäolo ei kirjoita nimeä eikä muokattu_pvm:ää
+    expect(MASTER.match(/var _tapPaiv = \{[^}]*\}/)[0]).not.toMatch(/muokkaaja_nimi|muokattu_pvm/);
+  });
+  it('VP_v25 kirjoittaa muokkauksessa ja poistossa nimen + muokattu_pvm:n yhdessä (VP:n nimi näkyy)', () => {
+    const VP = lue('TalentMaster_VP_v25.html');
+    expect(VP).toMatch(/_mkNimi = await _vpOmaNimi\(\)/); expect((VP.match(/muokkaaja_nimi: _mkNimi, muokattu_pvm: firebase\.firestore\.FieldValue\.serverTimestamp\(\)/g) || []).length).toBe(2);
+    const luku = VP.match(/var yhteiset = \{[\s\S]*?\n        \};/)[0]; expect(luku).toMatch(/muokkaaja_uid: muid, muokkaaja_nimi: _mkNimi, muokattu_pvm/);
+    expect(MASTER.match(/function _calMuokkaaja\(\)[^\n]*/)[0]).toMatch(/muokkaaja_nimi:[^\n]*muokattu_pvm: firebase\.firestore\.FieldValue\.serverTimestamp\(\)/);
+    // vm-ajo: VP:n omasta nimestä tulee rivin nimi
+    const rivi = KY.tmKalMuokkaajaRivi({ muokkaaja_uid: 'vp-1', muokkaaja_nimi: 'Vesa VP', muokattu_pvm: { toDate: () => new Date(2027, 0, 5) } }, (x) => x); expect(rivi).toBe('Viimeksi muutti: Vesa VP · 5.1.2027');
+  });
+  it('Rules: kalJoukkueMuokkaus on update-ketjun VIIMEINEN haara (get() vasta kun halvemmat haarat eivät riitä)', () => {
+    const upd = RULES.slice(RULES.indexOf("allow update: if !('muistiinpanot' in request.resource.data)"), RULES.indexOf('// Ei hard-deletea'));
+    expect(upd.indexOf('kalJoukkueMuokkaus(seuraId)')).toBeGreaterThan(upd.indexOf('ryhmanVastaavaTapahtumassa(seuraId)')); expect(upd.indexOf('kalJoukkueMuokkaus(seuraId)')).toBeGreaterThan(upd.indexOf("hasOnly(['paivitetty', 'muokkaaja_uid'"));
+    expect(upd.trim().endsWith('kalJoukkueMuokkaus(seuraId));')).toBe(true);
   });
 });
 

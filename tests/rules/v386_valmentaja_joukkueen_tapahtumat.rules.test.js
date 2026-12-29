@@ -18,7 +18,8 @@ let env;
 beforeAll(async () => { env = await initializeTestEnvironment({ projectId: 'talentmaster-v386', firestore: { rules: RULES, host: HOST, port: Number(PORT) } }); });
 afterAll(async () => { if (env) await env.cleanup(); });
 
-const T = (x) => Object.assign({ tyyppi: 'harjoitus', nimi: 'Harjoitus', joukkue: 'fcl_p13', luoja_uid: 'vp-1', poistettu: false }, x || {});
+/* Oikean muotoinen tapahtuma kuten Täytä viikko tallentaa: joukkue + joukkueet[] + kohde.tyyppi 'joukkue'. */
+const T = (x) => Object.assign({ tyyppi: 'harjoitus', nimi: 'Harjoitus', joukkue: 'fcl_p13', joukkueet: ['fcl_p13'], kohde: { tyyppi: 'joukkue' }, luoja_uid: 'vp-1', poistettu: false }, x || {});
 beforeEach(async () => {
   await env.clearFirestore();
   await env.withSecurityRulesDisabled(async (c) => {
@@ -30,20 +31,20 @@ beforeEach(async () => {
     const k = (id, d) => setDoc(doc(db, 'seurat', A, 'kalenteri', id), d);
     await k('harj-vp', T());
     await k('harj-oma', T({ luoja_uid: 'val-1' }));
-    await k('harj-toinen', T({ joukkue: 'fcl_p12' }));
+    await k('harj-toinen', T({ joukkue: 'fcl_p12', joukkueet: ['fcl_p12'] }));
     await k('ottelu', T({ tyyppi: 'ottelu' }));
     await k('tauko', { tyyppi: 'seuran_tauko', nimi: 'Tauko', luoja_uid: 'vp-1' });
     await k('jaksopalaveri', T({ tyyppi: 'jaksopalaveri' }));
     await k('testi', T({ tyyppi: 'testitapahtuma' }));
     await k('ryhma', T({ kohde: { tyyppi: 'ryhma', ryhma_id: 'r1' } }));
     await k('monta', T({ joukkueet: ['fcl_p13', 'fcl_p12'] }));
-    await k('ilman-joukkuetta', T({ joukkue: null }));
+    await k('ilman-joukkuetta', T({ joukkue: null, joukkueet: [] }));
   });
 });
 const kayt = (uid, rooli, seura) => env.authenticatedContext(uid, { rooli, seuraId: seura || A }).firestore();
 const val = () => kayt('val-1', 'valmentaja'), vp = () => kayt('vp-1', 'vp');
 const ev = (db, id, s = A) => doc(db, 'seurat', s, 'kalenteri', id);
-const MUOK = { muokkaaja_uid: 'val-1' };
+const MUOK = { muokkaaja_uid: 'val-1', muokkaaja_nimi: 'Matti Valmentaja', muokattu_pvm: new Date() };
 
 describe('v3.86 · valmentaja muokkaa oman joukkueensa harjoituksia luojasta riippumatta', () => {
   it('valmentaja: VP:n luoma oman joukkueen harjoitus — muokkaus, siirto ja peruminen (soft-delete) onnistuvat', async () => {
@@ -73,6 +74,7 @@ describe('v3.86 · valmentaja muokkaa oman joukkueensa harjoituksia luojasta rii
     await assertFails(updateDoc(ev(val(), 'harj-vp'), { luoja_uid: 'joku', ...MUOK }));
   });
   it('joukkueen vaihto toisen joukkueen tapahtumaksi ✗ (joukkue, joukkueet, tyhjennys)', async () => {
+    await assertFails(updateDoc(ev(val(), 'harj-vp'), { joukkue: 'fcl_p12', joukkueet: ['fcl_p12'], ...MUOK }));
     await assertFails(updateDoc(ev(val(), 'harj-vp'), { joukkue: 'fcl_p12', ...MUOK }));
     await assertFails(updateDoc(ev(val(), 'harj-vp'), { joukkueet: ['fcl_p13', 'fcl_p12'], ...MUOK }));
     await assertFails(updateDoc(ev(val(), 'harj-vp'), { joukkue: null, ...MUOK }));
@@ -81,6 +83,10 @@ describe('v3.86 · valmentaja muokkaa oman joukkueensa harjoituksia luojasta rii
     await assertFails(updateDoc(ev(val(), 'harj-vp'), { tyyppi: 'seuran_tauko', ...MUOK }));
     await assertFails(updateDoc(ev(val(), 'harj-vp'), { tyyppi: 'jaksopalaveri', ...MUOK }));
     await assertSucceeds(updateDoc(ev(val(), 'harj-vp'), { tyyppi: 'ottelu', ...MUOK }));
+  });
+  it('läsnäolon tallennus omaan joukkueeseen kulkee field-level-haaran kautta (toinen valmentaja, VP:n luoma harjoitus)', async () => {
+    await env.withSecurityRulesDisabled(async (c) => { await setDoc(doc(c.firestore(), 'seurat', A, 'kayttajat', 'val-4'), { rooli: 'valmentaja', joukkueet: [] }); });
+    await assertSucceeds(updateDoc(ev(kayt('val-4', 'valmentaja'), 'harj-vp'), { lasnaolo_kooste: { paikalla: 9 }, paivitetty: new Date(), muokkaaja_uid: 'val-4' }));
   });
   it('muistiinpanot-kenttä tapahtumadokumenttiin ✗; hard-delete ✗', async () => {
     await assertFails(updateDoc(ev(val(), 'harj-vp'), { muistiinpanot: 'x', ...MUOK }));

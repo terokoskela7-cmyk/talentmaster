@@ -1698,7 +1698,6 @@ service cloud.firestore {
                       || (onOmaSeura(seuraId) && onJohtoRooli())
                       || (onOmanSeuranValmentaja(seuraId)
                           && resource.data.luoja_uid == request.auth.uid)
-                      || kalJoukkueMuokkaus(seuraId)   // v3.86 (PR 1f): oman joukkueen harjoitus/peli luojasta riippumatta
                       || (onOmanSeuranValmentaja(seuraId)
                           && request.resource.data.diff(resource.data).affectedKeys()
                              .hasOnly(['paivitetty', 'muokkaaja_uid',
@@ -1714,7 +1713,9 @@ service cloud.firestore {
                       || (onOmanSeuranValmentaja(seuraId) && ryhmanVastaavaTapahtumassa(seuraId)
                           && request.resource.data.get('kohde', {}).get('tyyppi', '') == 'ryhma'
                           && request.resource.data.kohde.get('ryhma_id', '') == resource.data.kohde.ryhma_id
-                          && request.resource.data.get('luoja_uid', '') == resource.data.get('luoja_uid', '')));
+                          && request.resource.data.get('luoja_uid', '') == resource.data.get('luoja_uid', ''))
+                      // v3.86 (PR 1f): oman joukkueen harjoitus/peli luojasta riippumatta. VIIMEISENÄ: get()-haku (valmentajanJoukkueet) tehdään vain, kun mikään halvempi haara ei riitä (esim. läsnäolon tallennus ei maksa lukua).
+                      || kalJoukkueMuokkaus(seuraId));
 
         // Ei hard-deletea — soft-delete (poistettu:true) update-kautta
         allow delete: if onSuperAdmin();
