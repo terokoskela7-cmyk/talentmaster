@@ -202,11 +202,11 @@ describe.skipIf(!CHROME_KAYTOSSA)('Pelaaja · Tänään C3 (selain)', () => {
     await asetaKoko(393, 852); expect(virheet()).toEqual([]);
   }, 120000);
 
-  it('ikäryhmät 8–12 ja 16–19: toimiva versio (kenttä, treeni, linkkirivi, tapahtumarivi) fi + sv', async () => {
+  it('ikäryhmät 8–12 ja 16–19 (C4: omat sivut): treeni (Tein sen! / Aloita), linkkirivi, tapahtumarivi, ei kenttää; fi + sv — tarkemmin c4_tanaan_selain', async () => {
     for (const [ika, kieli] of [[10, 'fi'], [17, 'fi'], [10, 'sv'], [17, 'sv']]) {
       await aseta({ tila: 'vk3', ika, kieli }); const t = await teksti();
-      expect(await a.p.evaluate(() => !!document.querySelector('[data-c3] .kt') && !!document.querySelector('[data-tr-aloita]') && !!document.querySelector('[data-c3-linkit]') && !!document.querySelector('[data-c3-tapahtuma]')), ika + kieli).toBe(true);
-      expect(await ei_vaaka(), ika + kieli).toBe(true); expect(t).not.toMatch(/undefined|NaN|\[object/); await kuva('393-ika' + ika + '-' + kieli);
+      expect(await a.p.evaluate((ika) => !document.querySelector('[data-c3] .kt') && !!document.querySelector(ika === 10 ? '[data-tr-tein-sen]' : '[data-tr-aloita]') && !!document.querySelector('[data-c3-linkit]') && !!document.querySelector('[data-c3-tapahtuma]'), ika), ika + kieli).toBe(true);
+      expect(await ei_vaaka(), ika + kieli).toBe(true); expect(t).not.toMatch(/undefined|NaN|\[object/);
     }
   }, 90000);
 
