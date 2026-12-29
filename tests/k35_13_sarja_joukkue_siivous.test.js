@@ -1,4 +1,4 @@
-/* K35-13: sarjan joukkue-pakko + doc-id · normalisoiDocId-täsmäys korjausskriptissä · testitapahtumien soft-delete-siivous. */
+/* K35-13: sarjan joukkue-pakko + doc-id · docin nykyisen nimen täsmäys korjausskriptissä (varahaku poistettu PR 1e-B1) · testitapahtumien soft-delete-siivous. */
 const fs = require('fs'), path = require('path');
 const MAL = require('../lib/tm_kalenteri_malli.js'), R = require('../lib/tm_ryhmat.js'), K = require('../scripts/korjaa_kalenterin_joukkue.js'), S = require('../scripts/siivoa_testitapahtumat.js');
 const MASTER = fs.readFileSync(path.join(__dirname, '..', 'TalentMaster_Master_v16.html'), 'utf8');
@@ -34,12 +34,12 @@ describe('#2 toistuvan sarjan luonti: joukkue-pakko + doc-id jokaiseen tapahtuma
   });
 });
 
-describe('#1 korjaa_kalenterin_joukkue.js: normalisoiDocId(nimi) === doc-id (muut seurat)', () => {
-  it('normalisoiDocId: pieniksi, ääkköset perusmerkeiksi, väli/viiva → _', () => { expect(K.normalisoiDocId('KPV U13')).toBe('kpv_u13'); expect(K.normalisoiDocId(' SJK  P14-Musta ')).toBe('sjk_p14_musta'); expect(K.normalisoiDocId('Sibbo Vargarna 2014 Blå')).toBe('sibbo_vargarna_2014_bla'); expect(K.normalisoiDocId('')).toBe(''); expect(K.normalisoiDocId(null)).toBe(''); });
-  it('nimi joka ei täsmää docin nimeen mutta normalisoituu doc-id:ksi → id; muuten tunnistamaton (ei arvausta)', () => {
+describe('#1 korjaa_kalenterin_joukkue.js: nimi → tunniste vain docin NYKYISEN nimen kautta (PR 1e-B1: nimestä johdettu varahaku pois)', () => {
+  it('nimi joka ei ole joukkueen nykyinen nimi → tunnistamaton (ei arvausta, vaikka normalisoituisi doc-id:ksi)', () => {
     const docs = [{ id: 'sjk_p14_musta', nimi: 'P14 Musta' }, { id: 'fcl_u12', nimi: 'FCL U12' }], e = (id, j) => ({ id, joukkue: j, joukkueet: [] });
     const r = K.laske([e('a', 'SJK P14 Musta'), e('b', 'FCL U12'), e('c', 'Joku Muu')], docs);
-    expect(r.muutokset.map((m) => [m.id, m.data.joukkue])).toEqual([['a', 'sjk_p14_musta'], ['b', 'fcl_u12']]); expect(r.tunnistamattomat).toEqual([{ id: 'c', arvo: 'Joku Muu' }]);
+    expect(r.muutokset.map((m) => [m.id, m.data.joukkue])).toEqual([['b', 'fcl_u12']]); expect(r.tunnistamattomat).toEqual([{ id: 'a', arvo: 'SJK P14 Musta' }, { id: 'c', arvo: 'Joku Muu' }]);
+    expect(K.normalisoiDocId).toBeUndefined();
   });
   it('doc-id sellaisenaan ja docin nimi toimivat kuten ennen; joukkueettomat edelleen koskematta', () => {
     const docs = [{ id: 'kpv_u13', nimi: 'KPV U13' }], r = K.laske([{ id: 'a', joukkue: 'kpv_u13', joukkueet: ['kpv_u13'], joukkue_nimi: 'KPV U13' }, { id: 'b', joukkue: 'KPV U13', joukkueet: [] }, { id: 'c', joukkue: '', joukkueet: [] }], docs);

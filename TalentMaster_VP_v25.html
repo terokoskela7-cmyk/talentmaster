@@ -23195,6 +23195,8 @@ async function _vpPelUusiJoukkue() {
   /* Doc-ID luettavana sluginä kuten Seurahallinnassa (§18: joukkueet[] on ID-lista). */
   var id = nimi.toLowerCase().replace(/[åä]/g, 'a').replace(/ö/g, 'o').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
   if (!id) { toast(vpT('Nimestä ei saatu tunnistetta'), 'virhe'); return; }
+  /* Samannimistä joukkuetta ei luoda (nimihaut löytäisivät vain ensimmäisen): vertailu tmNormJoukkueAvain:lla KAIKKIIN seuran joukkueisiin, ei vain samaan tunnisteeseen. */
+  if (Object.keys(_joukkueNimet || {}).some(function (k) { return tmNormJoukkueAvain(_joukkueNimet[k]) === tmNormJoukkueAvain(nimi); })) { var vm = t('yleiset.joukkue_nimi_varattu'); toast(vm, 'virhe'); return; }
   try {
     /* Luonti ei koskaan kirjoita olemassa olevaan dokumenttiin (nimenvaihdon jälkeen vanha tunniste voi olla eri joukkueen): transaktio, varattu tunniste saa vapaan jatkeen _2, _3… */
     var kok = db.collection('seurat').doc(_seuraId).collection('joukkueet');

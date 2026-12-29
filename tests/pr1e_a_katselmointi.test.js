@@ -51,7 +51,7 @@ const ALKU = () => ({ [PRE + 'x_p10']: { nimi: 'X P11', vanha: true } });
 describe('VP _vpPelUusiJoukkue — ei kirjoita olemassa olevaan', () => {
   const VP = lue('TalentMaster_VP_v25.html');
   async function aja(nimi, db) {
-    const toastit = [], sb = { db, _seuraId: 's', _joukkueNimet: {}, toast: (m, t) => toastit.push([m, t]), vpT: (x) => x, prompt: () => nimi,
+    const toastit = [], sb = { t: () => '', tmNormJoukkueAvain: J.tmNormJoukkueAvain, db, _seuraId: 's', _joukkueNimet: {}, toast: (m, t) => toastit.push([m, t]), vpT: (x) => x, prompt: () => nimi,
       _vpPelTaytaKohdeValitsin() {}, document: { getElementById: () => ({}) }, firebase: { firestore: { FieldValue: { serverTimestamp: () => 'TS' } } } };
     vm.createContext(sb); vm.runInContext(pura(VP, 'async function _vpPelUusiJoukkue('), sb); await vm.runInContext('_vpPelUusiJoukkue()', sb); return { sb, toastit };
   }
@@ -73,7 +73,7 @@ describe('Seura tallennaJoukkue — ei korvaa olemassa olevaa', () => {
   const SH = lue('seura/seura_hallinta.js');
   it('x_p10 "X P11" olemassa; uusi id x_p10 → vanha ei muutu, uusi x_p10_2', async () => {
     const db = fakeDb(ALKU()); const arvot = { jouk_nimi: 'X P10', jouk_ika: 'P10', jouk_id: 'x_p10', jouk_vuosi: '2016' };
-    const toastit = [], sb = { db, tila: { seuraId: 's' }, tmHT: (x) => x, naytaModalVirhe: (a, m) => toastit.push(m), naytaToast: (m) => toastit.push(m), suljeModal() {},
+    const toastit = [], sb = { t: () => '', tmNormJoukkueAvain: J.tmNormJoukkueAvain, db, tila: { seuraId: 's' }, tmHT: (x) => x, naytaModalVirhe: (a, m) => toastit.push(m), naytaToast: (m) => toastit.push(m), suljeModal() {},
       document: { getElementById: (id) => (id in arvot ? { value: arvot[id] } : { disabled: false, textContent: '' }) }, firebase: { firestore: { FieldValue: { serverTimestamp: () => 'TS' } } } };
     vm.createContext(sb); vm.runInContext(pura(SH, 'async function tallennaJoukkue('), sb); await vm.runInContext('tallennaJoukkue()', sb);
     expect(db.store.get(PRE + 'x_p10')).toEqual({ nimi: 'X P11', vanha: true });

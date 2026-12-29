@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TalentMaster™ — Valmentaja v16</title>
 <script>/* Versio-tarkistus (cache): pakottaa reloadin kun uusi versio deployattu. APP_VERSION leimataan scripts/bump_version.js:llä. */
-(function(){var APP_VERSION='1798491736727';var RK='tm-reload-to';function check(){fetch('version.json?cb='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(d){if(!d||!d.v||d.v===APP_VERSION)return;if(sessionStorage.getItem(RK)===d.v)return;sessionStorage.setItem(RK,d.v);var u=new URL(location.href);u.searchParams.set('_v',d.v);location.replace(u.toString());}).catch(function(){});}check();document.addEventListener('visibilitychange',function(){if(!document.hidden)check();});setInterval(check,300000);})();</script>
+(function(){var APP_VERSION='1798526715405';var RK='tm-reload-to';function check(){fetch('version.json?cb='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(d){if(!d||!d.v||d.v===APP_VERSION)return;if(sessionStorage.getItem(RK)===d.v)return;sessionStorage.setItem(RK,d.v);var u=new URL(location.href);u.searchParams.set('_v',d.v);location.replace(u.toString());}).catch(function(){});}check();document.addEventListener('visibilitychange',function(){if(!document.hidden)check();});setInterval(check,300000);})();</script>
 <style>/* K1b: kirjautumislomaketta ei näytetä ennen kuin Firebase on kertonut istunnon tilan (deeplink ?ws=…&toiminto=… ei saa vilauttaa "kirjautumista ulos"). _naytaLogin() poistaa luokan. */
 html.tm-auth-odottaa #sLogin{display:none!important}
 html.tm-auth-odottaa body::after{content:"";position:fixed;left:50%;top:50%;width:28px;height:28px;margin:-14px 0 0 -14px;border:2px solid rgba(128,128,120,.3);border-top-color:#28B090;border-radius:50%;animation:tmAuthSpin .8s linear infinite}
@@ -2928,9 +2928,9 @@ async function _lataaTestitapahtumat() {
     // Etsi tämän päivän testit
     const tanaan = tmPaivaIso(new Date());
     // Suodata joukkueen mukaan myös tänään-tapahtumat
-    _todayTestit = window.TM_KOTI_LUVUT.avoimetTestit(_testitapahtumat, _joukkue).filter(t => t.pvm === tanaan);   // YKSI avoimen testin määritelmä (audit 27)
+    _todayTestit = window.TM_KOTI_LUVUT.avoimetTestit(_testitapahtumat, { id: _calJoukkueId(), nimi: _joukkue }).filter(t => t.pvm === tanaan);   // YKSI avoimen testin määritelmä (audit 27)
     // Päivitä badget
-    const avoimet = window.TM_KOTI_LUVUT.avoimetTestit(_testitapahtumat, _joukkue).length;
+    const avoimet = window.TM_KOTI_LUVUT.avoimetTestit(_testitapahtumat, { id: _calJoukkueId(), nimi: _joukkue }).length;
     const badge = document.getElementById('wsTestitBadge');
     if (badge) { badge.textContent = avoimet || ''; badge.style.display = avoimet ? 'inline-flex' : 'none'; }
     // Re-render affected views
@@ -3451,8 +3451,8 @@ function renderTestit() {
 
   // Suodata joukkueen mukaan jos joukkue on valittu
   // Jos tapahtumalla ei ole joukkuetta, se näkyy kaikille (seuratason tapahtuma)
-  const _suodataJoukkue = (t) => window.TM_KOTI_LUVUT.testiKuuluuJoukkueelle(t, _joukkue);
-  const avoimet = window.TM_KOTI_LUVUT.avoimetTestit(_testitapahtumat, _joukkue);   // YKSI avoimen testin määritelmä (audit 27)
+  const _suodataJoukkue = (t) => window.TM_KOTI_LUVUT.testiKuuluuJoukkueelle(t, { id: _calJoukkueId(), nimi: _joukkue });
+  const avoimet = window.TM_KOTI_LUVUT.avoimetTestit(_testitapahtumat, { id: _calJoukkueId(), nimi: _joukkue });   // YKSI avoimen testin määritelmä (audit 27)
   const suljetut = (_testitapahtumat || []).filter(t => t.tila === 'suljettu' && _suodataJoukkue(t));
 
   avoimetEl.innerHTML = avoimet.length
@@ -5714,7 +5714,7 @@ function _renderMetrics() {
   if (!_demo && _seuraId) {
     el.innerHTML = [
       { lbl:masterT('Pelaajia'), val:_pelaajatData.length||'—', ctx:_joukkue||_seuraId },
-      { lbl:masterT('Avoimet testit'), val:window.TM_KOTI_LUVUT.avoimetTestit(_testitapahtumat, _joukkue).length||'0', ctx:'' },
+      { lbl:masterT('Avoimet testit'), val:window.TM_KOTI_LUVUT.avoimetTestit(_testitapahtumat, { id: _calJoukkueId(), nimi: _joukkue }).length||'0', ctx:'' },
     ].map(m => `<div class="metric-card"><div class="metric-lbl caps">${m.lbl}</div>` +
       `<div class="metric-val serif">${m.val}</div>` +
       `<div style="font-size:11px;color:var(--ink3)">${m.ctx}</div></div>`).join('');
@@ -9711,7 +9711,7 @@ function renderSeason() { if (_mPiilossa('season')) return;
     const grid = document.getElementById('seasonGrid');
     if (grid) {
       const suljetut = (_testitapahtumat||[]).filter(t => t.tila === 'suljettu').length;
-      const avoimet  = window.TM_KOTI_LUVUT.avoimetTestit(_testitapahtumat, _joukkue).length;
+      const avoimet  = window.TM_KOTI_LUVUT.avoimetTestit(_testitapahtumat, { id: _calJoukkueId(), nimi: _joukkue }).length;
       const xfN = P.filter(p => p.signaali === 'xfactor' || p.signaali === 'hidden').length;
       const sek = [P.length + masterT(' pelaajaa'), xfN + masterT(' signaalia'), suljetut + masterT(' testiä (') + avoimet + masterT(' avoinna)'), (_kirjaukset||[]).length + masterT(' kirjausta')];
       grid.style.display = 'block';

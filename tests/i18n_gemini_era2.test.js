@@ -19,7 +19,8 @@ const ERA56 = new Set(Object.keys(JSON.parse(require('fs').readFileSync(require(
 const ERA69 = new Set(Object.keys(JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'docs/i18n/sv_kaannoserae_69_gemini.json'), 'utf8')).osiot.tm_lang.rivit));   // erän 69 avaimet (palaute-näkyvyys 0a: merkkinäkymä)
 const ERA109 = new Set(Object.keys(JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'docs/i18n/sv_kaannoserae_109_gemini.json'), 'utf8')).osiot.tm_lang.rivit));   // erän 109 avain (Pelaaja K2: taustalatauksen virhetoast)
 const ERA112 = new Set(Object.keys(JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'docs/i18n/sv_kaannoserae_112_gemini.json'), 'utf8')).osiot.tm_lang.rivit));   // erän 112 avain (Pelaaja erä 1 PR A: uloskirjauksen vahvistusikkuna)
-const ODOTTAA = require('./tm_lang_sv_odotuslista.cjs').filter((p) => !ERA54.has(p) && !ERA55.has(p) && !ERA56.has(p) && !ERA69.has(p) && !ERA109.has(p) && !ERA112.has(p));
+const ERA117 = new Set(Object.keys(JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'docs/i18n/sv_kaannoserae_117_gemini.json'), 'utf8')).osiot.tm_lang.rivit));   // erän 117 avain (PR 1e-B1: samannimisen joukkueen luonti estetty)
+const ODOTTAA = require('./tm_lang_sv_odotuslista.cjs').filter((p) => !ERA54.has(p) && !ERA55.has(p) && !ERA56.has(p) && !ERA69.has(p) && !ERA109.has(p) && !ERA112.has(p) && !ERA117.has(p));
 const hae = (kieli, polku) => polku.split('.').reduce((o, k) => (o == null ? undefined : o[k]), L[kieli]);
 const rivit = ERA.osiot.tm_lang.rivit;
 // B11: erä 2 on suljettu → ohje osoittaa nykykäytäntöön, ei skriptin ajoon (skripti kieltäytyy palautetusta erästä)

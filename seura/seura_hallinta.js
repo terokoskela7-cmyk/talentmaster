@@ -586,6 +586,12 @@ async function tallennaJoukkue() {
     return;
   }
 
+  // Samannimistä joukkuetta ei luoda (nimihaut löytäisivät vain ensimmäisen): vertailu tmNormJoukkueAvain:lla KAIKKIIN seuran joukkueisiin.
+  if ((tila.joukkueet || []).some(j => tmNormJoukkueAvain(j.nimi) === tmNormJoukkueAvain(nimi))) {
+    naytaModalVirhe('joukkueVirhe', t('yleiset.joukkue_nimi_varattu'));
+    return;
+  }
+
   const nappi = document.getElementById('tallennaJoukkueNappi');
   nappi.disabled    = true;
   nappi.textContent = 'Tallennetaan...';
