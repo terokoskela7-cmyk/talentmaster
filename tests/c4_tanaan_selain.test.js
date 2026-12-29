@@ -139,7 +139,7 @@ describe.skipIf(!CHROME_KAYTOSSA)('Pelaaja · Tänään C4 (selain)', () => {
     }
   }, 60000);
   it('Showcase: seitsemän osaa ei työnnä "Aloita"-nappia piiloon 393 × 852 (treeni ennen osalistaa jos tila ei riitä); 360 × 740: nimi + napin yläosa; fi + sv', async () => {
-    for (const [nimi, osat, odotus] of [['lyhyet', OSAT7, null], ['pitkät', OSAT7_PITKA, 'treeni-ensin']]) for (const kieli of ['fi', 'sv']) {
+    for (const [nimi, osat, odotus] of [['lyhyet', OSAT7, null], ['pitkat', OSAT7_PITKA, 'treeni-ensin']]) for (const kieli of ['fi', 'sv']) {
       await aseta({ tila: 'vk3', kieli, ika: SHOW, jf: { osat } }); expect((await rivit()).length).toBe(7); const r = await SIJ2('[data-tr-aloita]'), j = await jarjestys(), sel = nimi + ' ' + kieli;
       expect(r.bottom, sel + ' Aloita alareuna').toBeLessThanOrEqual(r.tabTop); expect(r.vieritetty).toBe(false); if (odotus) expect(j, sel).toBe(odotus); if (kieli === 'fi') await kuva('393-showcase-7-osaa-' + nimi);
     }
@@ -177,4 +177,25 @@ describe.skipIf(!CHROME_KAYTOSSA)('Pelaaja · Tänään C4 (selain)', () => {
       expect(await a.p.evaluate(() => { const D0 = window.__D0 || Date; return [2010, 2011, 2013, 2014].map((v) => { window.Date = class extends D0 { constructor(...x) { if (x.length) super(...x); else super('2026-12-31T12:00:00'); } }; const a = _laskeStage(v, {}); window.Date = class extends D0 { constructor(...x) { if (x.length) super(...x); else super('2027-01-01T12:00:00'); } }; const b = _laskeStage(v, {}); window.Date = D0; return a + '>' + b; }); })).toEqual(['3_showcase>3_showcase', '2_rakentaja>3_showcase', '2_rakentaja>2_rakentaja', '1_leikkija>2_rakentaja']);
     } finally { await palauta(); }
   }, 90000);
+
+  it('E0: Leikkija — "Näytä ohje" -linkki ohjeen alla (≥ 44 px, fi/sv/en) avaa ohjesivun; Tein sen! näkyy yhä 393 × 852 ja 360 × 740', async () => {
+    for (const [kieli, teksti_] of [['fi', 'Näytä ohje'], ['sv', 'Visa instruktionen'], ['en', 'Show instructions']]) {
+      await aseta({ tila: 'vk3', kieli, ika: LEIKKIJA }); const r = await a.p.evaluate(() => { const l = document.querySelector('[data-tr-nayta-ohje]'), t = document.querySelector('[data-tr-tehtava]'), b = l.getBoundingClientRect(); return { teksti: l.textContent.trim(), h: b.height, w: b.width, ohjeAla: t.getBoundingClientRect().bottom, top: b.top }; });
+      expect(r.teksti, kieli).toBe(teksti_); expect(r.h, kieli).toBeGreaterThanOrEqual(44); expect(r.w).toBeGreaterThanOrEqual(44); expect(r.top, 'linkki ohjeen alla').toBeGreaterThanOrEqual(r.ohjeAla - 1);
+      expect((await SIJ2('[data-tr-tein-sen]')).bottom, kieli).toBeLessThanOrEqual((await SIJ2('[data-tr-tein-sen]')).tabTop); if (kieli === 'fi') await kuva('393-leikkija-nayta-ohje');
+    }
+    await aseta({ tila: 'vk3', ika: LEIKKIJA }); await a.p.click('[data-tr-nayta-ohje]'); await a.p.waitForSelector('[data-tr-ohje]'); expect(await a.p.evaluate(() => document.querySelector('[data-tr-ohje]').textContent)).toMatch(/Syötä seinään/); expect(await a.p.evaluate(() => window.__kirj.length), 'ei kirjausta').toBe(0); await a.p.evaluate(() => _p7TrSulje(true));
+    await asetaKoko(360, 740);
+    try { for (const kieli of ['fi', 'sv']) for (const tila of ['uusi', 'vk1', 'vk3']) { await aseta({ tila, kieli, ika: LEIKKIJA }); const r = await SIJ2('[data-tr-tein-sen]'); expect(r.bottom, kieli + tila).toBeLessThanOrEqual(r.tabTop); } await aseta({ tila: 'vk3', ika: LEIKKIJA }); await kuva('360-leikkija-nayta-ohje'); } finally { await asetaKoko(393, 852); }
+  }, 120000);
+  it('E0: ohje- ja Tehty-sivun yläosa = Tänään-sivun yläosa (päivä, nimi, nimikirjaimet); ei "Tervetuloa takaisin"; kaikki ikäryhmät fi/sv', async () => {
+    for (const kieli of ['fi', 'sv']) for (const ika of [LEIKKIJA, 13, SHOW]) {
+      await aseta({ tila: 'vk3', kieli, ika, db: true }); const tanaan = await a.p.evaluate(() => document.querySelector('[data-c3-yla]').innerText);
+      const lukuyla = () => a.p.evaluate(() => { const y = document.querySelector('[data-c3-yla]'); return { t: y ? y.innerText : null, vanha: /Tervetuloa takaisin|Välkommen tillbaka|Welcome back/.test(document.querySelector('#phBody').textContent), ey: !!document.querySelector('#phBody .ey') }; });
+      await a.p.evaluate(() => _p7TrAvaa()); await a.p.waitForSelector('[data-tr-ohje]'); let y = await lukuyla(); expect(y.t, 'ohje ' + ika + kieli).toBe(tanaan); expect(y.vanha).toBe(false); expect(tanaan).toMatch(/Alex/); expect(tanaan).toMatch(/AB/);
+      await a.p.click('[data-tr-tein]'); await a.p.waitForSelector('[data-tr-tehty]'); y = await lukuyla(); expect(y.t, 'tehty ' + ika + kieli).toBe(tanaan); expect(y.vanha).toBe(false); expect(y.ey, 'vanha .ey-otsikko pois').toBe(false); if (kieli === 'fi' && ika === 13) await kuva('393-tehty-yläosa'.replace('ä', 'a'));
+      await a.p.evaluate(() => _p7TrSulje(true));
+    }
+    expect(virheet()).toEqual([]);
+  }, 120000);
 });
