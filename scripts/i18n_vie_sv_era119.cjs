@@ -16,8 +16,8 @@ const LAHTEET = ['seura/seura_kauden_vaihto.js', 'seura/seura_tuonti.js', 'seura
 const OTSAKE = 'sv-käännöserä 119 (PM 29.12.2026; ' + PALAUTUS + '; vienti scripts/i18n_vie_sv_era119.cjs) — Seura: Kauden vaihto (PR 1e-B2b)';
 /* Avaimet, joita ei ole koodissa yhtenä literaalina. Erä 119: täytetään tarvittaessa (ks. testi). */
 const KOODISSA = {};
-/* Avain on jo kartassa (aiempi erä) PM:n nykyisellä sv:llä; tämän erän palautus ehdottaa eri sv:ää. Ei ylikirjoiteta eikä valita itse (§0): jää PM:n ratkaistavaksi, kartan arvo pysyy. */
-const RISTIRIITA_PM = { 'Seuran joukkueet': 'kartassa "Föreningens lag", erän 119 palautuksessa "Klubbens lag"' };
+/* Ei ristiriitoja: PM korjasi palautuksen 29.12.2026 ('Seuran joukkueet' = 'Föreningens lag', kuten kartassa). */
+const RISTIRIITA_PM = {};
 const merkit = (s) => (String(s).match(/\{\w+\}/g) || []).sort().join(',');
 
 function vie(opts) {

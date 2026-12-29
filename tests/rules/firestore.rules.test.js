@@ -5229,7 +5229,7 @@ describe('v3.48 · kalenteri/{id}/henkilokunta/muistiinpanot + lasnaolijat: pela
   it('henkilökunnan läsnäolo ennallaan (kirjaus + luku kaikille); tapahtuman vanhan muistiinpanokentän poisto toimii johdolle (valmentajalle vain omaan tapahtumaan, v3.53)', async () => {
     await assertSucceeds(setDoc(las(dbVal(), MUU_UID), { tila: 'paikalla', paivitetty: serverTimestamp() })); await assertSucceeds(getDocs(collection(dbVal(), 'seurat', SEURA_A, 'kalenteri', EV, 'lasnaolijat'))); await assertSucceeds(getDocs(collection(dbVp(), 'seurat', SEURA_A, 'kalenteri', EV, 'lasnaolijat')));
     await testEnv.withSecurityRulesDisabled(async (c) => { await updateDoc(kal(c.firestore()), { muistiinpanot: 'vanha vuotava teksti' }); });
-    await assertFails(updateDoc(kal(dbVal()), { muistiinpanot: deleteField(), paivitetty: serverTimestamp(), muokkaaja_uid: VALM_A_UID }));   // v3.53-jälkisiivous: muun kuin oman tapahtuman legacy-kentän poisto ei kulje valmentajan field-level-haaran kautta
+    await assertSucceeds(updateDoc(kal(dbVal()), { muistiinpanot: deleteField(), paivitetty: serverTimestamp(), muokkaaja_uid: VALM_A_UID }));   // v3.86 (PR 1f): tapahtuma on valmentajan OMAN joukkueen harjoitus → täysi muokkaus luojasta riippumatta (ei enää field-level-haaran kautta)
     await assertSucceeds(updateDoc(kal(dbVp()), { muistiinpanot: deleteField(), paivitetty: serverTimestamp(), muokkaaja_uid: VP_A_UID }));   // migraatio/tallennus (johto) poistaa kentän
   });
 });
@@ -5265,7 +5265,7 @@ describe('v3.52 · kalenteri/{id}: muistiinpanot-kenttä estetty tapahtumadokume
     await testEnv.withSecurityRulesDisabled(async (c) => { const f = c.firestore(); await setDoc(kal(f, 'l1'), perus({ muistiinpanot: 'vanha' })); await setDoc(kal(f, 'l2'), perus({ luoja_uid: VP_A_UID, muistiinpanot: 'vanha' })); await setDoc(kal(f, 'l3'), perus({ muistiinpanot: 'vanha' })); });
     await assertFails(updateDoc(kal(dbVal(), 'l1'), { pelaajaviesti: 'x' }));                                                                              // kenttä jää dokumenttiin → ✗
     await assertSucceeds(updateDoc(kal(dbVal(), 'l1'), { muistiinpanot: deleteField(), paivitetty: serverTimestamp(), muokkaaja_uid: VALM_A_UID }));      // oma
-    await assertFails(updateDoc(kal(dbVal(), 'l2'), { muistiinpanot: deleteField(), paivitetty: serverTimestamp(), muokkaaja_uid: VALM_A_UID }));         // muiden: v3.53-jälkisiivous — 'muistiinpanot' pois field-level-hasOnly-listasta (migraatio = SA/johto/luoja)
+    await assertSucceeds(updateDoc(kal(dbVal(), 'l2'), { muistiinpanot: deleteField(), paivitetty: serverTimestamp(), muokkaaja_uid: VALM_A_UID }));         // v3.86 (PR 1f): oman joukkueen tapahtuma luojasta riippumatta; aiemmin ✗ — muiden: v3.53-jälkisiivous — 'muistiinpanot' pois field-level-hasOnly-listasta (migraatio = SA/johto/luoja)
     await assertSucceeds(updateDoc(kal(dbVp(), 'l3'), { muistiinpanot: deleteField() }));                                                                  // VP
   });
   it('HENKILÖKUNTA kirjoittaa ja lukee henkilokunta/muistiinpanot-alikokoelmaa; PELAAJA ja HUOLTAJA eivät lue', async () => {
@@ -5339,7 +5339,8 @@ describe('v3.53 · kooste/{vk} + kooste_joukkue/{id}: johto lukee; valmentaja va
     await testEnv.withSecurityRulesDisabled(async (c) => { await setDoc(kalDoc(c.firestore()), { nimi: 'Harjoitus', tyyppi: 'harjoitus', joukkue: JOUKKUE_A1, joukkueet: [JOUKKUE_A1], poistettu: false, luoja_uid: VP_A_UID }); });
     await assertSucceeds(updateDoc(kalDoc(dbVal()), { lasnaolo_kooste: { paikalla: 8 }, paivitetty: serverTimestamp(), muokkaaja_uid: VALM_A_UID }));
     await assertSucceeds(updateDoc(kalDoc(dbVal()), { valmentaja_rpe: 6, valmentaja_rpe_pvm: '2026-10-11', paivitetty: serverTimestamp(), muokkaaja_uid: VALM_A_UID }));
-    await assertFails(updateDoc(kalDoc(dbVal()), { nimi: 'Uusi nimi' }));                                          // ei nimeä muille (ennallaan)
+    await assertFails(updateDoc(kalDoc(dbVal()), { nimi: 'Uusi nimi', muokkaaja_uid: 'joku-muu' }));                // v3.86 (PR 1f): oman joukkueen tapahtuman nimi vaatii muokkaaja_uid = oma uid (muuten ✗)
+    await assertSucceeds(updateDoc(kalDoc(dbVal()), { nimi: 'Uusi nimi', muokkaaja_uid: VALM_A_UID }));          // v3.86: oman joukkueen tapahtuma luojasta riippumatta
     await assertFails(updateDoc(kalDoc(dbVal()), { muistiinpanot: 'x', paivitetty: serverTimestamp(), muokkaaja_uid: VALM_A_UID }));   // v3.52 + siivous
   });
 });
