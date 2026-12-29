@@ -5,7 +5,8 @@ const _kv = {};
 function _kvAlusta() { if (!_kv.alustettu) Object.assign(_kv, { alustettu: true, kausi: null, rivit: [], esteet: [], maarat: null, valinta: {}, kasittelyssa: false, vahvista: false, ajastin: null }); }
 function kvNakyy() { return KV_ROOLIT.split(',').indexOf(tila.rooli) >= 0; }
 function _kvEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
-function _kvOletusKausi() { const n = new Date(); return n.getMonth() === 11 ? n.getFullYear() + 1 : n.getFullYear(); }   // joulukuussa ehdotetaan tulevaa kautta; valitsimessa myös edellinen ja seuraava
+function _kvKaudet() { const n = new Date(), v = n.getFullYear(); return n.getMonth() >= 10 ? [v, v + 1] : [v]; }   // sama sääntö kuin palvelimella: kuluva vuosi, 1.11. alkaen myös seuraava
+function _kvOletusKausi() { const k = _kvKaudet(); return k[k.length - 1]; }
 
 async function _kvKutsu(toiminto, rivit) {
   try { if (tila.kayttaja) await tila.kayttaja.getIdToken(true); } catch (e) { /* jatketaan */ }
@@ -19,7 +20,7 @@ function renderKaudenVaihto(alue) {
   _kvAlusta();
   if (!kvNakyy()) { alue.innerHTML = '<div class="tyhjaAlue">' + _kvEsc(tmHT('Ei oikeutta')) + '</div>'; return; }
   if (_kv.kausi == null) _kv.kausi = _kvOletusKausi();
-  const kaudet = [_kv.kausi - 1, _kv.kausi, _kv.kausi + 1];
+  const kaudet = _kvKaudet();
   const KV_CSS = '@media (max-width:600px){.kvTaulu thead{display:none}.kvTaulu tbody tr{display:grid;grid-template-columns:44px 1fr;gap:4px 8px;padding:12px 14px}.kvTaulu tbody td{display:block;padding:0;border:none;grid-column:2}.kvTaulu tbody td:first-child{grid-column:1;grid-row:1 / span 4}.kvTaulu td[data-label]::before{content:attr(data-label) ": ";font-size:11px;color:var(--ink3)}.kvTaulu td:nth-child(3)::before{display:none}.kvTaulu td:nth-child(3) input{width:100%}}';   // yksi pino-asettelu kapealle näytölle (ei toista seura.css:n @media-lohkoa)
   alue.innerHTML = '<style>' + KV_CSS + '</style><div class="sivuOtsikko"><div class="sivuEyebrow">' + _kvEsc(tmHT('Joukkueet')) + '</div><div class="sivuH1">' + _kvEsc(tmHT('Kauden vaihto')) + '</div></div>'
     + '<div class="kortti"><div class="korttiHeader"><span class="korttiOtsikko">' + _kvEsc(tmHT('Kohdekausi')) + '</span>'
@@ -47,7 +48,7 @@ async function kvLataaEsikatselu(alusta) {
 function _kvEsteTeksti(e) {
   if (e.koodi === 'laskutus') return e.syy === 'sopimus_alkaen_virheellinen' ? tmHT('Laskutuksen sopimusasetukset ovat virheelliset. Ota yhteyttä TalentMasteriin.') : tmHT('Joulukuun laskutusraporttia ei ole vielä tallennettu. Nimiä ei vaihdeta ennen kuin se on tallennettu.') + ' (' + e.kk + ')';
   if (e.koodi === 'nimi_tunnisteen_paikalla') return tmHT('Joukkueen nimi on tunnisteen paikalla:') + ' ' + (e.pelaajia || 0) + ' ' + tmHT('pelaajalla') + ', ' + (e.henkiloita || 0) + ' ' + tmHT('henkilöllä') + '.';
-  if (e.koodi === 'tapahtuma_nimi_tunnisteen_paikalla') return (e.tapahtumia || 0) + ' ' + tmHT('tulevassa tapahtumassa joukkue on pelkkä nimi. Aja ensin scripts/korjaa_kalenterin_joukkue.js.');
+  if (e.koodi === 'tapahtuma_nimi_tunnisteen_paikalla') return (e.tapahtumia || 0) + ' ' + tmHT('tulevassa tapahtumassa on vain joukkueen nimi. Ota yhteyttä TalentMasteriin.');
   if (e.koodi === 'tuplat') return tmHT('Lopputuloksessa olisi kaksi samannimistä joukkuetta:') + ' ' + (e.nimet || []).join(', ');
   return e.koodi;
 }

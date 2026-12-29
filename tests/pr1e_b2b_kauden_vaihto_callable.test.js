@@ -35,7 +35,7 @@ function ymp(a) {
   const kutsu = (uid, data) => KV.kasittelija(deps)(Object.assign({ seuraId: 'kpv', kohdekausi: 2027 }, data), uid ? { auth: { uid, token: {} } } : null);
   return { f, deps, kutsu };
 }
-const KOKO = (f) => { const o = {}; f.data.forEach((v, k) => { o[k] = JSON.parse(JSON.stringify(v, (a, b) => (b && b.__ts ? 'TS' : b))); delete o[k].muokattu; }); return o; };
+const KOKO = (f) => { const o = {}; f.data.forEach((v, k) => { if (k.startsWith('audit/')) return; o[k] = JSON.parse(JSON.stringify(v, (a, b) => (b && b.__ts ? 'TS' : b))); delete o[k].muokattu; }); return o; };
 const odota = async (p) => { try { await p; return null; } catch (e) { return e; } };
 
 describe('1 · callable: oikeudet (valmentajan ja vp:n roolilla)', () => {

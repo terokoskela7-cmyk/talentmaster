@@ -12,14 +12,17 @@
  *
  * Järjestys (keskeytys-turvallinen): 1) pelaajat 2) henkilökunta 3) tulevat tapahtumat 4) joukkuedokumentit vanhimmasta nuorimpaan.
  *   Joukkuedokumentit viimeisenä → keskeytyksen jälkeen vanhat nimet ovat yhä luettavissa; pelaajan/henkilön päivitys on yksi atominen kirjoitus + merkki
- *   `kauden_vaihto_kausi` (= kohdekausi) → uusi ajo ohittaa jo päivitetyt eikä nosta samaa nimeä kahdesti (P12 → P13 → P14).
+ *   `kauden_vaihto: { kausi, paa }`. Henkilöä EI ohiteta: jokainen ajo asettaa nimet tunnisteen mukaan joukkuedokumenttien nykynimistä (uudet = valitut uusilla nimillä, muut nykyisillä)
+ *   ja pääjoukkue luetaan merkistä → sama ajo kahdesti = sama tulos, osittainen vaihto (ensin P13, sitten P12) ja kirjoitusvirheen korjaus ("X P41" → "X P14") toimivat,
+ *   eikä P12 → P13 → P14 -ketjussa nimi nouse kahdesti.
+ * Ennen muutoksia kirjataan `audit`-rivi (joukkueittain id, vanha, uusi; ei henkilöiden nimiä) → vaihto voidaan perua. Kohdekausi: kuluva vuosi, 1.11. alkaen myös seuraava.
  */
 const K = require('./tm_kauden_vaihto');
 const J = require('./tm_joukkue');
 
 const SALLITUT_ROOLIT = ['vp', 'urheilutoimenjohtaja', 'superadmin'];
 const ERAKOKO = 400;
-const MERKKI = 'kauden_vaihto_kausi';
+const MERKKI = 'kauden_vaihto';   // { kausi, paa } — pääjoukkueen tunniste tallennetaan, jotta uusi ajo asettaa nimet tunnisteen mukaan (ei ohita henkilöä, ei nosta ikää kahdesti)
 
 function _erat(lista, n) { const e = []; for (let i = 0; i < lista.length; i += n) e.push(lista.slice(i, i + n)); return e; }
 function _kokoelma(deps, sid, nimi) { return deps.db.collection('seurat').doc(sid).collection(nimi); }
@@ -63,12 +66,13 @@ function suunnittele(joukkueet, kausi, valinta) {
   return { rivit, muutokset, hylatyt, vanhat, uudet };
 }
 
-function _henkiloPaivitykset(lista, kausi, ctx) {
-  const ulos = [];
+function _henkiloPaivitykset(lista, kausi, ctx, muutosIdt) {
+  const ulos = [], c = Object.assign({ kausi }, ctx);
   lista.forEach((h) => {
-    if (Number(h[MERKKI]) >= kausi) return;   // jo päivitetty tässä ajossa (tai aiemmin) → ei uudelleen
-    const u = K.tmKvNimikopiot(h, ctx);
-    if (Object.keys(u).length) { u[MERKKI] = kausi; ulos.push({ id: h.id, data: u }); }
+    const ids = Array.isArray(h.joukkueet) ? h.joukkueet : [];
+    if (!ids.some((i) => muutosIdt.has(i))) return;   // koskee vain henkilöitä, joiden joukkueista jokin vaihtuu tässä ajossa
+    const u = K.tmKvNimikopiot(h, c);
+    if (Object.keys(u).length) { u[MERKKI] = { kausi, paa: K.tmKvPaa(h, c).paa || null }; ulos.push({ id: h.id, data: u }); }
   });
   return ulos;
 }
@@ -105,8 +109,8 @@ async function esteet(deps, sid, kausi, lad, suunn) {
 }
 
 function _maarat(lad, kausi, suunn) {
-  const ctx = { vanhat: suunn.vanhat, uudet: suunn.uudet };
-  return { joukkueita: suunn.muutokset.length, pelaajia: _henkiloPaivitykset(lad.pelaajat, kausi, ctx).length, henkiloita: _henkiloPaivitykset(lad.kayttajat, kausi, ctx).length,
+  const ctx = { vanhat: suunn.vanhat, uudet: suunn.uudet }, idt = new Set(suunn.muutokset.map((m) => m.id));
+  return { joukkueita: suunn.muutokset.length, pelaajia: _henkiloPaivitykset(lad.pelaajat, kausi, ctx, idt).length, henkiloita: _henkiloPaivitykset(lad.kayttajat, kausi, ctx, idt).length,
     tapahtumia: _tapahtumaPaivitykset(lad.kalenteri, lad.joukkueet, suunn.uudet).length };
 }
 
@@ -126,18 +130,27 @@ async function _kirjoita(deps, refit, opts, laskuri) {
   }
 }
 
+function _aikaleima(deps, nytMs) { return deps.FieldValue && deps.FieldValue.serverTimestamp ? deps.FieldValue.serverTimestamp() : new Date(nytMs); }
+async function _audit(deps, toiminto, sid, uid, kausi, maarat, joukkueet, nytMs) {
+  await deps.db.collection('audit').add({ toiminto, severity: 'info', seuraId: sid, tekija_uid: uid || null, kohdekausi: kausi, maarat, joukkueet, aikaleima: _aikaleima(deps, nytMs) });
+}
+
 async function suorita(deps, sid, kausi, valinta, nytMs, opts) {
   opts = opts || {};
   const lad = await lataa(deps, sid, nytMs), suunn = suunnittele(lad.joukkueet, kausi, valinta);
   const es = await esteet(deps, sid, kausi, lad, suunn);
   if (es.length) { const e = new Error('KAUDEN_VAIHTO_ESTETTY'); e.esteet = es; throw e; }
-  const ctx = { vanhat: suunn.vanhat, uudet: suunn.uudet }, laskuri = { era: 0 };
-  const pel = _henkiloPaivitykset(lad.pelaajat, kausi, ctx), kay = _henkiloPaivitykset(lad.kayttajat, kausi, ctx), tap = _tapahtumaPaivitykset(lad.kalenteri, lad.joukkueet, suunn.uudet);
+  const ctx = { vanhat: suunn.vanhat, uudet: suunn.uudet }, laskuri = { era: 0 }, idt = new Set(suunn.muutokset.map((m) => m.id));
+  const pel = _henkiloPaivitykset(lad.pelaajat, kausi, ctx, idt), kay = _henkiloPaivitykset(lad.kayttajat, kausi, ctx, idt), tap = _tapahtumaPaivitykset(lad.kalenteri, lad.joukkueet, suunn.uudet);
   const ref = (nimi, id) => _kokoelma(deps, sid, nimi).doc(id);
+  if (suunn.muutokset.length || pel.length || kay.length || tap.length) {   // lokirivi ENNEN muutoksia (ei best-effort: jos kirjaus epäonnistuu, mitään ei muuteta)
+    await _audit(deps, 'kauden_vaihto', sid, opts.tekijaUid, kausi, { joukkueita: suunn.muutokset.length, pelaajia: pel.length, henkiloita: kay.length, tapahtumia: tap.length },
+      suunn.muutokset.map((m) => ({ id: m.id, vanha: m.vanhaNimi, uusi: m.uusiNimi })), nytMs);
+  }
   await _kirjoita(deps, pel.map((p) => ({ ref: ref('pelaajat', p.id), data: p.data })), opts, laskuri);
   await _kirjoita(deps, kay.map((p) => ({ ref: ref('kayttajat', p.id), data: p.data })), opts, laskuri);
   await _kirjoita(deps, tap.map((p) => ({ ref: ref('kalenteri', p.id), data: p.data })), opts, laskuri);
-  const ts = deps.FieldValue && deps.FieldValue.serverTimestamp ? deps.FieldValue.serverTimestamp() : new Date(nytMs);
+  const ts = _aikaleima(deps, nytMs);
   await _kirjoita(deps, suunn.muutokset.map((m) => {
     const d = { nimi: m.uusiNimi, muokattu: ts }; if (m.uusiIkaryhma != null) d.ikaryhma = m.uusiIkaryhma;   // vain nämä: ei laskutuskenttiä, ei tunnistetta
     return { ref: ref('joukkueet', m.id), data: d };
@@ -146,8 +159,9 @@ async function suorita(deps, sid, kausi, valinta, nytMs, opts) {
 }
 
 /** Nimi tunnisteen paikalla → tunniste (vain joukkueet[]-kentät; pelaajat + kayttajat). Idempotentti. */
-async function korjaaNimet(deps, sid, nytMs) {
-  const lad = await lataa(deps, sid, nytMs), laskuri = { era: 0 };
+async function korjaaNimet(deps, sid, nytMs, opts) {
+  opts = opts || {};
+  const lad = await lataa(deps, sid, nytMs), laskuri = { era: 0 }, muunnokset = {};
   const kor = (lista) => {
     const ulos = [];
     lista.forEach((h) => {
@@ -155,7 +169,7 @@ async function korjaaNimet(deps, sid, nytMs) {
       const uusi = []; let muuttui = false;
       h.joukkueet.forEach((a) => {
         let id = a;
-        if (typeof a === 'string' && !lad.joukkueet.some((j) => String(j.id) === a)) { const d = J.tmEtsiJoukkueDoc(a, lad.joukkueet); if (d) { id = String(d.id); muuttui = true; } }
+        if (typeof a === 'string' && !lad.joukkueet.some((j) => String(j.id) === a)) { const d = J.tmEtsiJoukkueDoc(a, lad.joukkueet); if (d) { id = String(d.id); muuttui = true; muunnokset[id] = muunnokset[id] || a; } }
         if (uusi.indexOf(id) < 0) uusi.push(id); else muuttui = true;
       });
       if (muuttui) ulos.push({ id: h.id, data: { joukkueet: uusi } });
@@ -163,9 +177,16 @@ async function korjaaNimet(deps, sid, nytMs) {
     return ulos;
   };
   const pel = kor(lad.pelaajat), kay = kor(lad.kayttajat);
+  if (pel.length || kay.length) await _audit(deps, 'kauden_vaihto_korjaa_nimet', sid, opts.tekijaUid, null, { pelaajia: pel.length, henkiloita: kay.length }, Object.keys(muunnokset).map((id) => ({ id, vanha: muunnokset[id], uusi: id })), nytMs);
   await _kirjoita(deps, pel.map((p) => ({ ref: _kokoelma(deps, sid, 'pelaajat').doc(p.id), data: p.data })), {}, laskuri);
   await _kirjoita(deps, kay.map((p) => ({ ref: _kokoelma(deps, sid, 'kayttajat').doc(p.id), data: p.data })), {}, laskuri);
   return { pelaajia: pel.length, henkiloita: kay.length };
+}
+
+/** Sallitut kohdekaudet: kuluva vuosi (Helsingin päivä); 1.11. alkaen myös seuraava. */
+function sallitutKaudet(nytMs) {
+  const iso = K.tmKvTanaan(nytMs), v = Number(iso.slice(0, 4)), kk = Number(iso.slice(5, 7));
+  return kk >= 11 ? [v, v + 1] : [v];
 }
 
 function kasittelija(deps) {
@@ -175,7 +196,7 @@ function kasittelija(deps) {
     const seuraId = data && typeof data.seuraId === 'string' ? data.seuraId.trim() : '';
     if (!seuraId || /[\/\s]/.test(seuraId)) throw new E('invalid-argument', 'seuraId pakollinen.');
     const kausi = Number(data && data.kohdekausi);
-    if (!Number.isInteger(kausi) || kausi < 2025 || kausi > 2100) throw new E('invalid-argument', 'kohdekausi pakollinen (esim. 2027).');
+    if (!Number.isInteger(kausi)) throw new E('invalid-argument', 'kohdekausi pakollinen (esim. 2027).');
     const toiminto = data && data.toiminto;
     if (['esikatselu', 'suorita', 'korjaa_nimet'].indexOf(toiminto) < 0) throw new E('invalid-argument', 'Tuntematon toiminto.');
     const oikeus = await deps.tarkistaOikeus(context.auth.uid, seuraId, context.auth.token);
@@ -183,11 +204,13 @@ function kasittelija(deps) {
     const seura = await deps.db.collection('seurat').doc(seuraId).get();
     if (!seura.exists) throw new E('not-found', 'Seuraa ei löydy.');
     const nytMs = deps.nyt ? deps.nyt() : Date.now();
+    const sallitut = sallitutKaudet(nytMs);
+    if (sallitut.indexOf(kausi) < 0) throw new E('invalid-argument', 'Kohdekausi voi olla ' + sallitut.join(' tai ') + '.');
     const valinta = Array.isArray(data.rivit) ? data.rivit.filter((r) => r && typeof r.id === 'string').map((r) => ({ id: r.id, nimi: typeof r.nimi === 'string' ? r.nimi : undefined })).map((r) => (r.nimi === undefined ? { id: r.id } : r)) : undefined;
     try {
       if (toiminto === 'esikatselu') return await esikatsele(deps, seuraId, kausi, valinta, nytMs);
-      if (toiminto === 'korjaa_nimet') return await korjaaNimet(deps, seuraId, nytMs);
-      return await suorita(deps, seuraId, kausi, valinta, nytMs, {});
+      if (toiminto === 'korjaa_nimet') return await korjaaNimet(deps, seuraId, nytMs, { tekijaUid: context.auth.uid });
+      return await suorita(deps, seuraId, kausi, valinta, nytMs, { tekijaUid: context.auth.uid });
     } catch (e) {
       if (e && e.message === 'KAUDEN_VAIHTO_ESTETTY') throw new E('failed-precondition', 'Kauden vaihto estetty.', { esteet: e.esteet });
       (deps.loki || console).error('[kaudenVaihto] ' + seuraId + ': ' + (e && e.stack || e));
@@ -200,4 +223,4 @@ function luoFunktiot(functions, deps) {
   return { kaudenVaihto: functions.region('europe-west1').runWith({ enforceAppCheck: true, timeoutSeconds: 300, memory: '512MB' }).https.onCall(kasittelija(deps)) };
 }
 
-module.exports = { luoFunktiot, kasittelija, esikatsele, suorita, korjaaNimet, suunnittele, lataa, esteet, SALLITUT_ROOLIT, MERKKI };
+module.exports = { luoFunktiot, sallitutKaudet, kasittelija, esikatsele, suorita, korjaaNimet, suunnittele, lataa, esteet, SALLITUT_ROOLIT, MERKKI };

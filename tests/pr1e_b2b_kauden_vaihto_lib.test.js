@@ -61,8 +61,12 @@ describe('PR 1e-B2b · nimikopiot tunnisteen mukaan', () => {
     expect(u.joukkueetNimet).toEqual(['X P13', 'X P14']);   // nimikorvaus olisi antanut ['X P14','X P14']
     expect(u.joukkue).toBe('X P14'); expect(u.joukkueNimi).toBe('X P14');   // ensisijainen = b (nimi X P13), uusi X P14
   });
-  test('ensisijainen ilman nimeä → ensimmäinen tunniste; tuntematon nimi jää koskematta', () => {
-    expect(K.tmKvNimikopiot({ joukkue: 'Outo', joukkueet: ['a'], joukkueetNimet: ['X P12'] }, { vanhat, uudet })).toEqual({ joukkueetNimet: ['X P13'] });
+  test('yksi jäsenyys → nimi asetetaan tunnisteen mukaan, vaikka vanha arvo olisi outo (katselmointi #1423 kohta 3)', () => {
+    expect(K.tmKvNimikopiot({ joukkue: 'Outo', joukkueet: ['a'], joukkueetNimet: ['X P12'] }, { vanhat, uudet })).toEqual({ joukkue: 'X P13', joukkueetNimet: ['X P13'] });
+  });
+  test('useita jäsenyyksiä eikä nimi vastaa mitään → nimikenttiä ei arvata; tunnisteiden mukaiset listat päivittyvät', () => {
+    const u2 = Object.assign({}, uudet, { b: 'X P14' }), v2 = Object.assign({}, vanhat, { b: 'X P13' });
+    expect(K.tmKvNimikopiot({ joukkue: 'Outo', joukkueet: ['a', 'b'], joukkueetNimet: ['X P12', 'X P13'] }, { vanhat: v2, uudet: u2 })).toEqual({ joukkueetNimet: ['X P13', 'X P14'] });
   });
   test('käyttäjä: joukkueNimi, joukkueetNimet ja joukkueNimet', () => {
     const u = K.tmKvNimikopiot({ joukkueNimi: 'X P12', joukkueet: ['a'], joukkueetNimet: ['X P12'], joukkueNimet: ['X P12'] }, { vanhat, uudet });

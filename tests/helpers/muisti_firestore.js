@@ -1,7 +1,7 @@
 'use strict';
 /* Pieni muistinvarainen Firestore-korvike (collection/doc/get/batch.update/set) testeille. Kirjaa jokaisen kirjoituksen polun → `kirjoitukset` (laskutusta ei saa koskea). */
 function luo(alku) {
-  const data = new Map(), kirjoitukset = [];
+  const data = new Map(), kirjoitukset = []; let laskuri = 0;
   Object.keys(alku || {}).forEach((p) => data.set(p, JSON.parse(JSON.stringify(alku[p]))));
   const docRef = (polku) => ({
     path: polku, id: polku.split('/').pop(),
@@ -10,6 +10,7 @@ function luo(alku) {
   });
   const colRef = (polku) => ({
     path: polku, doc: (id) => docRef(polku + '/' + id),
+    add: async (d) => { const id = 'auto' + (++laskuri); const p = polku + '/' + id; data.set(p, JSON.parse(JSON.stringify(d, (k, v) => (v && v.__ts ? { __ts: true } : v)))); kirjoitukset.push(p); return docRef(p); },
     get: async () => {
       const n = polku.split('/').length, docs = [];
       data.forEach((v, p) => { const o = p.split('/'); if (o.length === n + 1 && p.startsWith(polku + '/')) docs.push({ id: o[n], ref: docRef(p), data: () => JSON.parse(JSON.stringify(v)) }); });

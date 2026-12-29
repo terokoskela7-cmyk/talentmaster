@@ -11,7 +11,8 @@
         vanha ikä = kohdekausi − 1 − vuosi, uusi ikä = kohdekausi − vuosi; `vuosi` teksti ("2014") tai luku (2014); ei koskaan "+1" → toinen ajo ei nosta uudelleen.
    · tmKvLaskutusEsto(asetukset, raporttiOlemassa, kohdekausi) → { estetty, syy, kk }   vain jos laskutettava === true JA sopimus_alkaen ≤ kohdekautta edeltävä joulukuu JA raportti puuttuu.
    · tmKvRaporttiKk(kohdekausi)             → 'YYYY-12' (kohdekautta edeltävä joulukuu; raportti = laskutus/{kk}/seurat/{sid})
-   · tmKvNimikopiot(henkilo, ctx)           → päivitysobjekti (vain muuttuvat kentät) pelaajalle / käyttäjälle; ctx = { vanhat:{id:nimi}, uudet:{id:nimi} }.
+   · tmKvNimikopiot(henkilo, ctx)           → päivitysobjekti (vain muuttuvat kentät) pelaajalle / käyttäjälle; ctx = { vanhat:{id:nimi}, uudet:{id:nimi}, kausi }. Nimet asetetaan TUNNISTEEN mukaan.
+   · tmKvPaa(henkilo, ctx)                  → pääjoukkue { paa, varma }: merkki `kauden_vaihto: { kausi, paa }` > ainoa jäsenyys > nimen osuma.
         Taulukot (joukkueetNimet, joukkueNimet) rakennetaan TUNNISTEEN mukaan (joukkueet[i] → uusi nimi), ei korvaamalla nimiä → ketju P12 → P13 → P14 ei nosta samaa nimeä kahdesti.
    · tmKvTuplat(joukkueet, uudetNimet)      → [nimi]  samannimiset lopputuloksessa (tmNormJoukkueAvain)
    · tmKvNimiTunnisteenPaikalla(arvot, joukkueDocs) → { nimia:[arvo], tuntemattomia:[arvo] }  joukkueet[]-arvo, joka ei ole tunniste mutta täsmää joukkueen nimeen
@@ -81,16 +82,28 @@
 
   function _norm(x) { var J = _J(); return J.tmNormJoukkueAvain ? J.tmNormJoukkueAvain(x) : String(x == null ? '' : x).trim().toLowerCase(); }
 
+  /* Henkilön pääjoukkue (tunniste): 1) tallennettu merkki `kauden_vaihto: { kausi, paa }` samalta kaudelta (keskeytys / korjausajo), 2) ainoa jäsenyys, 3) nykyisen nimen osuma
+     jäsenyyden vanhaan nimeen, 4) ei varmaa (useita jäsenyyksiä, nimi ei vastaa mitään → nimikenttiä ei koskaan korvata arvaamalla). varma = nimi asetetaan tunnisteen mukaan nykyisestä arvosta riippumatta. */
+  function tmKvPaa(h, ctx) {
+    h = h || {}; ctx = ctx || {};
+    var vanhat = ctx.vanhat || {}, ids = Array.isArray(h.joukkueet) ? h.joukkueet.filter(function (x) { return typeof x === 'string' && x; }) : [];
+    if (!ids.length) return { paa: null, varma: false, ids: ids };
+    var m = h.kauden_vaihto;
+    if (m && typeof m === 'object' && ctx.kausi != null && Number(m.kausi) === Number(ctx.kausi) && typeof m.paa === 'string' && ids.indexOf(m.paa) >= 0) return { paa: m.paa, varma: true, ids: ids };
+    if (ids.length === 1) return { paa: ids[0], varma: true, ids: ids };
+    var nykyinen = [h.joukkue, h.joukkueNimi].filter(function (x) { return typeof x === 'string' && x; }).map(_norm);
+    for (var i = 0; i < ids.length; i++) { if (nykyinen.length && vanhat[ids[i]] != null && nykyinen.indexOf(_norm(vanhat[ids[i]])) >= 0) return { paa: ids[i], varma: false, osuma: true, ids: ids }; }
+    return { paa: null, varma: false, ids: ids };
+  }
+
   function tmKvNimikopiot(h, ctx) {
     h = h || {}; ctx = ctx || {};
-    var vanhat = ctx.vanhat || {}, uudet = ctx.uudet || {}, ulos = {};
-    var ids = Array.isArray(h.joukkueet) ? h.joukkueet.filter(function (x) { return typeof x === 'string' && x; }) : [];
+    var vanhat = ctx.vanhat || {}, uudet = ctx.uudet || {}, ulos = {}, p = tmKvPaa(h, ctx), ids = p.ids;
     if (!ids.length) return ulos;
-    var nykyinen = [h.joukkue, h.joukkueNimi].filter(function (x) { return typeof x === 'string' && x; }).map(_norm), primary = ids[0];
-    for (var i = 0; i < ids.length; i++) { if (nykyinen.length && vanhat[ids[i]] != null && nykyinen.indexOf(_norm(vanhat[ids[i]])) >= 0) { primary = ids[i]; break; } }
-    var uusiPrim = uudet[primary];
+    var uusiPrim = p.paa != null ? uudet[p.paa] : null;
     if (uusiPrim != null) ['joukkue', 'joukkueNimi'].forEach(function (k) {
-      if (typeof h[k] === 'string' && h[k] && vanhat[primary] != null && _norm(h[k]) === _norm(vanhat[primary]) && h[k] !== uusiPrim) ulos[k] = uusiPrim;
+      if (typeof h[k] !== 'string' || !h[k] || h[k] === uusiPrim) return;
+      if (p.varma || (p.osuma && vanhat[p.paa] != null && _norm(h[k]) === _norm(vanhat[p.paa]))) ulos[k] = uusiPrim;
     });
     ['joukkueetNimet', 'joukkueNimet'].forEach(function (k) {
       if (!Array.isArray(h[k])) return;
@@ -162,7 +175,7 @@
   }
 
   var API = { tmKvIkaMerkit: tmKvIkaMerkit, tmKvArvioiTeksti: tmKvArvioiTeksti, tmKvJoukkueRivi: tmKvJoukkueRivi, tmKvLaskutusEsto: tmKvLaskutusEsto, tmKvRaporttiKk: tmKvRaporttiKk,
-    tmKvNimikopiot: tmKvNimikopiot, tmKvTuplat: tmKvTuplat, tmKvNimiTunnisteenPaikalla: tmKvNimiTunnisteenPaikalla,
+    tmKvNimikopiot: tmKvNimikopiot, tmKvPaa: tmKvPaa, tmKvTuplat: tmKvTuplat, tmKvNimiTunnisteenPaikalla: tmKvNimiTunnisteenPaikalla,
     tmKvTapahtumaPvm: tmKvTapahtumaPvm, tmKvTuleva: tmKvTuleva, tmKvTanaan: tmKvTanaan, tmKvTapahtumanJoukkueet: tmKvTapahtumanJoukkueet, tmKvTuontiVuosiTarkistus: tmKvTuontiVuosiTarkistus };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else if (root) root.TM_KAUDEN_VAIHTO = API;
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));
