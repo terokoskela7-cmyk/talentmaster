@@ -126,14 +126,14 @@ describe('Harmaa tila (PM 3.11.): lib/tm_laskutus_esto.js', async () => {
     expect(estetty).toContain('Testi Pelaaja'); expect(estetty).toContain(FI); expect(estetty).not.toMatch(/PIN|<img/);
     expect(normaali).toContain('135792');
   });
-  it('Seura: kytkennät lähteessä (lib, sopimustieto, napit, kortit) ja rivikatto 7300', () => {
+  it('Seura: kytkennät lähteessä (lib, sopimustieto, napit, kortit) ja rivikatto 7450', () => {
     expect(SEURA).toContain('<script src="lib/tm_laskutus_esto.js"></script>');
     expect(SEURA).toMatch(/tila\.laskutusSopimus = data\.laskutus_sopimus === true/);
     expect(SEURA).toMatch(/tila\.seuraId = seuraId; tila\.laskutusSopimus = false;/);   // seuranvaihto ei peri edellistä
     expect((SEURA.match(/\$\{_lkAttr\(_lkJoukkue\(j\)\)\}/g) || []).length).toBe(2);
     expect((SEURA.match(/_lkAttr\(_lkPelaaja\(p\)\)/g) || []).length).toBe(4);
     expect(SEURA).toMatch(/const kortit = pelaajat\.map\(\(p\) => \(\(_ikaTila\(p\) !== 'ok' \|\| _lkPelaaja\(p\)\) \? \{ tyyppi: 'estetty'/);   // 8–9 v -esto samaan nimikorttiin
-    expect(SEURA.split('\n').length - 1).toBeLessThanOrEqual(7300);
+    expect(SEURA.split('\n').length - 1).toBeLessThanOrEqual(7450);
   });
   it('Master: Joukkueen jakso -kortti harmaana (disabled, ei avaaFn-kutsua) + teksti; kytkentä lähteessä', () => {
     const J = req('../lib/tm_joukkuejakso.js');

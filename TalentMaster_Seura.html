@@ -140,6 +140,9 @@
     <div class="navNappi" onclick="vaihdaNakyma('joukkueet',this)">
       <span class="navIkoni">⚽</span><span data-tm-t="nav.joukkueet">Joukkueet</span>
     </div>
+    <div class="navNappi" id="navKaudenVaihto" style="display:none" onclick="vaihdaNakyma('kauden_vaihto',this)">
+      <span class="navIkoni">🔄</span><span data-i18n="Kauden vaihto">Kauden vaihto</span>
+    </div>
     <div class="navNappi" onclick="vaihdaNakyma('talentit',this)">
       <span class="navIkoni">⭐</span><span data-i18n="Talentit">Talentit</span>
     </div>
@@ -711,11 +714,13 @@
 
 <div id="toastPalkki"></div>
 
+<script src="lib/tm_kauden_vaihto.js"></script>   <!-- PR 1e-B2b: Excel-tuonnin syntymävuosivaroitus (tmKvTuontiVuosiTarkistus) -->
 <script src="seura/seura_kutsut.js"></script>   <!-- rivikattojen purku S2a: rekisteröintilinkki + valmentaja- ja käyttäjäkutsu siirretty sellaisenaan; ennen inline-lohkoa = funktioiden hoistauskohta -->
 <script src="seura/seura_tuonti.js"></script>   <!-- rivikattojen purku S2b: Excel-pohja, massakutsu ja Excel-tuonti siirretty sellaisenaan; ennen inline-lohkoa = funktioiden hoistauskohta -->
 <script src="seura/seura_pelaajahallinta.js"></script>   <!-- rivikattojen purku S3: SA:n pelaajan muokkaus/vaihto/poisto, PIN-hallinta, naytaPelaajaTiedot ja lahetaPelaajaLinkki siirretty sellaisenaan; ennen inline-lohkoa = funktioiden hoistauskohta -->
 <script src="seura/seura_hallinta.js"></script>   <!-- rivikattojen purku S4: henkilöstö, brändi, sopimukset, joukkueiden toiminnot ja henkilöhallinta siirretty sellaisenaan (joukkuelomakkeen DOMContentLoaded-kuuntelija jää kuoreen, PM 7.11.); ennen inline-lohkoa = funktioiden hoistauskohta -->
 <script src="seura/seura_lista.js"></script>   <!-- lista_seura (27.11.2026): lipun luku, koosteen lataus, Päivitä nyt, Arkistoidut, tekohetken täydennys; ennen inline-lohkoa = funktioiden hoistauskohta -->
+<script src="seura/seura_kauden_vaihto.js"></script>   <!-- PR 1e-B2b: Kauden vaihto -näkymä (callable kaudenVaihto); ennen inline-lohkoa = funktioiden hoistauskohta -->
 <script>
 // ─────────────────────────────────────────────────────────────────
 // FIREBASE INIT — double-init estetty (kriittinen)
@@ -1019,6 +1024,8 @@ function alustaTopbar() {
   rooliEl.textContent  = rooliNimet[tila.rooli] || tila.rooli;
   rooliEl.className    = 'topbarRooli ' + (rooliLuokat[tila.rooli] || 'muu');
 
+  { const kvNav = document.getElementById('navKaudenVaihto'); if (kvNav) kvNav.style.display = (typeof kvNakyy === 'function' && kvNakyy()) ? '' : 'none'; }   // Kauden vaihto: vp / utj / SA
+
   // Super-admin: näytetään seuravalitsin
   if (tila.rooli === 'superadmin' || tila.rooli === 'super_admin') {
     document.getElementById('seuraValitsinWrap').style.display = 'block';
@@ -1047,6 +1054,7 @@ function renderoi(nakyma) {
     case 'pelaajat':    renderPelaajat(alue);                 break;
     case 'joukkueet':   alue.innerHTML = renderJoukkueet();   break;
     case 'talentit':    renderTalentit(alue);                 break;
+    case 'kauden_vaihto': renderKaudenVaihto(alue);          break;   // PR 1e-B2b (seura/seura_kauden_vaihto.js)
         case 'kehitystilanne': renderKehitystilanne(alue); break;
     case 'rekisterointi':   avaaRekisteriModal();       break;
     case 'tuoexcel':        avaaExcelTuontiModal();     break;
