@@ -48,13 +48,13 @@ describe.skipIf(!CHROME_KAYTOSSA)('Pelaaja · treenin ohjesivu + Tehty (selain)'
   const kuva = async (nimi) => { if (KUVIA) await a.p.waitForTimeout(400), await a.p.screenshot({ path: join(KUVAT, nimi + '.png') }); };
   const nakyy = (sel) => a.p.evaluate((sel) => { const e = document.querySelector(sel); if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.top >= -1 && r.bottom <= window.innerHeight + 1; }, sel);
   const tila = () => a.p.evaluate(() => ({ sivu: window._p7Tr && window._p7Tr.sivu, tehty: window._p7Tr && window._p7Tr.tehty, kirj: window.__kirj.filter((k) => /\/kirjaukset\//.test(k[0]) && k[1].includes('tehty_D')).length, doc: JSON.stringify(window.__store) }));
-  const avaa = async () => { await a.p.click('[data-tr-aloita]'); await a.p.waitForSelector('[data-tr-ohje]'); };
+  const avaa = async () => { await a.p.click('[data-tr-aloita], [data-tr-tehtava]'); await a.p.waitForSelector('[data-tr-ohje]'); };   // C4: leikkijällä ohje aukeaa tehtävästä (nappi on "Tein sen!")
 
   it('kortti Tänään: "Päivän treeni · 15 min" + nimi + Aloita (kolme ikäryhmää × fi/sv); ei vanhaa kirjaa tehdyksi -nappia; ei vaakavieritystä', async () => {
     for (const [ika, kieli] of [[10, 'fi'], [13, 'fi'], [17, 'fi'], [10, 'sv'], [13, 'sv'], [17, 'sv']]) {
       await aseta({ ika, kieli }); await pakotaTreeni(HARJ);
       const k = await a.p.evaluate(() => { const e = document.querySelector('[data-tr-kortti]'); return e ? { t: e.innerText, vanha: !!document.getElementById('dKirjausBtn'), kuittaus: !!document.getElementById('k1Kuittaus') } : null; });
-      expect(k, ika + kieli).not.toBeNull(); expect(k.vanha).toBe(false); expect(k.kuittaus).toBe(false); expect(k.t).toContain('15 min'); expect(k.t).toContain('Vastaanota ja käännä'); expect(k.t).toContain(kieli === 'sv' ? 'Börja' : 'Aloita'); expect(await ei_vaaka()).toBe(true);
+      expect(k, ika + kieli).not.toBeNull(); expect(k.vanha).toBe(false); expect(k.kuittaus).toBe(false); expect(k.t).toContain('15 min'); expect(k.t).toContain('Vastaanota ja käännä'); expect(k.t).toContain(ika === 10 ? (kieli === 'sv' ? 'Jag gjorde det!' : 'Tein sen!') : kieli === 'sv' ? 'Börja' : 'Aloita'); expect(await ei_vaaka()).toBe(true);
       if (ika === 13) await kuva('393-kortti-' + kieli);
     }
     expect(virheet()).toEqual([]);
@@ -140,7 +140,7 @@ describe.skipIf(!CHROME_KAYTOSSA)('Pelaaja · treenin ohjesivu + Tehty (selain)'
     for (const kieli of ['fi', 'sv']) for (const [ika, fiilisArvo] of [[10, 3], [13, 4], [17, 4]]) {
       const T = kieli === 'sv' ? SV : FI, ctx = ika + kieli;
       await aseta({ ika, kieli, db: true }); await pakotaTreeni(HARJ);
-      expect(await a.p.evaluate(() => document.querySelector('[data-tr-aloita]').innerText), ctx).toBe(T.aloita);
+      expect(await a.p.evaluate(() => document.querySelector('[data-tr-aloita], [data-tr-tein-sen]').innerText), ctx).toBe(ika === 10 ? (kieli === 'sv' ? 'Jag gjorde det!' : 'Tein sen!') : T.aloita);
       await avaa(); const o = await a.p.evaluate(() => document.querySelector('[data-tr-ohje]').innerText);
       expect(o, ctx).toContain(T.tein); expect(o, ctx).toContain(T.miksi); expect(o, ctx).toContain(kieli === 'sv' ? MIKSI_SV : MIKSI_FI); expect(o, ctx).not.toMatch(/Smith|nilkkavamma/);
       expect(await a.p.evaluate(() => document.querySelectorAll('[data-tr-vaihe]').length), ctx).toBe(3);

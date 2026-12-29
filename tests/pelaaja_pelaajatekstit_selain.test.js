@@ -56,7 +56,7 @@ describe.skipIf(!CHROME_KAYTOSSA)('Pelaajatekstit (selain)', () => {
   it('päivän treenin ohje (C2: ohjesivulla, kaikki ikäryhmät samalla lauserajasäännöllä): enintään kolme vaihetta; kortilla ei ohjetta', async () => {
     for (const ika of [14, 10]) {
       await aseta({ ika }); const k = await a.p.evaluate(() => { const o = document.querySelector('[data-tr-kortti]'); return o ? { vaiheita: o.querySelectorAll('[data-tr-vaihe]').length } : null; }); expect(k).not.toBeNull(); expect(k.vaiheita).toBe(0);
-      await a.p.click('[data-tr-aloita]'); await a.p.waitForSelector('[data-tr-ohje]'); const n = await a.p.evaluate(() => document.querySelectorAll('[data-tr-vaihe]').length); expect(n).toBeGreaterThanOrEqual(1); expect(n).toBeLessThanOrEqual(3);
+      await a.p.click('[data-tr-aloita], [data-tr-tehtava]'); await a.p.waitForSelector('[data-tr-ohje]'); const n = await a.p.evaluate(() => document.querySelectorAll('[data-tr-vaihe]').length); expect(n).toBeGreaterThanOrEqual(1); expect(n).toBeLessThanOrEqual(3);
       await a.p.evaluate(() => _p7TrSulje(true)); await a.p.waitForTimeout(100);
     }
   }, 60000);
