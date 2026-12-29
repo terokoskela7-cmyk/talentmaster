@@ -564,7 +564,7 @@ input::placeholder,textarea::placeholder{color:#8C8B86;opacity:1}
 <script src="lib/tm_taman_tueksi.js"></script>   <!-- K1: Tämän tueksi + Joukkueen jakso -->
 <script src="lib/tm_pelaajatekstit_data.js"></script><script src="lib/tm_pelaajatekstit.js"></script>   <!-- pelaajatekstit (sv-erä 115): ydinasioiden omat tekstit pelaajalle — ennen tm_tanaan_kentta -->
 <script src="lib/tm_kentta_spec.js"></script>   <!-- C: Kenttä-spec pelaajadokumentista (sama adapteri kuin henkilökunnalla, rooli pelaaja) — ennen tm_tanaan_kentta -->
-<script src="lib/tm_tanaan_kentta.js"></script><script src="lib/tm_treeni_sivu.js"></script><script src="lib/tm_tanaan_c3.js"></script><script src="lib/tm_muu_liikunta.js"></script>   <!-- TÄNÄÄN C2: treenin ohjesivu + Tehty (vain Kenttä-lipun takana) -->   <!-- K1: rA1Kentta-lohkot (tila, osat, päivän treeni, kuittaus) · C: tmKenttaPelaajalle -->
+<script src="lib/tm_tanaan_kentta.js"></script><script src="lib/tm_treeni_sivu.js"></script><script src="lib/tm_tanaan_c3.js"></script>   <!-- TÄNÄÄN C2: treenin ohjesivu + Tehty (vain Kenttä-lipun takana) -->   <!-- K1: rA1Kentta-lohkot (tila, osat, päivän treeni, kuittaus) · C: tmKenttaPelaajalle -->
 <script src="lib/tm_mediaviesti.js"></script>   <!-- R6.4: linkin tunnistus + tyyppinimet (pelaajan klippi-ketju) -->
 <script src="lib/tm_klippi_perhe.js"></script>   <!-- R6.4 PR 2: Valmentajalta klippi (Tänään) -->
 <script src="lib/tm_merkki_nakyma.js"></script>   <!-- palaute-näkyvyys 0a: merkkisääntö + oma mittaus (Kohti seuraavaa, oma parannus; ei rajoja) -->
@@ -572,7 +572,7 @@ input::placeholder,textarea::placeholder{color:#8C8B86;opacity:1}
 <script src="lib/tm_sitoumus.js"></script><script src="lib/tm_jakson_valinta.js"></script><script src="lib/tm_jakson_valinta_ui.js"></script>   <!-- ALOITUSSIVU B: jakson valinta -->
 <script src="lib/tm_reitin_valinta.js"></script>   <!-- K3: pelaaja valitsee seuraavan reitin + sitoumus Tänään-sivulla (Kenttä-lipun takana) -->
 <script src="lib/tm_kotiharjoitteet.js"></script>   <!-- B 3/3: jakson kotiharjoitteet (jaksofokus.tukiosa.harjoitteet snapshot) + seuran nimi lähdemerkintänä -->   <!-- K0: Kenttä-komponentti (ei vielä käytössä näkymissä) -->
-<script src="lib/tm_viikko.js"></script>   <!-- YKSI ISO 8601 -viikkolasku (D140) — ENNEN viikkoa käyttäviä kirjastoja --><script src="lib/tm_viikon_osa.js"></script>   <!-- K1b/4: viikon osa (Tämän viikon fokus) — sama sääntö kuin valmentajalla -->
+<script src="lib/tm_viikko.js"></script><script src="lib/tm_muu_liikunta.js"></script>   <!-- YKSI ISO 8601 -viikkolasku (D140) — ENNEN viikkoa käyttäviä kirjastoja --><script src="lib/tm_viikon_osa.js"></script>   <!-- K1b/4: viikon osa (Tämän viikon fokus) — sama sääntö kuin valmentajalla -->
 <script src="lib/tm_eerikkila_normit.js"></script>
 <script src="docs/testit_indeksit.js"></script>
 <script src="lib/tm_tekija_nimi.js"></script>   <!-- tekijän nimi: tallennus (ei sähköpostia, puuttuva = null) + näyttö (käännetty oletus) -->
@@ -801,7 +801,8 @@ function draw(){
   if (typeof tmLangValmis === 'function' && !tmLangValmis()) { tmLangLataa().then(function () { draw(); }); return; }   // erä (a): sv/en-haarukka ennen renderiä (ei fi-vilahdusta); fi → ei tee mitään
   if (window._p7Tr && window._p7Tr.sivu && _tab !== 'tanaan' && typeof _p7TrSulje === 'function') _p7TrSulje(true);   // C2: toiselle välilehdelle → ohje/Tehty-sivu kiinni
   const _trs = (typeof _p7TrSivu === 'function') ? _p7TrSivu() : null;   // C2: null kun lippu pois
-  const hideTabs=_sc==='pin'||_sc==='train'||_sc==='lataa'||_sc==='jvalinta'||_sc==='jloppu'||_trs==='ohje'||!!_p7MlSivu();
+  const _mls = (typeof _p7MlSivu === 'function') ? _p7MlSivu() : null;   // E2: muu liikunta / Minun viikkoni (vain lipulla)
+  const hideTabs=_sc==='pin'||_sc==='train'||_sc==='lataa'||_sc==='jvalinta'||_sc==='jloppu'||_trs==='ohje'||!!_mls;
   let html='';
   if(_sc==='lataa')      html=rLataa();
   else if(_sc==='pin')   html=rPin();
@@ -813,7 +814,7 @@ function draw(){
   else if(_sc==='haaste')html=rHaaste();
   else if(_sc==='jvalinta')html=rJakso();   // ALOITUSSIVU B: jakson valinta (koko näyttö)
   else if(_sc==='jloppu')html=rJaksoLoppu();   // ALOITUSSIVU B: lopun arvio
-  else if(_p7MlSivu())html=_p7MlL().sivuHTML();   // E2: muun liikunnan merkintä / Minun viikkoni (vain Kenttä-lipulla)
+  else if(_mls)html=_p7MlL().sivuHTML();   // E2: muun liikunnan merkintä / Minun viikkoni (vain Kenttä-lipulla)
   else if(_sc==='valinta')html=rValinta();   // K3: valintaruutu (vain Kenttä-lipulla; rA1Kentta avaa)
   else {
     if      (_tab==='mina')   html=rMina();

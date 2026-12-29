@@ -1,7 +1,7 @@
 /* TÄNÄÄN C3 — uusi Tänään-asettelu selaimessa (360 × 740 ja 393 × 852; fi/sv/en). Vain Kenttä-lipun takana.
    Kattaa: tilat (uusi pelaaja, jakson 1. viikko ennen ja jälkeen valinnan, 3. viikko, sunnuntai, jakso päättynyt, tauko = jakso ei vielä alkanut, ei tapahtumia, peruttu, vastaamaton klippi, kehu, treeni tehty, verkko poikki),
    yksi täytetty nappi, "mikään tieto ei katoa" (Minä + Meistä), Tulossa / En pääse tallentuu kuten ennen, Meistä-merkki, pelaajan vaihto, lippu pois = vanha sivu, ikäryhmät 8–12 ja 16–19. Kuvat: docs/ui-kuvat/tanaan-c3/ (TM_KUVAT=1). */
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { mkdirSync } from 'fs';
@@ -132,8 +132,12 @@ describe.skipIf(!CHROME_KAYTOSSA)('Pelaaja · Tänään C3 (selain)', () => {
     expect(virheet()).toEqual([]);
   }, 120000);
 
+  /* OSA E2: Kenttä-lipun takana linkkirivin "Pallo joka päivä" + "Lisää mennyt päivä" korvataan rivillä "Liikuitko muuten? + Merkitse" (tests/e2_muu_liikunta_selain.test.js).
+     Tämän tiedoston kaksi vanhan linkkirivin testiä ajetaan ilman E2-kirjastoa = C3:n oma linkkirivi (tmC3HTML ilman liikRivi-kenttää), jotta se pysyy testattuna. */
+  const ilmanE2 = () => a.p.evaluate(() => { window.__ml = window.__ml || window.TM_MUU_LIIKUNTA; window.TM_MUU_LIIKUNTA = undefined; });
+  afterEach(async () => { await a.p.evaluate(() => { if (window.__ml) window.TM_MUU_LIIKUNTA = window.__ml; }); });
   it('jakson 1. viikko: kentällä reitti, jakson viikot ja "nyt"; viikon osa "Tällä viikolla"; linkkirivillä Pallo joka päivä + Lisää mennyt päivä + kehityskortti (ei laatikoina)', async () => {
-    await aseta({ tila: 'vk3' });
+    await ilmanE2(); await aseta({ tila: 'vk3' });
     const k = await a.p.evaluate(() => ({ vk: document.querySelectorAll('.kt-vk, .kt-vk-tehty, .kt-vk-nyt').length, tehty: document.querySelectorAll('.kt-vk-tehty').length, nyt: document.querySelectorAll('.kt-vk-nyt').length, nytTeksti: (document.querySelector('[data-kt-nyt]') || {}).textContent, reitti: !!document.querySelector('.kt-reitti'), pallo: !!document.getElementById('tKirjausBtn'), box: !!document.querySelector('.k1-pallo'), takautuva: !!document.querySelector('[data-c3-takautuva]'), kortti: !!document.querySelector('[data-c3-kortti]') }));
     expect(k.vk).toBe(6); expect(k.tehty).toBe(2); expect(k.nyt).toBe(1); expect(k.nytTeksti).toMatch(/Nyt/i); expect(k.reitti).toBe(true); expect(k.pallo).toBe(true); expect(k.box).toBe(false); expect(k.takautuva).toBe(true); expect(k.kortti).toBe(true);
     await a.p.click('[data-c3-takautuva]'); await a.p.waitForTimeout(200); expect(await a.p.evaluate(() => { const o = document.getElementById('takautuvaOv'); return !!o && getComputedStyle(o).display !== 'none'; })).toBe(true); await a.p.evaluate(() => _suljeTakautuva());
@@ -220,7 +224,7 @@ describe.skipIf(!CHROME_KAYTOSSA)('Pelaaja · Tänään C3 (selain)', () => {
   }, 60000);
 
   it('linkkirivin "Pallo joka päivä" kirjaa kuten ennen (tehty_T samaan päiväkirjaukseen, nappi "Tehty") eikä nollaa päivän treeniä', async () => {
-    await aseta({ tila: 'vk3' }); await a.p.click('#tKirjausBtn'); await a.p.waitForTimeout(800);
+    await ilmanE2(); await aseta({ tila: 'vk3' }); await a.p.click('#tKirjausBtn'); await a.p.waitForTimeout(800);
     const r = await a.p.evaluate(() => ({ kirj: window.__rsvp.concat([]), doc: JSON.stringify(window.__store), teksti: document.getElementById('tKirjausBtn') && document.getElementById('tKirjausBtn').textContent, aloita: !!document.querySelector('[data-tr-aloita]') }));
     expect(r.doc).toMatch(/tehty_T/); expect(r.doc).not.toMatch(/tehty_D/); expect(r.aloita).toBe(true); expect(r.teksti).toMatch(/Tehty|hyvä työ/i);
     const kirj = () => a.p.evaluate(() => JSON.stringify(window.__store)); const ennen = await kirj();
