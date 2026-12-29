@@ -1516,21 +1516,21 @@ function rA1Kentta() {   // TÄNÄÄN C3: uusi asettelu lib/tm_tanaan_c3.js:ssä
   _p7LataaSeuranPankki(); _p7LataaKalenteri(); _p7LataaNotif();   // tapahtumarivi, perutut ja Meistä-merkki tarvitsevat datan jo Tänäänissä
   const tanaan = _paivaIso(), o = { esc: _thEsc, t: _p7K1T, sisaltoT: (typeof _hT === 'function') ? _hT : null }, jf = _pelaaja.jaksofokus;
   const x = C.tmC3Tila(_pelaaja, { K, tanaan, konseptiNimi: _p7KonseptiNimi, taitoNimi: _p7TaitoNimi, kaanon: _p7KaanonFn(), pelaajaTeksti: _p7PtFn(), viikonOsa: window.TM_VIIKON_OSA });
-  let treeni = ''; const tul = window.TM_P7_JAKSO ? window.TM_P7_JAKSO.tmTuleva(_pelaaja, tanaan, _p7KonseptiNimi) : null;   // jakso ei vielä alkanut → yksi rivi
+  const vk = _p7VkHTML(x, jf, tanaan, o), V = window._p7Vk, sunAvoin = x.tila === 'sunnuntai' && !!vk && !!V && V.tila === 'auki';   // sunnuntain avoimet kysymykset: treeni ilman täytettyä nappia
+  let treeni = '', treeniKevyt = ''; const tul = window.TM_P7_JAKSO ? window.TM_P7_JAKSO.tmTuleva(_pelaaja, tanaan, _p7KonseptiNimi) : null;   // jakso ei vielä alkanut → yksi rivi
   try {
     if (typeof valitsePaivanHarjoite === 'function' && window.PANKKI) {
       const h = valitsePaivanHarjoite(_pelaaja, window.PANKKI, tanaan, window._p7SeuraPankki || null, { jaksoEnsin: true });   // jakso ensin (konsepti_avain), sitten testit
       if (h && h.nimi) (window._p7HarjoiteNimi = window._p7HarjoiteNimi || {}).D = h.nimi;
       window._p7TrH = h && h.nimi ? h : null;   // C2: ohjesivu avautuu tästä (kopio otetaan avattaessa)
-      treeni = window.TM_TREENI_SIVU ? window.TM_TREENI_SIVU.tmTrKorttiHTML({ esc: _thEsc, t: _p7K1T, h: h, st: _p7TrS(), fn: { avaa: '_p7TrAvaa' } }) : '';
+      const tk = (kevyt) => window.TM_TREENI_SIVU ? window.TM_TREENI_SIVU.tmTrKorttiHTML({ esc: _thEsc, t: _p7K1T, h: h, st: _p7TrS(), fn: { avaa: '_p7TrAvaa' }, kevyt }) : ''; treeni = sunAvoin ? '' : tk(false); treeniKevyt = sunAvoin ? tk(true) : '';
     }
   } catch (e) { console.warn('[K1 päivän treeni]', e && e.message); }
-  const vk = _p7VkHTML(x, jf, tanaan, o), V = window._p7Vk;
-  return C.tmC3HTML({ t: _p7K1T, esc: _thEsc, kieli: _p7Kieli(), nyt: new Date(), paiva: tanaan, vkopv: _p7Vkopv, nimi: _pelaaja.etunimi || T('pelaaja'), sukunimi: _pelaaja.sukunimi || '', streak: _haeStreak(), havLkm: window._havLkm, x: x, area: K.tmKenttaPelaajalle(_pelaaja, { tanaan }),
+  return C.tmC3HTML({ t: _p7K1T, esc: _thEsc, kieli: _p7Kieli(), nyt: new Date(), paiva: tanaan, vkopv: _p7Vkopv, nimi: _pelaaja.etunimi || T('pelaaja'), sukunimi: _pelaaja.sukunimi || '', streak: _haeStreak(), havLkm: window._havLkm, vanhinKirjaus: _kirjVanhin, jaksoja: (_pelaaja.jaksofokus_historia || []).length, x: x, area: K.tmKenttaPelaajalle(_pelaaja, { tanaan }),
     kentta: function (spec) { return (typeof window.tmKentta === 'function') ? ((typeof window.tmKenttaCss === 'function' ? '<style>' + window.tmKenttaCss() + '</style>' : '') + window.tmKentta(spec, { wrap: true, t: _p7K1T })) : ''; },
     tul: tul && tul.aihe ? '<div class="k1-tuleva" data-k1-tuleva style="margin:12px 20px;padding:12px 16px;background:var(--card);border:.5px solid var(--border);border-radius:12px;font-size:14px;color:var(--text);line-height:1.4">' + _thEsc(T('pelaaja.uusi_jakso_alkaa', { pvm: tul.pvm, aihe: tul.aihe })) + '</div>' : '',
     kalenteri: window._p7Kalenteri, notif: window._p7Notif, kuitatut: _p7Kuitatut(), nimeton: T('seuran_aikataulu'),
-    frag: { klippiYla: _p7KpHTML('yla'), klippiAla: _p7KpHTML('ala'), vk: vk, vkAvoin: x.tila === 'sunnuntai' && !!vk && !!V && V.tila === 'auki', jvViikolla: tul ? '' : _p7JvViikolla(), jvKortti: _p7JvKortti(tanaan), treeni: treeni, kehu: _p7K1KehuHTML() } });
+    frag: { klippiYla: _p7KpHTML('yla'), klippiAla: _p7KpHTML('ala'), vk: vk, vkAvoin: sunAvoin, jvViikolla: tul ? '' : _p7JvViikolla(), jvKortti: _p7JvKortti(tanaan), treeni: treeni, treeniKevyt: treeniKevyt, kehu: _p7K1KehuHTML() } });
 }
 
 /* JOUKKUE-tab */
@@ -2757,7 +2757,7 @@ function _p7C3Mina(osa) {   // C3: Tänäänistä siirretyt (Minä): 'matka' = v
 function _p7MeistaMerkki() {   // C3: Meistä-välilehden merkki = lukemattomat näkyvät ilmoitukset (vain Kenttä-lipun takana; säiliö aina mukana → _p7SailioPaivita vaihtaa sen)
   if (!_p7KenttaKaytossa() || !window.TM_TANAAN_C3) return '';
   const n = window.TM_TANAAN_C3.tmC3MeistaLkm({ notif: window._p7Notif, kalenteri: window._p7Kalenteri, kuitatut: _p7Kuitatut(), t: t });
-  return '<span id="p7MeistaMerkki" data-meista-merkki' + (n > 0 ? ' aria-label="' + n + '" style="position:absolute;top:0;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;background:var(--amber);color:var(--bg);font-size:12.5px;font-weight:600;line-height:18px;text-align:center">' + n : ' style="display:none">') + '</span>';
+  return '<span id="p7MeistaMerkki" data-meista-merkki' + (n > 0 ? ' aria-label="' + n + '" style="position:absolute;top:0;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;background:var(--amber);color:var(--bg);font-size:12.5px;font-weight:600;line-height:18px;text-align:center">' + (n > 9 ? '9+' : n) : ' style="display:none">') + '</span>';
 }
 function _p7NotifSisalto() {
   if (window._p7Notif === null && !_ladattu.notif) _p7LataaNotif(); if (window._p7Kalenteri === null && _ladattu.kalenteri) return '';   // ilmoitukset vasta kalenterin kanssa (päättyneen tapahtuman muistutus ei vilahda)
@@ -4710,7 +4710,7 @@ async function _tarkistaPinSessio(auth, db) {
 /* Erä 1 (4): kaikki pelaajakohtainen muisti pois, jottei kirjautumissivu tai seuraava pelaaja näe edellisen tietoja.
    `let`-tilat tässä, window-kentät + kuuntelijat lib/tm_p7_nakyma.js:ssä (IKKUNA_KENTAT). */
 function _nollaaPelaajaTila() {
-  _pelaaja = null; _ladattu = {}; _flei = {}; _stage = '2_rakentaja'; _streak = 0; _streakLastDate = null; _viimeisinKehu = null; _tekniikkaData = null;
+  _pelaaja = null; _ladattu = {}; _flei = {}; _stage = '2_rakentaja'; _streak = 0; _streakLastDate = null; _kirjVanhin = undefined; _viimeisinKehu = null; _tekniikkaData = null;
   _tdoneCalled = false; _vaTyyppi = null; _vaFiilis = null; _vaKavereita = 0; _vaSaved = false; _haAnswered = {}; _takautuvaTyyppi = null; _takautuvaKesto = null;
   if (window.TM_P7_NAKYMA) TM_P7_NAKYMA.nollaaIkkuna(window);
   window._seuraId = null;
@@ -6342,7 +6342,7 @@ function _paivitaEXHarjoitelogiikasta() {
    Lasketaan kirjaukset-kokoelmasta, ei localStoragesta
 ═══════════════════════════════════════════════════════════ */
 let _streak = 0;
-let _streakLastDate = null;
+let _streakLastDate = null, _kirjVanhin;   // _kirjVanhin: vanhin ladatuista kirjauspäivistä (ISO) | null = ei kirjauksia | undefined = ei vielä ladattu (C3 "ensimmäinen viikko")
 let _tdoneCalled   = false;
 
 /* ══ PERHEKEHU — vanhemman lähettämä kehu pelaajalle ═══════════════ */
@@ -6409,6 +6409,7 @@ function _kirjausOnLepo(data) { return !!data && typeof data === 'object' && (da
 function _treeniPaivaIdt(snap) {
   return snap.docs.filter(function (d) { return _kirjausOnTreeni(d.data()); }).map(function (d) { return d.id; });
 }
+function _kirjVanhinIso(snap) { const l = snap.docs.map(d => d.id).filter(i => /^\d{4}-\d{2}-\d{2}$/.test(i)).sort(); return l[0] || null; }   // vanhin ladattu kirjauspäivä (kaikki tyypit)
 function _lepoPaivaIdt(snap) { return snap.docs.filter(function (d) { return _kirjausOnLepo(d.data()); }).map(function (d) { return d.id; }); }
 
 /* ══ OSA 2E — streak laskettuna kirjaushistoriasta (ei kenttää Firestoressa; tämä päivä PAIKALLISENA, päiväaritmetiikka Date.UTC) ══
@@ -6451,7 +6452,7 @@ async function _alustaOmatoimi() {
     var snap = await _ennakkoOta('kirjaukset', _hakuKirjaukset);
     var ids = _treeniPaivaIdt(snap);   // vain treenipäivät (fiilis ei kasvata putkea)
     _streak = _laskeStreak(ids, _lepoPaivaIdt(snap));
-    _streakLastDate = ids.filter(function(s){ return /^\d{4}-\d{2}-\d{2}$/.test(s); }).sort().reverse()[0] || null;
+    _streakLastDate = ids.filter(function(s){ return /^\d{4}-\d{2}-\d{2}$/.test(s); }).sort().reverse()[0] || null; _kirjVanhin = _kirjVanhinIso(snap);
     window._kirjauksiaYhteensa = snap.size;
     window._kompleksisuusTaso = snap.size < 7 ? 1 : snap.size < 14 ? 2 : 3;  // OSA 2: viikko 1 / 2 / 3+
     draw();
@@ -6464,7 +6465,7 @@ async function _lataaCStreak() {   // yksi putkisääntö (_laskeStreak): tänä
   try {
     const snapC = await _hakuKirjaukset(), ids = _treeniPaivaIdt(snapC);
     _streak = _laskeStreak(ids, _lepoPaivaIdt(snapC));
-    _streakLastDate = ids.filter(s => /^\d{4}-\d{2}-\d{2}$/.test(s)).sort().reverse()[0] || null;
+    _streakLastDate = ids.filter(s => /^\d{4}-\d{2}-\d{2}$/.test(s)).sort().reverse()[0] || null; _kirjVanhin = _kirjVanhinIso(snapC);
     draw(); // päivitä UI
   } catch(e) {
     console.warn('[v5 streak]', e.message);

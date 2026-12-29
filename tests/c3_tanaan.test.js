@@ -40,6 +40,36 @@ describe('C3 · tapahtumat ja ilmoitukset', () => {
   });
 });
 
+describe('C3-korjaukset (PR #1419 katselmointi)', () => {
+  const kentta = () => '<div class="kt"></div>', frag = { treeni: '<section data-tr-kortti></section>', kehu: '', klippiYla: '' };
+  const sivu = (x, lisa, fr) => C.tmC3HTML(Object.assign({ t, nyt: NYT, kieli: 'fi', nimi: 'Alex', sukunimi: 'Berg', x, kentta, frag: Object.assign({}, frag, fr || {}), streak: 0, paiva: '2026-12-29' }, lisa || {}));
+  it('"Ensimmäinen viikkosi sovelluksessa" vain jos ei aiempia jaksoja eikä yli 7 pv vanhoja kirjauksia (tauko jaksojen välissä, vanha pelaaja ilman jaksoa, uusi pelaaja, ei vielä ladattu)', () => {
+    const e = (o) => C.tmC3EnsimmainenViikko(Object.assign({ paiva: '2026-12-29', jaksoja: 0 }, o));
+    expect(e({ vanhinKirjaus: null })).toBe(true); expect(e({ vanhinKirjaus: '2026-12-23' })).toBe(true); expect(e({ vanhinKirjaus: '2026-12-22' })).toBe(false);   // 6 pv vanha vielä uusi; 7 pv vanha ei
+    expect(e({ vanhinKirjaus: null, jaksoja: 2 })).toBe(false);   // tauko jaksojen välissä
+    expect(e({ vanhinKirjaus: '2026-09-01' })).toBe(false);   // vanha pelaaja ilman jaksoa
+    expect(e({ vanhinKirjaus: undefined })).toBe(false);   // kirjauksia ei vielä ladattu → ei väitetä
+    const x = { tila: 'tyhja' };
+    expect(sivu(x, { vanhinKirjaus: null })).toContain('Ensimmäinen viikkosi sovelluksessa'); expect(sivu(x, { vanhinKirjaus: '2026-09-01' })).not.toContain('Ensimmäinen viikkosi'); expect(sivu(x, { vanhinKirjaus: null, jaksoja: 1 })).not.toContain('Ensimmäinen viikkosi');
+  });
+  it('peruttu heti otsikon alla ennen kenttää (ja klippiä); putki vasta kun ≥ 2; linkin teksti "Pallo joka päivä · Kirjaa tehdyksi"', () => {
+    const notif = [{ id: 'n1', tyyppi: 'peruttu', kalenteriId: 'e1', luotu: new Date(NYT).toISOString(), ilmoitus: { nimi: 'Joukkueharjoitus', alku: new Date(NYT.getTime() + 3600e3).toISOString() } }];
+    const h = sivu({ tila: 'jakso', viikko: { n: 1 }, nimi: 'X', kesto_vk: 6 }, { notif, kalenteri: [], streak: 1 }, { klippiYla: '<div data-kp-kortti></div>' });
+    if (h.includes('data-c3-peruttu')) { expect(h.indexOf('data-c3-peruttu')).toBeGreaterThan(h.indexOf('data-c3-otsikko')); expect(h.indexOf('data-c3-peruttu')).toBeLessThan(h.indexOf('data-kp-kortti')); expect(h.indexOf('data-c3-peruttu')).toBeLessThan(h.indexOf('data-c3-kentta')); }
+    expect(h).not.toContain('data-c3-putki'); expect(sivu({ tila: 'jakso', viikko: { n: 1 }, nimi: 'X', kesto_vk: 6 }, { streak: 2 })).toContain('data-c3-putki');
+    expect(h).toContain('Pallo joka päivä · Kirjaa tehdyksi');
+  });
+  it('sunnuntai avoimilla kysymyksillä: ei kenttää; kysymysten alla treeni ilman täytettyä nappia; Valmis ainoa täytetty', () => {
+    const h = sivu({ tila: 'sunnuntai', viikko: { n: 3 }, nimi: 'X', kesto_vk: 6, vahvuus: 'A' }, {}, { vk: '<div data-vk-kortti></div>', vkAvoin: true, treeni: '<section data-tr-kortti="taysi"></section>', treeniKevyt: '<section data-tr-kortti="kevyt"></section>' });
+    expect(h).not.toContain('data-c3-kentta'); expect(h).not.toContain('data-tr-kortti="taysi"'); expect(h.indexOf('data-tr-kortti="kevyt"')).toBeGreaterThan(h.indexOf('data-vk-kortti'));
+  });
+  it('kentän rajaus: sama korkeus tyhjälle ja täytetylle, ei litistetä (aspect-ratio + leikkaus), tiivis matalampi; sisältö (alue, reitti) aina rajauksen sisällä', () => {
+    const tyhja = C.tmC3Rajaus({ ilmanAluetta: true, reitti: { loppu: 'kausitavoite' } }), alue = C.tmC3Rajaus({ ase: { alue: { x: 30, y: 48, w: 40, h: 30 } }, reitti: { loppu: 'kausitavoite' } });
+    expect(tyhja.h).toBe(alue.h); expect(tyhja.h).toBeLessThan(84 * 0.8);
+    for (const sp of [{ ase: { alue: { x: 10, y: 10, w: 30, h: 20 } }, reitti: { loppu: 'maali' } }, { ase: { alue: { x: 30, y: 60, w: 40, h: 22 } } }]) { const r = C.tmC3Rajaus(sp), a = sp.ase.alue; expect(a.y).toBeGreaterThanOrEqual(r.y0); expect(a.y + a.h).toBeLessThanOrEqual(r.y0 + r.h + 0.01); }
+  });
+});
+
 describe('C3 · sivun kokoonpano', () => {
   const kentta = () => '<div class="kt"></div>', frag = { treeni: '<section data-tr-kortti></section>', kehu: '<div class="k1-kehu"></div>', klippiYla: '<div data-kp-kortti></div>' };
   const sivu = (x, lisa) => C.tmC3HTML(Object.assign({ t, nyt: NYT, kieli: 'fi', nimi: 'Alex', sukunimi: 'Berg', x, kentta, frag, streak: 0 }, lisa || {}));
@@ -49,7 +79,7 @@ describe('C3 · sivun kokoonpano', () => {
     expect(h1.lastIndexOf('data-c3-linkit')).toBeGreaterThan(h1.lastIndexOf('k1-kehu')); expect(h1).not.toContain('k1-pallo'); expect(h1).toContain('id="tKirjausBtn"'); expect(h1).toContain("_kirjaaHarjoite('T',{eiNollaa:true})"); expect(h1).toContain('_avaaTakautuvaModal()'); expect(h1).toContain('data-card');
   });
   it('uusi pelaaja: Oma kenttä + ensimmäinen viikko + "Valmentaja merkitsee…" + Siihen asti; Sunnuntai avoimilla kysymyksillä: otsikko "Miten viikko meni?" ilman treenikorttia', () => {
-    const u = sivu({ tila: 'tyhja' }); expect(u).toContain('data-c3="uusi"'); expect(u).toContain('Oma kenttä'); expect(u).toContain('Ensimmäinen viikkosi sovelluksessa'); expect(u).toContain('Valmentaja merkitsee tähän vahvuutesi'); expect(u).toContain('Siihen asti');
+    const u = sivu({ tila: 'tyhja' }, { vanhinKirjaus: null, paiva: '2026-12-29' }); expect(u).toContain('data-c3="uusi"'); expect(u).toContain('Oma kenttä'); expect(u).toContain('Ensimmäinen viikkosi sovelluksessa'); expect(u).toContain('Valmentaja merkitsee tähän vahvuutesi'); expect(u).toContain('Siihen asti');
     const s = sivu({ tila: 'sunnuntai', viikko: { n: 2 }, nimi: 'X', kesto_vk: 6 }, { frag: Object.assign({}, frag, { vk: '<section id="p7VkKortti"></section>', vkAvoin: true }) });
     expect(s).toContain('data-c3="sunnuntai"'); expect(s).toContain('Miten viikko meni?'); expect(s).not.toContain('data-tr-kortti'); expect(s).toContain('p7VkKortti');
   });
