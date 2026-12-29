@@ -37,11 +37,8 @@
   function _oikeaPvm(v) { if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false; var o = v.split('-'); return _lisaaPv(v, 0) === v && +o[1] >= 1; }
   function _slug(s) { return String(s || '').trim().toLowerCase().replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/å/g, 'a').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60); }
 
-  function tmJoukkueenIka(j) {
-    var s = j && typeof j === 'object' ? (j.ikaryhma || j.nimi || '') : String(j || '');
-    var m = /(\d{1,2})/.exec(String(s)); if (!m) return null;
-    var n = +m[1]; return (n >= 5 && n <= 25) ? n : null;
-  }
+  function _JK() { try { if (typeof module !== 'undefined' && module.exports && typeof require === 'function') return require('./tm_joukkue.js'); } catch (e) { /* selain */ } return root || {}; }
+  function tmJoukkueenIka(j, kausi) { return _JK().tmJoukkueenIka(j, kausi); }   // PR 1e-B1: YKSI ikäfunktio (lib/tm_joukkue.js): vuosi → ikaryhma → nimi
 
   // Vuosikellon viikkojako (J4 B): teemarivin valinnainen `viikkotavoitteet: [{vk (jakson viikko 1..N), tavoite}]`. KPV/SJK:n nykyisessä aineistossa EI ole viikkojakoa
   // (teemat.viikot = viikkoväli-teksti, joukkueharjoittelu per jakso) → esitäyttö tyhjä kunnes seuran linjaan tulee kenttä. Tavoite kulkee silti KIELLETYT-vartijan läpi tallennettaessa.
