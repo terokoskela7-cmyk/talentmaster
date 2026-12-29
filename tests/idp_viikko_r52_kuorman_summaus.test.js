@@ -73,7 +73,7 @@ describe('VP-kirjoitus/luku (RMW + summa)', () => {
   it('_vpViikkoLataa: säilyttää kaikki sessiot + muokattava rivi = valmentaja-sessio', () => {
     const L = HTML.slice(HTML.indexOf('async function _vpViikkoLataa'), HTML.indexOf('async function _vpViikkoLataa') + 1400);
     expect(L).toContain('row.sessiot = Array.isArray(d.sessiot) ? d.sessiot : [];');
-    expect(L).toContain("row.sessiot.find(function (s) { return _vpViikkoSessioSk(s) === 'valmentaja'; })");
+    expect(L).toContain("_muokattavat.find(function (s) { return _vpViikkoSessioSk(s) === 'valmentaja'; })");   // E1: muu liikunta ei koskaan muokattava rivi
   });
   it('kuorma + nauha käyttävät _vpViikkoPaivaAU:ta (päivän kokonaiskuorma)', () => {
     expect(HTML).toContain('au: _vpViikkoPaivaAU(r)');       // kuorma-block sRPE-palkit

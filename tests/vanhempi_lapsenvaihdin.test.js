@@ -8,6 +8,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
+import { createRequire } from 'module';
 import vm from 'vm';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -98,6 +99,7 @@ function sivu({ search = '', lapset = [], muisti = {}, localStorageRikki = false
   const kasitellyt = [], toastit = [];
   const url = { href: 'https://x/TalentMaster_Vanhempi_v2.html' + search };
   const ctx = {
+    TM_HARJOITUSKERTYMA: createRequire(import.meta.url)('../lib/tm_harjoituskertyma.js'),
     _db, _auth: { currentUser: { uid, email: 'tero@x.fi' } }, localStorage, console: { warn() {} },
     location: { get search() { return new URL(url.href).search; }, get href() { return url.href; } },
     history: { replaceState: (a, b, u) => { url.href = u; } },

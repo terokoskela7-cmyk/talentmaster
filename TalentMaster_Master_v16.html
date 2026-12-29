@@ -3051,8 +3051,10 @@ async function _lataaKirjaukset() {
             .collection('pelaajat').doc(p.id)
             .collection('kirjaukset')
             .orderBy('paivitetty', 'desc').limit(7).get();
-          return snap.docs.map(d => ({
+          return snap.docs.filter(d => { const kp = window.TM_HARJOITUSKERTYMA.tmKirjausPaiva(d.data()); return !(kp.uusi && kp.tila === 'ei'); })   // E1: poiston jälkeen tyhjäksi jäänyttä päivää ei näytetä ("Kirjasi treenin" ei tyhjästä)
+          .map(d => ({
             ...d.data(),
+            ...(function () { const kp = window.TM_HARJOITUSKERTYMA.tmKirjausPaiva(d.data()); return kp.uusi && kp.muuMin > 0 ? { minutes: kp.muuMin } : {}; })(),
             _pelaajaId: p.id,
             _pv: d.id,
             _nimi: _tmHenkiloNimi(p),

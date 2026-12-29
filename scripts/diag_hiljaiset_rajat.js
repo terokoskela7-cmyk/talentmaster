@@ -69,7 +69,8 @@ const REKISTERI = [
     { haku: 'kirjaukset (EI järjestystä) → snap.size', raja: 60, luokka: 'LEIKKAA', mittaa: 'kirjaukset_pelaaja', huom: 'laskuri katkeaa 60:een; yli 60 kirjausta → luku aina 60' },
     { haku: 'kirjaukset orderBy paivitetty desc', raja: 60, luokka: 'UUSIMMAT', huom: '' },
     { haku: 'havainnot where tila == valmis, nakyvyys == pelaaja (onSnapshot)', raja: 50, luokka: 'LEIKKAA', mittaa: 'havainnot_pelaajalle', huom: 'EI järjestystä; yli 50 → mielivaltaiset 50' } ] },
-  { tiedosto: 'TalentMaster_Vanhempi_v2.html', n: 3, kohdat: [
+  { tiedosto: 'TalentMaster_Vanhempi_v2.html', n: 4, kohdat: [
+    { haku: 'kirjaukset orderBy luotu desc (viimeisin oikea kirjaus; E1: ohittaa pelkän muun liikunnan)', raja: 10, luokka: 'UUSIMMAT', huom: '' },
     { haku: 'notifikaatiot orderBy luotu desc', raja: 20, luokka: 'UUSIMMAT', huom: '' },
     { haku: 'kirjaukset where luotu >= viikko sitten', raja: 14, luokka: 'RAJATTU', huom: '7 pv ikkuna' },
     { haku: 'havainnot where nakyvyys == pelaaja (EI järjestystä)', raja: 50, luokka: 'LEIKKAA', mittaa: 'havainnot_pelaajalle', huom: 'yli 50 → mielivaltaiset 50' } ] },

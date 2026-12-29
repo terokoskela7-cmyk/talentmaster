@@ -1936,20 +1936,22 @@ async function _lataaLapsenData(urlSeura, urlUid, ajantasalla) {
       .collection('pelaajat').doc(urlUid)
       .collection('kirjaukset')
       .orderBy('luotu', 'desc')
-      .limit(1)
+      .limit(10)
       .get();
     if (!ajantasalla()) return;
 
-    if (!snap.empty) {
-      const d = snap.docs[0].data();
+    // E1: pelkkä pelaajan muu liikunta / lepo (ei ylätason merkintää) ei ole pallotreeni → ohitetaan, näytetään edellinen oikea kirjaus (muun liikunnan näyttö huoltajalle = huoltajan näkymän uudistus)
+    const _oikea = snap.docs.find(function (x) { return !window.TM_HARJOITUSKERTYMA.tmKirjausVainMuuta(x.data()); });
+    if (_oikea) {
+      const d = _oikea.data();
       _viimeisinKirjaus = {
-        id:       snap.docs[0].id,
+        id:       _oikea.id,
         tyyppi:   d.tyyppi || 'T',
         konteksti: d.konteksti || '',
         kesto_min: d.kesto_min || 0,
         fiilis:   d.fiilis || null,
         luotu:    d.luotu?.toDate() || new Date(),
-        pvm:      snap.docs[0].id,
+        pvm:      _oikea.id,
         uid:      urlUid,
         seura:    urlSeura,
       };
@@ -1966,7 +1968,7 @@ async function _lataaLapsenData(urlSeura, urlUid, ajantasalla) {
       .get();
     if (!ajantasalla()) return;
 
-    _viikkoKirjaukset = viikkoSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    _viikkoKirjaukset = viikkoSnap.docs.filter(d => !window.TM_HARJOITUSKERTYMA.tmKirjausVainMuuta(d.data())).map(d => ({ id: d.id, ...d.data() }));   // E1: ei muuta liikuntaa pallotreeninä
     _kehuLahetetty = false;
 
     // Valmentajan viestit (havainnot, tyyppi:'valmentaja_viesti'). Suodatus client-puolella
