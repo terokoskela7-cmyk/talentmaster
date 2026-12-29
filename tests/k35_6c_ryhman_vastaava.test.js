@@ -31,7 +31,7 @@ describe('lomake: Ryhmän vastaava -valinta', () => {
   });
 });
 describe('kuorikytkennät + Rules-vartija', () => {
-  it('Master: _calSaaMuokataTapahtuma sallii ryhmän vastaavan (valmennusrooli + tmRyhmaVastaa) — Poista/Muokkaa-napit seuraavat', () => { expect(MASTER).toContain('window.TM_RYHMAT.tmRyhmaVastaa(t, window._mRyLista, _uid)'); expect(MASTER).toMatch(/_calValmentajaRooli\(\) && \(window\.TM_KALENTERI_KYSELYT\.tmKalSaaMuokata\(t, _calOik\(\)\) \|\| window\.TM_RYHMAT\.tmRyhmaVastaa/); });   /* PR 1f: luoja-ehto siirtyi libiin (tmKalSaaMuokata) */
+  it('Master: _calSaaMuokataTapahtuma sallii ryhmän vastaavan (valmennusrooli + tmRyhmaVastaa) — Poista/Muokkaa-napit seuraavat', () => { expect(MASTER).toContain('window.TM_RYHMAT.tmRyhmaVastaa(t, window._mRyLista, _uid)'); expect(MASTER).toMatch(/_calValmentajaRooli\(\) && \(window\.TM_KALENTERI_KYSELYT\.tmKalSaaMuokataTapahtumaa\(t, _calOik\(\)\) \|\| window\.TM_RYHMAT\.tmRyhmaVastaa/); });   /* PR 1f: luoja-ehto siirtyi libiin (tmKalSaaMuokata) */
   it('VP: lomake saa vastaavaFn:n, tila kantaa vastuu_uid:n, valmentajan poisto nollaa vastaavan, täysi muokkaus ilman vastaavaa poistaa kentän (FieldValue.delete)', () => {
     expect(VP).toContain("vastaavaFn: '_ryVastaava'"); expect(VP).toContain('window._ryVastaava = function (uid)'); expect(VP).toContain("vastuu_uid: r.vastuu_uid || ''"); expect(VP).toContain('if (S.vastuu_uid === uid) S.vastuu_uid = \'\';'); expect(VP).toContain('data.valmentajat && !data.vastuu_uid ? { vastuu_uid: firebase.firestore.FieldValue.delete() }');
   });

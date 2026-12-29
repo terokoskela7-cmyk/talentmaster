@@ -3925,7 +3925,7 @@ function _kalNormalisoi(d) {
   var data = d.data(), alkaaD = data.alkaa && data.alkaa.toDate ? data.alkaa.toDate() : null, paattyyD = data.paattyy && data.paattyy.toDate ? data.paattyy.toDate() : null;   // Timestamp → pvm/alkaa/paattyy string (renderCal)
   var hhmm = function (x) { return x ? (String(x.getHours()).padStart(2,'0') + ':' + String(x.getMinutes()).padStart(2,'0')) : ''; };
   return Object.assign({ id: d.id, _lahde: 'kalenteri' }, data, { pvm: alkaaD ? tmPaivaIso(alkaaD) : '', alkaa: hhmm(alkaaD), paattyy: hhmm(paattyyD), _alkaaMs: alkaaD ? alkaaD.getTime() : null, _paattyyMs: paattyyD ? paattyyD.getTime() : null,   // K35-1: tarkat ajat (monipäiväinen tauko)
-    joukkue: data.joukkue_nimi || data.joukkue || '' });
+    joukkue: data.joukkue_nimi || data.joukkue || '', _joukkueId: data.joukkue || null });   // joukkue = NIMI (lukijat); _joukkueId = tunniste (oikeudet, Rules)
 }
 async function _kalSuodata(uudet) {   // joukkue-/ryhmärajaus (tmNakyyKalenterissa); sama sääntö kuin iCalissa
   const _omatR = (await _mRyHaeLista()).map(function (r) { return r.id; });   // R1 PR 2: ryhmätapahtuma vain ryhmän valmentajalle/johdolle/luojalle
@@ -10277,7 +10277,7 @@ function calEventClick(tapahtumaId) {
 function _calJohtoRooli() { return ['vp', 'urheilutoimenjohtaja', 'seurasihteeri'].indexOf(_rooli) >= 0; }
 function _calValmentajaRooli() { return ['valmentaja', 'talenttivalmentaja', 'fysiikkavalmentaja'].indexOf(_rooli) >= 0; }
 function _saaMerkitaLasnaolo() { return !_demo && !!_seuraId && (_superAdmin || _calJohtoRooli() || _calValmentajaRooli()); }
-function _calSaaMuokataTapahtuma(t) { return !_demo && !!_seuraId && (_superAdmin || _calJohtoRooli() || (_calValmentajaRooli() && (window.TM_KALENTERI_KYSELYT.tmKalSaaMuokata(t, _calOik()) || window.TM_RYHMAT.tmRyhmaVastaa(t, window._mRyLista, _uid)))); }   // PR 1f (Rules v3.86): oma joukkue luojasta riippumatta (lib) | luoja | K35-6c (D196): ryhmän vastaava (Rules v3.61)
+function _calSaaMuokataTapahtuma(t) { return !_demo && !!_seuraId && (_superAdmin || _calJohtoRooli() || (_calValmentajaRooli() && (window.TM_KALENTERI_KYSELYT.tmKalSaaMuokataTapahtumaa(t, _calOik()) || window.TM_RYHMAT.tmRyhmaVastaa(t, window._mRyLista, _uid)))); }   // PR 1f (Rules v3.86): oma joukkue luojasta riippumatta (lib) | luoja | K35-6c (D196): ryhmän vastaava (Rules v3.61)
 function _calMerkUid() { try { return (_auth && _auth.currentUser && _auth.currentUser.uid) || _uid || null; } catch (e) { return _uid || null; } }   function _calOik() { return { uid: _uid, rooli: window._tmClaimRooli || _rooli, johto: _calJohtoRooli(), sa: !!_superAdmin, joukkueet: (window._valmentajaData || {}).joukkueet || [] }; }   function _calMuokkaaja() { const d = window._valmentajaData || {}; return { muokkaaja_uid: _calMerkUid(), muokkaaja_nimi: ((d.etunimi || '') + ' ' + (d.sukunimi || '')).trim() || null, muokattu_pvm: firebase.firestore.FieldValue.serverTimestamp() }; }   // PR 1f: oikeuskonteksti (lib) + kuka muutti viimeksi
 
 // Roster 3 tapauksessa (§18-kaksoiskysely b-tapauksessa): pelaajat_id → joukkue/joukkueet[] → talenttiOhjelma.
@@ -10542,7 +10542,7 @@ function _calMuokkaaTapahtuma(t) {
     box.appendChild(lbl(masterT('Nimi'))); box.appendChild(nimiI);
     // D185: tyyppi ja päivä muokattaviksi (tyyppi rekisteristä, D186)
     tyyppiI = document.createElement('select'); tyyppiI.style.cssText = inpCss;
-    var _tAv = KT.tmKalTyyppiAvain(t.tyyppi), _lista = KT.tmKalTyypitRoolille(!!_superAdmin || _calJohtoRooli(), { tauko: false, kokoPaiva: false });   // seuran_tauko ei ole Masterin valinta (D171/D193); koko päivän tyypit (vapaa, erikoisohjelma) vain luonnissa
+    var _tAv = KT.tmKalTyyppiAvain(t.tyyppi), _lista = KT.tmKalTyypitRoolille(!!_superAdmin || _calJohtoRooli(), { tauko: false, kokoPaiva: false }).filter(function (ty) { return !window.TM_KALENTERI_KYSELYT.tmKalMuokkausJoukkueenKautta(t, _calOik()) || window.TM_KALENTERI_KYSELYT.JOUKKUE_MUOKKAUS_TYYPIT.indexOf(ty.avain) >= 0; });   // oikeus vain joukkueen kautta → vain Harjoitus/Ottelu (Rules hylkää muut);   // seuran_tauko ei ole Masterin valinta (D171/D193); koko päivän tyypit (vapaa, erikoisohjelma) vain luonnissa
     _lista.forEach(function (ty) { var o = document.createElement('option'); o.value = ty.avain; o.textContent = _calTyyppiNimi(ty); if (ty.avain === _tAv) o.selected = true; tyyppiI.appendChild(o); });
     if (!_lista.some(function (ty) { return ty.avain === _tAv; })) { var _o = document.createElement('option'); _o.value = _tAv; _o.textContent = _calTyyppiNimi(KT.tmKalTyyppi(_tAv)); _o.selected = true; tyyppiI.insertBefore(_o, tyyppiI.firstChild); tyyppiI.disabled = true; }   // tyyppi ei ole roolin listalla (esim. tauko) → valitsin lukittu
     box.appendChild(lbl(masterT('Tyyppi'))); box.appendChild(tyyppiI);
