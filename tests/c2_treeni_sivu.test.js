@@ -102,7 +102,7 @@ describe('C2 · kytkentä: lippu pois = vanha sivu ennallaan', () => {
   });
   it('vanha kirjausreitti ennallaan oletuksilla; eiNollaa vain pallo-rivillä', () => {
     expect(pura('async function _kirjaaHarjoite(')).toContain('eiNollaa: !!(valinnat && valinnat.eiNollaa)');
-    expect(HTML.match(/_kirjaaHarjoite\('T',\{eiNollaa:true\}\)/g).length).toBe(1);
+    expect(lue('lib/tm_tanaan_c3.js').match(/_kirjaaHarjoite\('T',\{eiNollaa:true\}\)/g).length).toBe(1);   // C3: pallo-rivi siirtyi linkkiriviin (lib)
   });
 });
 

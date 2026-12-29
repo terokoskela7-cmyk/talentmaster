@@ -219,9 +219,9 @@ describe('Pelaaja_v7 — sunnuntain viikkokatsaus', () => {
     expect(nayta(ymp({ p: P({ jaksofokus: null, jaksofokus_historia: hist }), tanaan: KE, stage: '1_leikkija' }))).toBe('');
   });
   it('lähdetaso: kortti rA1Kentta-näkymän kärjessä (ennen Kenttä-osiota), skripti ladataan ?v=2 (K3-bumppi), SW-allowlist + cache; K4-lohkossa ei kirjaukset-polkua eikä _tmKirjaa-kutsua; rA1() ei sisällä K4:ää', () => {
-    const i = SRC.indexOf('${_p7VkHTML(x, jf, tanaan, o)}'), j = SRC.indexOf('K.tmTanaanKenttaHTML(x,'); expect(i).toBeGreaterThan(-1); expect(i).toBeLessThan(j);
+    const i = SRC.indexOf('const vk = _p7VkHTML(x, jf, tanaan, o)'); expect(i).toBeGreaterThan(-1); const c3 = lue('lib/tm_tanaan_c3.js'); expect(c3.indexOf('if (fr.vk) h += fr.vk;')).toBeGreaterThan(-1); expect(c3.indexOf('if (fr.vk) h += fr.vk;')).toBeLessThan(c3.indexOf('data-c3-kentta'));   // C3: K4-kortti (vk) kokoontuu ennen kenttää
     expect(SRC).toContain('<script src="lib/tm_viikkokatsaus.js"></script>');
-    const sw = lue('sw_pelaaja.js'); expect(sw).toContain('viikkokatsaus|treeni_sivu)\\.js'); expect(sw).toMatch(/const CACHE = 'tm-pelaaja-dev'/);
+    const sw = lue('sw_pelaaja.js'); expect(sw).toContain('viikkokatsaus|treeni_sivu|tanaan_c3)\\.js'); expect(sw).toMatch(/const CACHE = 'tm-pelaaja-dev'/);
     const blokki = SRC.slice(SRC.indexOf('═══ K4 — sunnuntain viikkokatsaus'), SRC.indexOf('function rA1Kentta() {')); expect(blokki.length).toBeGreaterThan(500);
     expect(blokki).not.toMatch(/collection\('kirjaukset'\)|_tmKirjaa\(|_tallennaKirjaus\(|merge: *true/); expect(blokki).toContain("collection('viikkokatsaukset')");
     expect(pura('function rA1()')).not.toMatch(/K4|viikkokatsaus|_p7Vk/);

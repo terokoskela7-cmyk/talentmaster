@@ -27,7 +27,7 @@ describe.skipIf(!CHROME_KAYTOSSA)('Pelaaja · jakson valinta (selain)', () => {
     delete pel.luotu; pel.syntymaVuosi = y - (o.ika || 13); pel.idp_sitoumus_pvm = undefined;
     pel.jaksofokus_historia = (o.hist || []).map((h) => ({ konsepti_avain: 'y_h2', konsepti_nimi: 'Syöttäminen', sulkutapa: 'suljettu', lause: 'Hienoa menoa', alkoi: noon(h.paattyi - 28), paattyi: pv(h.paattyi), suljettu: noon(h.paattyi) }));
     pel.jaksofokus = o.alku == null ? null : { konsepti_avain: o.avain || 'y_h1', konsepti_nimi: 'HALTUUNOTTO', alkoi: noon(o.alku), kesto_vk: o.kesto || 6, osat: o.osat || undefined };
-    _isDemoUser = false; _uloskirjautunut = false; _pelaaja = pel; _stage = _laskeStage(pel.syntymaVuosi, pel); window._seuraId = pel.seuraId; _ladattu.k1liput = true; window._p7Liput = true; _ladattu.idp = true; window._p7IdpLuettu = true; _p7Tavoite = window._p7Tavoite = null;
+    _isDemoUser = false; _uloskirjautunut = false; _pelaaja = pel; _stage = _laskeStage(pel.syntymaVuosi, pel); window._seuraId = pel.seuraId; _ladattu.k1liput = true; window._p7Liput = true; _ladattu.idp = true; window._p7IdpLuettu = true; _ladattu.kertyma = true; window._p7Kertyma = null; _p7Tavoite = window._p7Tavoite = null;
     window._p7Sitoumus = null;
     if (o.valinta && pel.jaksofokus) { const J = window.TM_JAKSON_VALINTA; window._p7Sitoumus = J.tmJvKirjoitaValinta(null, J.tmJvAvain(pel.jaksofokus), { valinta: o.valinta.oma ? { koodi: null, oma: o.valinta.oma, teksti: o.valinta.oma } : { koodi: o.valinta.koodi, oma: null, teksti: '' }, viikkoteko: o.valinta.teko || '' }, { nyt: noon(-1) }); pel.idp_sitoumus_pvm = noon(-1); }
     if (o.vanhaSit) pel.idp_sitoumus_pvm = noon(-60);

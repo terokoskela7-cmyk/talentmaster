@@ -89,7 +89,7 @@ describe('kalenteri-PR · lähdekoodin rakenne', () => {
   const rakenne = (n) => funktio(n);
   it('lataajat eivät kutsu draw():ta suoraan (vain _p7SailioPaivita-varapolku)', () => {
     ['_p7LataaKalenteri', '_p7LataaNotif', '_p7KertymaHTML'].forEach((n) => { expect(rakenne(n)).not.toMatch(/\bdraw\(\)/); expect(rakenne(n)).toContain('_p7SailioPaivita'); });
-    expect(rakenne('_p7SailioPaivita').match(/draw\(\)/g).length).toBe(1);
+    expect(rakenne('_p7SailioPaivita').match(/draw\(\)/g).length).toBe(2);   // C3: yksi koodikutsu + yksi kommentissa
   });
   it('tuplapiirto poistunut: _kaynnistaAppUI ei piirrä kalenteri-/ilmoituslataajien perään', () => {
     const k = rakenne('_kaynnistaAppUI');
@@ -99,7 +99,8 @@ describe('kalenteri-PR · lähdekoodin rakenne', () => {
   it('rA1 ja rA1Kentta sisältävät säiliölliset osiot samassa järjestyksessä (ilmoitukset, kertymä+aikataulu)', () => {
     [rakenne('rA1'), rakenne('rA1Kentta')].forEach(() => {});
     const osat = SRC.match(/\$\{\(typeof _p7NotifHTML === 'function'\) \? _p7NotifHTML\(\) : ''\}\s*\n\s*<!--[^\n]*-->\s*\n\s*\$\{\(typeof _p7AikatauluHTML|\$\{\(typeof _p7NotifHTML === 'function'\) \? _p7NotifHTML\(\) : ''\}\s*\n\s*\$\{\(typeof _p7AikatauluHTML/g) || [];
-    expect(osat.length).toBe(2);
+    expect(osat.length).toBe(1);   // C3: vain rA1 (rA1Kentta: ilmoitukset + aikataulu siirtyivät Meistä-sivulle, kertymä Minään — _p7C3Meista/_p7C3Mina)
+    expect(funktio('_p7C3Meista')).toMatch(/_p7NotifHTML\(\) \+ '<div id="p7Aik">'/); expect(funktio('_p7C3Mina')).toContain('id="p7Kert"');
   });
   it('K1c/3: kuittaus poistaa rivin paikallaan (tmIlmoitusPoistaPaikallaan) eikä riko säiliörakennetta', () => {
     expect(funktio('_p7NotifKuittaaIdt')).toContain('tmIlmoitusPoistaPaikallaan');

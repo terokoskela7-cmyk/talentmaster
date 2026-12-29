@@ -53,8 +53,8 @@ describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('QG-1 · kieli
   it('muuttujallinen "Tällä kaudella: {n} omatoimista" kovakoodattuna kertymään (lib/tm_harjoituskertyma_nakyma.js) → CI kaatuu', () => {
     const d = uusi();
     muuta(d, 'lib/tm_harjoituskertyma_nakyma.js', "if (s.omatoimi.n) osat.push(s.omatoimi.n + ' ' + t('omatoimista'));", "if (s.omatoimi.n) osat.push('Tällä kaudella: ' + s.omatoimi.n + ' omatoimista');");
-    const r = aja(d, ['idag']);   // kertymäkortti näkyy Idag-näkymässä (Kenttä: aikataulun yhteydessä)
+    const r = aja(d, ['jag']);   // kertymäkortti näkyy Jag-näkymässä (C3: siirtyi Idagista Minään)
     expect(r.koodi).toBe(1);
-    expect(r.ulos).toMatch(/✗ ui +\[fx_pelaaja\/idag\] .*Tällä kaudella: \d+ omatoimista/);
+    expect(r.ulos).toMatch(/✗ ui +\[fx_pelaaja\/jag\] .*Tällä kaudella: \d+ omatoimista/);
   }, 300000);
 });

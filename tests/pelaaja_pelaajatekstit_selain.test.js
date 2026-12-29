@@ -22,18 +22,18 @@ describe.skipIf(!CHROME_KAYTOSSA)('Pelaajatekstit (selain)', () => {
     delete pel.luotu; pel.syntymaVuosi = y - (o.ika || 14); pel.phv = null; pel.jaksofokus_historia = [];
     pel.jaksofokus = { konsepti_avain: 'y_h1', konsepti_nimi: 'HALTUUNOTTO', alkoi: new Date(y, t.getMonth(), t.getDate() - 2, 12).toISOString(), kesto_vk: 6, osat: o.osat };
     _isDemoUser = false; _uloskirjautunut = false; _pelaaja = pel; window._seuraId = pel.seuraId; _ladattu.k1liput = true; window._p7Liput = true; _ladattu.idp = true; window._p7IdpLuettu = true;
-    _p7Tavoite = window._p7Tavoite = null; pel.idp_fokus = null; window._p7Sitoumus = null; window._p7Kp = { ladattu: Date.now(), ketjut: [] }; window._p7Vk = { pvm: null, tila: null, valinnat: {}, lause: '', tallentaa: false, kysymykset: [] };
+    _ladattu.kertyma = true; window._p7Kertyma = null; _p7Tavoite = window._p7Tavoite = null; pel.idp_fokus = null; window._p7Sitoumus = null; window._p7Kp = { ladattu: Date.now(), ketjut: [] }; window._p7Vk = { pvm: null, tila: null, valinnat: {}, lause: '', tallentaa: false, kysymykset: [] };
     _sc = 'main'; _tab = o.sivu || 'tanaan'; draw(); document.querySelectorAll('.fc-ov,#thOv,[id*=Tervetul]').forEach((e) => e.remove());
     return { stage: _laskeStage(pel.syntymaVuosi, pel) };
   }, o).then(async (r) => { await a.p.waitForTimeout(150); return r; });
-  const osat = () => a.p.evaluate(() => Array.from(document.querySelectorAll('.k1-osa')).map((e) => e.innerText.replace(/\s+/g, ' ').trim()));
-  const fokus = () => a.p.evaluate(() => { const e = document.querySelector('[data-k1-fokus-rivi]'); return e ? e.innerText : null; });
+  const osat = async () => { await a.p.evaluate(() => { _tab = 'mina'; draw(); }); const l = await a.p.evaluate(() => Array.from(document.querySelectorAll('[data-c3-osa]')).map((e) => e.textContent.replace(/\s+/g, ' ').trim())); await a.p.evaluate(() => { _tab = 'tanaan'; draw(); }); return l; };   // C3: osat siirtyivät Tänäänistä Minään
+  const fokus = () => a.p.evaluate(() => { const e = document.querySelector('[data-c3-viikolla]'); return e ? e.innerText.replace(/\s+/g, ' ').trim() : null; });   // C3: "Tällä viikolla" + viikon osa
   const virheet = () => a.virheet.filter((e) => !/tmKertymaLueCallable|fn\(\.\.\.\)\.then/.test(e));
 
   it('13–19 v (fi): osarivit ja "Tällä viikolla harjoittelet" pelaajan sanoin; kirjain säilyy', async () => {
     const r = await aseta({ ika: 14 }); expect(r.stage).not.toBe('1_leikkija');
     const l = await osat(); expect(l.length).toBe(3); expect(l[0]).toContain('Katso ympärillesi, ennen kuin pallo tulee.'); expect(l[1]).toContain('Mene palloa vastaan, jos prässi on lähellä.'); expect(l.join(' ')).not.toContain('Käännä pää');
-    expect(await fokus()).toBe('Tällä viikolla harjoittelet: Katso ympärillesi, ennen kuin pallo tulee.'); expect(virheet()).toEqual([]);
+    expect(await fokus()).toBe('Tällä viikolla Katso ympärillesi, ennen kuin pallo tulee.'); expect(virheet()).toEqual([]);
   }, 60000);
   it('8–12 v (fi): leikkijän lyhyet tekstit', async () => {
     const r = await aseta({ ika: 10 }); expect(r.stage).toBe('1_leikkija'); const l = await osat(); expect(l[0]).toContain('Katso ympärillesi ennen palloa.'); expect(l[1]).toContain('Mene palloa vastaan.'); expect(l[1]).not.toContain('prässi');
