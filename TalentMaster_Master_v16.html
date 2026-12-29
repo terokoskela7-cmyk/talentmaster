@@ -10825,7 +10825,7 @@ function _avaaUusiTapahtuma(pvm, klo) {
   paikkaInp.style.cssText = 'width:100%;padding:9px 12px;border:0.5px solid var(--border);border-radius:6px;background:var(--surface);color:var(--ink);font-size:14px;box-sizing:border-box';
   var _paikkaKosk = false; paikkaInp.addEventListener('input', function () { _paikkaKosk = true; });
   box.appendChild(paikkaInp);
-  var _calPaikkaOletus = function () { if (_paikkaKosk) return; paikkaInp.value = window.TM_KALENTERI_MALLI.tmKalOletusPaikka(_kalenteriTapahtumat || [], _joukkue || '', valittuTyyppi); };
+  var _calPaikkaOletus = function () { if (_paikkaKosk) return; paikkaInp.value = window.TM_KALENTERI_MALLI.tmKalOletusPaikka(_kalenteriTapahtumat || [], (function () { var d = _joukkue ? tmEtsiJoukkueDoc(_joukkue, _mJoukkueDocs) : null; return d ? { id: d.id, nimi: d.nimi || _joukkue } : (_joukkue || ''); })(), valittuTyyppi); };   /* PR 1e-B2: tunnisteella */
   _calPaikkaOletus();
 
   // R1 PR 2 — "Kenelle": oma joukkue · ryhmä · poimitut · Vain valmennus / henkilökunta (palaveri-tyypeille oletus)

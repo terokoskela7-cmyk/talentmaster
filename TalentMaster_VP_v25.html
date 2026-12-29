@@ -17081,8 +17081,8 @@ let _vpWeekOffset = 0;  // viikkosiirtymä
 let _vpCalView = 'viikko'; // 'kuukausi' | 'viikko' | 'paiva'
 let _joukkueNimet = {};   // joukkueId -> nimi (joukkueet-kokoelmasta — fallback kun joukkue_nimi puuttuu)
 
-// Joukkueen luettava nimi: tapahtuman oma joukkue_nimi → ID→nimi-kartta → raaka ID
-function jNimi(t) { return (t && (t.joukkue_nimi || _joukkueNimet[t.joukkue] || t.joukkue)) || '—'; }
+// Joukkueen luettava nimi: tuleva → nykyinen nimi (ID→nimi-kartta); mennyt → tapahtuman oma joukkue_nimi → raaka ID
+function jNimi(t) { return tmKalJoukkueNimi(t, _joukkueNimet); }   // PR 1e-B2: tuleva/tämän päivän tapahtuma → joukkueen nykyinen nimi tunnisteesta; mennyt säilyttää joukkue_nimen (lib/tm_joukkue.js)
 
 // Näytä kalenterissa VAIN aidot testitapahtumat. Yleistapahtumat (ottelu/harjoitus/
 // kokous/mentorointi/muu) ja protokollattomat (esim. "Matsi") suodatetaan pois.
