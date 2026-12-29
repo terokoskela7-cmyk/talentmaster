@@ -8,6 +8,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
+import { createRequire } from 'module';
 import vm from 'vm';
 
 const HTML = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'TalentMaster_Pelaaja_v7.html'), 'utf8');
@@ -34,7 +35,7 @@ const YO = Date.UTC(2026, 9, 4, 21, 30);
 // 4.10.2026 14:00 paikallista (= 11:00 UTC) — päivällä UTC- ja paikallinen päivä samat
 const PAIVA = Date.UTC(2026, 9, 4, 11, 0);
 const ymp = (utcMs, extra = {}) => {
-  const sb = Object.assign({ Date: kello(utcMs), String, Array, Object, RegExp, Math, Promise, console: { warn() {} }, _streak: 0, _streakLastDate: null, draw() {} }, extra);
+  const sb = Object.assign({ TM_HARJOITUSKERTYMA: createRequire(import.meta.url)('../lib/tm_harjoituskertyma.js'), Date: kello(utcMs), String, Array, Object, RegExp, Math, Promise, console: { warn() {} }, _streak: 0, _streakLastDate: null, draw() {} }, extra);
   vm.createContext(sb);
   vm.runInContext([pura('function _laskeStreak('), pura('function _kirjausOnTreeni('), pura('function _treeniPaivaIdt('), pura('function _kirjausOnLepo('), pura('function _lepoPaivaIdt('), pura('function _paivaIso('), pura('function _hakuKirjaukset('), pura('async function _lataaCStreak(')].join('\n')
     + '\nthis.laske = _laskeStreak; this.treeni = _kirjausOnTreeni; this.idt = _treeniPaivaIdt; this.cstreak = _lataaCStreak; this.pi = _paivaIso;', sb);

@@ -9,6 +9,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
+import { createRequire } from 'module';
 import vm from 'vm';
 
 const HTML = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'TalentMaster_Pelaaja_v7.html'), 'utf8');
@@ -39,7 +40,7 @@ function db(docsOlemassa, kirjoitukset, opts = {}) {
   return { collection() { return { doc() { return { collection() { return { doc() { return { collection() { return kok; } }; } }; } }; } }; } };
 }
 function ymp(extra = {}) {
-  const sb = Object.assign({ Date: kello(NYT), String, Array, Object, RegExp, Math, Promise, Error, Number, console: { warn() {}, log() {} },
+  const sb = Object.assign({ TM_HARJOITUSKERTYMA: createRequire(import.meta.url)('../lib/tm_harjoituskertyma.js'), Date: kello(NYT), String, Array, Object, RegExp, Math, Promise, Error, Number, console: { warn() {}, log() {} },
     _streak: 0, _streakLastDate: null, _pelaaja: { id: 'p1', seuraId: 's1', streak: 12 }, _isDemoUser: false, draw() {}, setTimeout: (f) => { sb.ajastettu = f; },
     _p7Aikaraja: (p) => p, firebase: { firestore: { FieldPath: { documentId: () => '__name__' }, FieldValue: { serverTimestamp: () => 'TS' }, Timestamp: { fromDate: (d) => d } } },
     window: { _seuraId: 's1', _auth: null }, _p7Verkossa: () => true, _suljettu: 0, toastit: [], infot: [], ajaPiilo: 0,

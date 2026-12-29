@@ -14677,7 +14677,9 @@ async function _vpViikkoLataa(p) {
       const d = r.data;
       // R5.2 — säilytä KAIKKI päivän sessiot (summaus _vpViikkoPaivaAU:ssa); muokattava rivi = valmentaja-sessio (fallback 1.).
       row.sessiot = Array.isArray(d.sessiot) ? d.sessiot : [];
-      const sess = row.sessiot.length ? (row.sessiot.find(function (s) { return _vpViikkoSessioSk(s) === 'valmentaja'; }) || row.sessiot[0]) : null;
+      // E1: pelaajan muu liikunta (lahde:'muu_liikunta') ei ole koskaan muokattava rivi → tallennus ei korvaa sitä (säilyy rinnalla, _vpViikkoMergeSessio).
+      const _muokattavat = row.sessiot.filter(function (s) { return !(s && s.lahde === 'muu_liikunta'); });
+      const sess = _muokattavat.length ? (_muokattavat.find(function (s) { return _vpViikkoSessioSk(s) === 'valmentaja'; }) || _muokattavat[0]) : null;
       // R5.3 — muokattavan rivin sessio-avain: jos ei valmentaja-sessiota, rivi näyttää PELAAJAN session → tallennus
       // kohdistuu siihen (ei uutta valmentaja-kopiota = tuplalaskenta-vartija). Ei sessiota → 'valmentaja' (uusi rivi).
       row.rivilahdeSk = sess ? _vpViikkoSessioSk(sess) : 'valmentaja';
