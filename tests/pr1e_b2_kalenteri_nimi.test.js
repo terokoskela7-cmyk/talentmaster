@@ -41,6 +41,26 @@ describe('PR 1e-B2: kalenterin joukkuenimi ja oletuspaikka tunnisteella', () => 
     expect(M.tmKalOletusPaikka(ev, 'kpv_u13', 'harjoitus')).toBe('Kenttä 2');
     expect(M.tmKalOletusPaikka(ev, '', 'harjoitus')).toBe('Kenttä 2');
   });
+  const JF = require('../functions/tm_joukkue.js');
+  describe('useita joukkueita (joukkue: null, joukkueet[])', () => {
+    [['lib', J], ['functions', JF]].forEach(([nimi, L]) => {
+      test(nimi + ': kaikki nykyiset nimet erottimella ·', () => {
+        expect(L.tmKalJoukkueNimi({ joukkue: null, joukkueet: ['kpv_u12', 'kpv_u13'], joukkue_nimi: 'KPV P12 · KPV P13', pvm: '2027-01-10' }, nimet, '2026-12-29')).toBe('KPV P13 · KPV P14');
+      });
+      test(nimi + ': jos jonkin tunnisteen nimi puuttuu → tallennettu joukkue_nimi', () => {
+        expect(L.tmKalJoukkueNimi({ joukkue: null, joukkueet: ['kpv_u12', 'outo'], joukkue_nimi: 'KPV P12 · Outo', pvm: '2027-01-10' }, nimet, '2026-12-29')).toBe('KPV P12 · Outo');
+      });
+      test(nimi + ': mennyt tapahtuma säilyttää tallennetun nimen', () => {
+        expect(L.tmKalJoukkueNimi({ joukkue: null, joukkueet: ['kpv_u12', 'kpv_u13'], joukkue_nimi: 'KPV P12 · KPV P13', pvm: '2026-12-01' }, nimet, '2026-12-29')).toBe('KPV P12 · KPV P13');
+      });
+      test(nimi + ': sama tunniste kentissä joukkue ja joukkueet[] näkyy kerran', () => {
+        expect(L.tmKalJoukkueNimi({ joukkue: 'kpv_u13', joukkueet: ['kpv_u13'], pvm: '2027-01-10' }, nimet, '2026-12-29')).toBe('KPV P14');
+      });
+      test(nimi + ': ilman nimeä kartassa ja ilman joukkue_nimeä → raakatunnisteet', () => {
+        expect(L.tmKalJoukkueNimi({ joukkue: null, joukkueet: ['a', 'b'], pvm: '2027-01-10' }, {}, '2026-12-29')).toBe('a · b');
+      });
+    });
+  });
   test('VP:n jNimi käyttää jaettua funktiota, ei oman joukkue_nimi-ensin-ketjun', () => {
     expect(VP).toMatch(/function jNimi\(t\) \{ return tmKalJoukkueNimi\(t, _joukkueNimet\); \}/);
   });
