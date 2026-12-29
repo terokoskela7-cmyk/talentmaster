@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>TalentMaster™ — Pelaaja v7</title>
 <script>/* Versio-tarkistus (cache): pakottaa reloadin kun uusi versio deployattu. APP_VERSION leimataan scripts/bump_version.js:llä. */
-(function(){var APP_VERSION='1798550407988';var RK='tm-reload-to';function check(){fetch('version.json?cb='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(d){if(!d||!d.v||d.v===APP_VERSION)return;if(sessionStorage.getItem(RK)===d.v)return;sessionStorage.setItem(RK,d.v);var u=new URL(location.href);u.searchParams.set('_v',d.v);location.replace(u.toString());}).catch(function(){});}check();document.addEventListener('visibilitychange',function(){if(!document.hidden)check();});setInterval(check,300000);})();</script>
+(function(){var APP_VERSION='1798557287870';var RK='tm-reload-to';function check(){fetch('version.json?cb='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(d){if(!d||!d.v||d.v===APP_VERSION)return;if(sessionStorage.getItem(RK)===d.v)return;sessionStorage.setItem(RK,d.v);var u=new URL(location.href);u.searchParams.set('_v',d.v);location.replace(u.toString());}).catch(function(){});}check();document.addEventListener('visibilitychange',function(){if(!document.hidden)check();});setInterval(check,300000);})();</script>
 <!-- B2 Sentry-virheseuranta (onboarding-kriittinen). PII-skrubi tm_sentry.js:ssä. Guard: offline → no-op.
      ⚠️ ENNEN PUSHIA: liitä EU-DSN tm_sentry.js:ään + verifioi integrity-hash bundle.min.js@10.58.0 (väärä SRI estää Sentryn hiljaa). -->
 <script>window.TM_SENTRY={app:'pelaaja'};</script>
@@ -5422,7 +5422,7 @@ function _p7TrL() {
     lataaSaa: () => !_isDemoUser && _tab === 'tanaan' && typeof _p7KenttaKaytossa === 'function' && _p7KenttaKaytossa() && !!(_pelaaja && _pelaaja.id && window._db),
     aihe: () => _pelaaja && _pelaaja.jaksofokus && _pelaaja.jaksofokus.konsepti_avain,
     ctx: () => ({ esc: _thEsc, t: _p7K1T, leikkija: _stage === '1_leikkija', kieli: _p7Kieli() }),
-    yla: () => hdr((_pelaaja?.etunimi||T('pelaaja'))+' · '+(_pelaaja?.pelaajaProfiili||'')),
+    yla: () => _p7C3Yla(),
     onJoKirjattu: (pvm) => _onkoKirjattuTanaan('D', pvm), kirjaaTehty: (pvm, nimi) => _tallennaKirjaus('D', 60, false, { konteksti: 'paivan_ohjelma', harjoite_nimi: nimi, pvm: pvm }),
     kirjaaArvo: (k, v, pvm) => _tmKirjaa(k, v, pvm),
     lueKirjaus: async (pvm) => { const snap = await _ennakkoOta('kirjaus_' + pvm, _hakuKirjausPaiva); return snap && snap.exists ? (snap.data() || {}) : null; },
@@ -5430,6 +5430,7 @@ function _p7TrL() {
     jo: () => _naytaInfoToast(T('tama_harjoite_on_jo_kirjattu')), onnistui: () => { if (navigator.vibrate) navigator.vibrate(40); if (typeof _lataaCStreak === 'function') setTimeout(_lataaCStreak, 400); },
     varoita: (e) => console.warn('[C2 tehty-luku]', e && e.message) }));
 }
+function _p7C3Yla() { return window.TM_TANAAN_C3.tmC3Yla({ t: _p7K1T, esc: _thEsc, kieli: _p7Kieli(), nyt: new Date(), paiva: _paivaIso(), vkopv: _p7Vkopv, nimi: _pelaaja.etunimi || T('pelaaja'), sukunimi: _pelaaja.sukunimi || '', streak: _haeStreak(), havLkm: window._havLkm }); }   // E0: ohje- ja Tehty-sivun yläosa = Tänään-sivun yläosa
 function _p7TrS() { return _p7TrL().S(); }  function _p7TrSulje(ui) { return _p7TrL().sulje(ui); }  function rTreeniSivu() { return _p7TrL().sivuHTML(); }
 function _p7TrSivu() { return window.TM_TREENI_SIVU ? _p7TrL().sivu() : null; }  function _p7TrLataa() { return window.TM_TREENI_SIVU ? _p7TrL().lataa() : undefined; }
 window._p7TrAvaa = () => _p7TrL().avaa(); window._p7TrTakaisin = () => _p7TrL().takaisin(); window._p7TrTein = () => _p7TrL().tein(); window._p7TrTeinTanaan = () => _p7TrL().teinTanaan(); window._p7TrFiilis = (a) => _p7TrL().arvo('fiilis', a); window._p7TrRaskaus = (a) => _p7TrL().arvo('raskaus', a);
