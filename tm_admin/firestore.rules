@@ -1,10 +1,14 @@
 rules_version = '2';
 // ══════════════════════════════════════════════════════════════════════════
-// TalentMaster™ — firestore.rules v3.85
+// TalentMaster™ — firestore.rules v3.86
 //
 // Lähde:  tm_admin/firestore.rules
 // Deploy: PR → N4-CI deployaa automaattisesti (Console-käsityö poistui).
 //
+// Muutokset v3.85 → v3.86 (PR 1f, KAPEA LAAJENNUS: valmentaja muokkaa oman joukkueensa harjoituksia ja pelejä luojasta riippumatta):
+//   · kalenteri update: uusi haara kalJoukkueMuokkaus — rooli 'valmentaja' omassa seurassa, tyyppi harjoitus|ottelu (vanha ja uusi), yksi joukkue jonka tunniste ∈ valmentajanJoukkueet
+//     (get() viimeisenä), joukkue/joukkueet/tyyppi/luoja_uid ennallaan, muokkaaja_uid = oma uid. Ei koske: seuran tauko, jaksopalaveri, testitapahtuma, ryhmätapahtuma, usean joukkueen tapahtuma.
+//   · Johdon, luojan, ryhmän ja field-level-haarat ennallaan; luonti ja poisto (delete) ennallaan. Soft-delete = update (poistettu: true) kulkee tämän haaran kautta.
 // Muutokset v3.84 → v3.85 (seuran lista_seura, Vaihe 0 -päätökset Tero 27.11.2026 — LAAJENTAA kapeasti, additiivinen; client ei kirjoita):
 //   · seurat/{sid}/lista_seura/{doc} (`_meta` + sivut `sNNNN`): seuran pelaajalistan rivit + laskurit (palvelin rakentaa: functions/lista_yhteenveto.js). Luku VAIN SA | oman seuran johto
 //     (vp / urheilutoimenjohtaja / seurasihteeri, onJohtoRooli) — EI valmentajalle eikä talenttivalmentajalle (heillä lista_joukkue; Q1). Kirjoitus `false` (Admin SDK ohittaa). Pelaaja/huoltaja/toinen seura ei lue (§7.22).
@@ -218,6 +222,19 @@ service cloud.firestore {
     function kalOmaJoukkue(seuraId, d) {
       return onJohtoRooli() || request.auth.token.rooli == 'talenttivalmentaja'
           || (kalOnJoukkue(d) && valmentajanJoukkueet(seuraId).hasAny([d.joukkue]));
+    }
+    /* v3.86 (PR 1f): valmentaja muokkaa oman joukkueensa harjoitusta/peliä luojasta riippumatta. Kutsutaan vain update-haarassa; joukkue-get() on viimeinen ehto. */
+    function kalJoukkueTyyppi(d) { return kalTyyppi(d) in ['harjoitus', 'ottelu']; }
+    function kalYksiJoukkue(d) { return kalOnJoukkue(d) && d.get('joukkueet', []).size() <= 1 && d.get('kohde', {}).get('tyyppi', '') != 'ryhma'; }
+    function kalJoukkueMuokkaus(seuraId) {
+      return onOmaSeura(seuraId) && request.auth.token.rooli == 'valmentaja'
+          && kalJoukkueTyyppi(resource.data) && kalJoukkueTyyppi(request.resource.data)
+          && kalYksiJoukkue(resource.data) && kalYksiJoukkue(request.resource.data)
+          && request.resource.data.joukkue == resource.data.joukkue
+          && request.resource.data.get('joukkueet', []) == resource.data.get('joukkueet', [])
+          && request.resource.data.get('luoja_uid', '') == resource.data.get('luoja_uid', '')
+          && request.resource.data.get('muokkaaja_uid', '') == request.auth.uid
+          && valmentajanJoukkueet(seuraId).hasAny([resource.data.joukkue]);
     }
     function kalTyyppiSaaKirjoittaa(seuraId, d) {
       return onSuperAdmin() || ((!kalOnSeuranTauko(d) || onJohtoRooli())
@@ -1681,6 +1698,7 @@ service cloud.firestore {
                       || (onOmaSeura(seuraId) && onJohtoRooli())
                       || (onOmanSeuranValmentaja(seuraId)
                           && resource.data.luoja_uid == request.auth.uid)
+                      || kalJoukkueMuokkaus(seuraId)   // v3.86 (PR 1f): oman joukkueen harjoitus/peli luojasta riippumatta
                       || (onOmanSeuranValmentaja(seuraId)
                           && request.resource.data.diff(resource.data).affectedKeys()
                              .hasOnly(['paivitetty', 'muokkaaja_uid',

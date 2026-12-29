@@ -53,7 +53,7 @@ describe('v3.85 · lista_seura: luku vain SA + oman seuran johto', () => {
     }
   });
   it('lähde: blokki + changelog v3.84 → v3.85; ei avaa lista_likainen-merkkejä', async () => {
-    expect(RULES).toMatch(/Muutokset v3\.84 → v3\.85/); expect(RULES).toMatch(/match \/lista_seura\/\{doc\}/); expect(RULES).toMatch(/firestore\.rules v3\.85/);
+    expect(RULES).toMatch(/Muutokset v3\.84 → v3\.85/); expect(RULES).toMatch(/match \/lista_seura\/\{doc\}/); expect(RULES).toMatch(/firestore\.rules v3\.8[56]/);
     const db = staff('vp-1', 'vp'); await assertFails(getDoc(doc(db, 'seurat', A, 'lista_likainen', 'p1')));
   });
 });
