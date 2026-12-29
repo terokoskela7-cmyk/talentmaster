@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>TalentMaster™ — Pelaaja v7</title>
 <script>/* Versio-tarkistus (cache): pakottaa reloadin kun uusi versio deployattu. APP_VERSION leimataan scripts/bump_version.js:llä. */
-(function(){var APP_VERSION='1798562671226';var RK='tm-reload-to';function check(){fetch('version.json?cb='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(d){if(!d||!d.v||d.v===APP_VERSION)return;if(sessionStorage.getItem(RK)===d.v)return;sessionStorage.setItem(RK,d.v);var u=new URL(location.href);u.searchParams.set('_v',d.v);location.replace(u.toString());}).catch(function(){});}check();document.addEventListener('visibilitychange',function(){if(!document.hidden)check();});setInterval(check,300000);})();</script>
+(function(){var APP_VERSION='1798566012075';var RK='tm-reload-to';function check(){fetch('version.json?cb='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(d){if(!d||!d.v||d.v===APP_VERSION)return;if(sessionStorage.getItem(RK)===d.v)return;sessionStorage.setItem(RK,d.v);var u=new URL(location.href);u.searchParams.set('_v',d.v);location.replace(u.toString());}).catch(function(){});}check();document.addEventListener('visibilitychange',function(){if(!document.hidden)check();});setInterval(check,300000);})();</script>
 <!-- B2 Sentry-virheseuranta (onboarding-kriittinen). PII-skrubi tm_sentry.js:ssä. Guard: offline → no-op.
      ⚠️ ENNEN PUSHIA: liitä EU-DSN tm_sentry.js:ään + verifioi integrity-hash bundle.min.js@10.58.0 (väärä SRI estää Sentryn hiljaa). -->
 <script>window.TM_SENTRY={app:'pelaaja'};</script>
@@ -6407,12 +6407,8 @@ async function _kuittaaKehu() {
 
 /* Putkeen lasketaan VAIN treenipäivät: päivädokumentti jossa on kirjattu treeni/harjoite (tehty / tyyppi / sessiot).
    Pelkkä fiilis (tmFiilinki → _tmKirjaa('fiilinki') luo päivädokin ilman treeniä) EI kasvata putkea. */
-function _kirjausOnTreeni(data) {
-  if (!data || typeof data !== 'object') return false;
-  const lepo = data.tyyppi === 'lepo';   // lepopäivä ei ole treeni (ei kasvata putkea): { tyyppi:'lepo', tehty:true }; vain aitojen treenien merkit lasketaan
-  return (!lepo && data.tehty === true) || (!!data.tyyppi && !lepo) || !!(data.takautuva && data.takautuva.tyyppi && data.takautuva.tyyppi !== 'lepo') || (Array.isArray(data.sessiot) && data.sessiot.length > 0);   // takautuva = mennyt päivä lisätty olemassa olevaan päivädokiin
-}
-function _kirjausOnLepo(data) { return !!data && typeof data === 'object' && (data.tyyppi === 'lepo' || !!(data.takautuva && data.takautuva.tyyppi === 'lepo')) && !_kirjausOnTreeni(data); }   // lepopäivä: ei kasvata eikä katkaise putkea
+function _kirjausOnTreeni(data) { return globalThis.TM_HARJOITUSKERTYMA.tmKirjausOnTreeni(data); }   // E1: yksi totuus lib/tm_harjoituskertyma.js (lepo listassa ≠ treeni; vanhojen dokumenttien tulos ennallaan)
+function _kirjausOnLepo(data) { return globalThis.TM_HARJOITUSKERTYMA.tmKirjausOnLepo(data); }   // lepopäivä: ei kasvata eikä katkaise putkea
 function _treeniPaivaIdt(snap) {
   return snap.docs.filter(function (d) { return _kirjausOnTreeni(d.data()); }).map(function (d) { return d.id; });
 }

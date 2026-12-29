@@ -11,7 +11,7 @@ const pura = (t) => { const i = HTML.indexOf(t); expect(i, t).toBeGreaterThan(-1
 describe('putki: lepopäivä ei kasvata eikä katkaise', () => {
   const kone = (tanaan) => {
     const FD = class extends Date { constructor(...a) { if (a.length) super(...a); else super(tanaan[0], tanaan[1] - 1, tanaan[2], 12); } };
-    const sb = { Date: FD, String, Array, Object, RegExp, Math, console };
+    const sb = { TM_HARJOITUSKERTYMA: createRequire(import.meta.url)('../lib/tm_harjoituskertyma.js'), Date: FD, String, Array, Object, RegExp, Math, console };
     vm.createContext(sb);
     vm.runInContext([pura('function _laskeStreak('), pura('function _kirjausOnTreeni('), pura('function _kirjausOnLepo(')].join('\n') + '\nthis.laske=_laskeStreak; this.treeni=_kirjausOnTreeni; this.lepo=_kirjausOnLepo;', sb);
     return sb;
