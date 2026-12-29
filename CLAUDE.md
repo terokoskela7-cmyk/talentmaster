@@ -273,12 +273,12 @@ per tiedosto** (kaksi lohkoa kumoaa toisen — Seura.html:n bugi oli juuri täm�
 
 ## 10. TESTIPELAAJAT: KPV-testijoukkue `kpv_u13` (nimetyt testipelaajat)
 
-> **Sääntö (päivitetty 8.10.2026):** kirjoitukset ja kirjautumistestit sallittu VAIN nimetyille testipelaajille: **Topias O´Koskela** (doc `m93GBdOaGCUuenMiCL0I`), **Toppari Testi**, **Testi Pelaaja**, **Testi Test**, **Tero Testaaja**. Testijoukkue on `kpv_u13` (Tero 8.10.: pidetään testijoukkueena). KPV:n rosterituonnin (8.10.) jälkeen joukkueessa voi olla myös oikeita P13-pelaajia — **tunnista testipelaaja nimestä, ei joukkueesta.** Muut pelaajat (myös `kpv_u13`:n oikeat pelaajat) ja muut seurat: vain luku. Alla Topiaksen tiedot esimerkkinä.
+> **Sääntö (päivitetty 8.10.2026):** kirjoitukset ja kirjautumistestit sallittu VAIN nimetyille testipelaajille: **Topias O´Koskela** (doc `m93GBdOaGCUuenMiCL0I`), **Toppari Testi**, **Testi Pelaaja**, **Testi Test**, **Tero Testaaja**. Testijoukkue on `kpv_u13` (Tero 8.10.: pidetään testijoukkueena). **Tunniste `kpv_u13` ei muutu koskaan (PR 1e-B2b, Kauden vaihto): joukkueen nimi seuraa kautta (nyt "KPV P13", kauden 2027 vaihdossa "KPV P14"), tunniste, jäsenyydet ja valmentajan oikeudet pysyvät. Tunnista testipelaaja nimestä ja joukkue tunnisteesta, älä joukkueen nimestä.** KPV:n rosterituonnin (8.10.) jälkeen joukkueessa voi olla myös oikeita P13-pelaajia — **tunnista testipelaaja nimestä, ei joukkueesta.** Muut pelaajat (myös `kpv_u13`:n oikeat pelaajat) ja muut seurat: vain luku. Alla Topiaksen tiedot esimerkkinä.
 
 
 ```
 Dokumentti: seurat/kpv/pelaajat/m93GBdOaGCUuenMiCL0I   ← KAKSI u:ta, doc-ID = Firebase UID (EI PalloID)
-PIN: 9278   syntymaVuosi: 2013 (15.3.2013)   sukupuoli: "M"   joukkue: "KPV U13"   seuraId: "kpv"
+PIN: 9278   syntymaVuosi: 2013 (15.3.2013)   sukupuoli: "M"   joukkue: "KPV U13" (nimi vaihtuu kausittain; tunniste `kpv_u13`)   seuraId: "kpv"
 huoltajaEmail: "TeroKoskela7@gmail.com"
 tunniste (PalloID): "12345678"  ← TESTIARVO (string), KENTTÄ ei doc-ID
 flei_viimeisin: 62   sbl:2.16 sfl:2.30 ll:2.10 diag:2.40 dfl:2.20   → heikoin LL (55%)

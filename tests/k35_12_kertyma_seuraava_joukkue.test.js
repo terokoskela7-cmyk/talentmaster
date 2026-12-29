@@ -91,7 +91,7 @@ describe('#3a Uusi tapahtuma -lomake: harjoitus/ottelu tallentaa AINA joukkue = 
 
 describe('#3b scripts/korjaa_kalenterin_joukkue.js: nimi → id, joukkueettomia EI käsitellä', () => {
   it('laske: nimi→id, joukkue_nimi kanoniseksi, joukkueet[] id:ksi; jo oikea ennallaan; tunnistamaton raportoidaan; poistettu ohitetaan', () => {
-    const r = S.laske([ev('a', '2026-10-06', { joukkue: 'KPV U13', joukkueet: [] }), ev('b', '2026-10-06', { joukkue: 'kpv_u13', joukkueet: ['kpv_u13'], joukkue_nimi: 'KPV U13' }), ev('d', '2026-10-06', { joukkue: '  kpv  u14 ', joukkueet: ['KPV U14'], joukkue_nimi: 'x' }), ev('e', '2026-10-06', { joukkue: 'Muu joukkue', joukkueet: [] }), ev('f', '2026-10-06', { joukkue: 'KPV U13', poistettu: true })], DOCS);
+    const r = S.laske([ev('a', '2026-10-06', { joukkue: 'KPV U13', joukkueet: [] }), ev('b', '2026-10-06', { joukkue: 'kpv_u13', joukkueet: ['kpv_u13'], joukkue_nimi: 'KPV U13' }), ev('d', '2026-10-06', { joukkue: '  kpv  u14 ', joukkueet: ['KPV U14'], joukkue_nimi: 'x' }), ev('e', '2026-10-06', { joukkue: 'Muu joukkue', joukkueet: [] }), ev('f', '2026-10-06', { joukkue: 'KPV U13', poistettu: true })], DOCS, '2026-10-01');   // PR 1e-B2b: tanaan kiinteä → tapahtumat ovat tulevia
     expect(r.muutokset.map((m) => [m.id, m.data])).toEqual([['a', { joukkue: 'kpv_u13', joukkue_nimi: 'KPV U13', joukkueet: ['kpv_u13'] }], ['d', { joukkue: 'kpv_u14', joukkue_nimi: 'KPV U14', joukkueet: ['kpv_u14'] }]]);
     expect(r.ennallaan).toBe(1); expect(r.tunnistamattomat).toEqual([{ id: 'e', arvo: 'Muu joukkue' }]);
   });
@@ -99,11 +99,15 @@ describe('#3b scripts/korjaa_kalenterin_joukkue.js: nimi → id, joukkueettomia 
     const r = S.laske([ev('t1', '2026-10-06', { joukkue: '', joukkueet: [] }), ev('t2', '2026-10-07', { joukkue: null, joukkueet: undefined })], DOCS);
     expect(r.muutokset).toEqual([]); expect(r.tunnistamattomat).toEqual([]); expect(r.joukkueettomia).toBe(2);
   });
+  it('PR 1e-B2b: joukkue_nimi päivitetään vain TULEVIIN tapahtumiin; menneen tapahtuman vanha nimi säilyy (tunniste normalisoituu silti)', () => {
+    const r = S.laske([ev('p', '2026-09-01', { joukkue: 'KPV U13', joukkueet: [], joukkue_nimi: 'KPV P13' }), ev('t', '2026-11-01', { joukkue: 'KPV U13', joukkueet: [], joukkue_nimi: 'KPV P13' })], DOCS, '2026-10-01');
+    expect(r.muutokset.map((m) => [m.id, m.data])).toEqual([['p', { joukkue: 'kpv_u13', joukkueet: ['kpv_u13'] }], ['t', { joukkue: 'kpv_u13', joukkue_nimi: 'KPV U13', joukkueet: ['kpv_u13'] }]]);
+  });
   it('aja: kuiva-ajo oletus EI kirjoita; --kirjoita kirjoittaa vain muutokset (update-erä); lueArgit vaatii --seura', async () => {
     const kirj = [], kok = (rows) => ({ get: async () => { const ds = rows.map((x) => ({ id: x.id, data: () => x })); return { forEach: (f) => ds.forEach(f) }; } });
     const db = { collection: () => ({ doc: () => ({ collection: (c) => (c === 'joukkueet' ? kok(DOCS) : Object.assign(kok([ev('a', '2026-10-06', { joukkue: 'KPV U13', joukkueet: [] }), ev('t', '2026-10-06', { joukkue: '', joukkueet: [] })]), { doc: (id) => ({ id }) }))}) }), batch: () => ({ update: (ref, d) => kirj.push([ref.id, d]), commit: async () => {} }) };
-    const lokit = []; await S.aja({ db, seura: 'kpv', kirjoita: false, loki: (x) => lokit.push(x) }); expect(kirj).toEqual([]); expect(lokit.join('\n')).toMatch(/KUIVA-AJO[\s\S]*1 muutosta[\s\S]*1 joukkueetonta ohitettu/);
-    await S.aja({ db, seura: 'kpv', kirjoita: true, loki: () => {} }); expect(kirj).toEqual([['a', { joukkue: 'kpv_u13', joukkue_nimi: 'KPV U13', joukkueet: ['kpv_u13'] }]]);
+    const lokit = []; await S.aja({ db, seura: 'kpv', tanaan: '2026-10-01', kirjoita: false, loki: (x) => lokit.push(x) }); expect(kirj).toEqual([]); expect(lokit.join('\n')).toMatch(/KUIVA-AJO[\s\S]*1 muutosta[\s\S]*1 joukkueetonta ohitettu/);
+    await S.aja({ db, seura: 'kpv', tanaan: '2026-10-01', kirjoita: true, loki: () => {} }); expect(kirj).toEqual([['a', { joukkue: 'kpv_u13', joukkue_nimi: 'KPV U13', joukkueet: ['kpv_u13'] }]]);
     expect(S.lueArgit(['--seura', 'kpv'])).toEqual({ seura: 'kpv', kirjoita: false }); expect(() => S.lueArgit([])).toThrow(/Käyttö/); expect(() => S.lueArgit(['--seura', '--kirjoita'])).toThrow();
   });
 });

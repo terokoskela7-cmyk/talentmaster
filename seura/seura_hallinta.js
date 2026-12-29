@@ -665,8 +665,8 @@ function avaaJoukkueMuokkaus(joukkueId, joukkueNimi, ikaryhma, vuosi) {
             <input id="jm_ikaryhma" class="kenttaInput" value="${ikaryhma}" placeholder="esim. P16">
           </div>
           <div class="kenttaRyhma">
-            <label class="kenttaLabel">${tmHT('Vuosi')}</label>
-            <input id="jm_vuosi" class="kenttaInput" value="${vuosi}" placeholder="esim. 2025">
+            <label class="kenttaLabel">${tmHT('Syntymävuosi')}</label>
+            <input id="jm_vuosi" class="kenttaInput" value="${vuosi}" placeholder="esim. 2013">
           </div>
         </div>
 
