@@ -237,3 +237,55 @@ describe('Master/VP: muu liikunta lajin nimellä, lepopäivä "Lepopäivä"', ()
     expect(HTML).toContain('minutes: kp.muuMin');
   });
 });
+
+/* ═══ PR-katselmointi: vanha ylätason merkintä + uusi muu_liikunta-sessio samassa päivässä ═══ */
+describe('vanha merkintä + muu liikunta samassa dokumentissa', () => {
+  const ML = muu('lepo', { kesto_min: undefined, raskaus: undefined });
+  const VLEPO = { sk: 'valmentaja', lahde: 'valmentaja', tyyppi: 'lepo' };
+  const PELT = { sk: 'pelaaja:T', lahde: 'pelaaja', tyyppi: 'T' };
+  const HTML = lue('TalentMaster_Pelaaja_v7.html');
+  const sb = { TM_HARJOITUSKERTYMA: H, Array, Object }; vm.createContext(sb);
+  vm.runInContext(pura(HTML, 'function _kirjausOnTreeni(') + '\n' + pura(HTML, 'function _kirjausOnLepo(') + '\nthis.t=_kirjausOnTreeni;this.l=_kirjausOnLepo;', sb);
+  const lepoPaivat = [
+    ['tyyppi lepo + tehty + muu lepo', { tyyppi: 'lepo', tehty: true, sessiot: [ML] }],
+    ['takautuva lepo + muu lepo', { takautuva: { tyyppi: 'lepo' }, sessiot: [ML] }],
+    ['tehty false + muu lepo', { tehty: false, sessiot: [ML] }],
+    ['tyyppi lepo + valmentajan lepo + muu lepo', { tyyppi: 'lepo', tehty: true, sessiot: [VLEPO, ML] }],
+    ['uusi: pelkkä muu lepo', { sessiot: [ML] }],
+  ];
+  lepoPaivat.forEach(([nimi, d]) => {
+    it(`putki: ${nimi} = lepopäivä, ei treeni (Pelaaja_v7 + lib)`, () => {
+      expect(sb.t(d)).toBe(false); expect(sb.l(d)).toBe(true);
+      expect(H.tmKirjausOnTreeni(d)).toBe(false); expect(H.tmKirjausOnLepo(d)).toBe(true);
+    });
+  });
+  it('treeni voittaa levon vanhassakin: tyyppi T + muu lepo = treeni; lepo-dokumentti + pihapelit = treeni', () => {
+    expect(sb.t({ tyyppi: 'T', tehty: true, sessiot: [PELT, ML] })).toBe(true);
+    expect(sb.l({ tyyppi: 'T', tehty: true, sessiot: [PELT, ML] })).toBe(false);
+    expect(sb.t({ tyyppi: 'lepo', tehty: true, sessiot: [ML, muu('pihapelit')] })).toBe(true);
+  });
+  [['lib', H], ['functions', HF]].forEach(([nimi, L]) => {
+    const kori = (k) => L.tmViikkoKori({ kirjaukset: k, nyt: 0 }).omatoimi;
+    lepoPaivat.forEach(([n, d]) => it(`${nimi}: ${n} ei ole omatoimista`, () => { expect(kori([d])).toEqual({ n: 0, min: 0 }); }));
+    it(`${nimi}: tyyppi lepo + pihapelit 60 → n 1, min 60`, () => { expect(kori([{ tyyppi: 'lepo', tehty: true, sessiot: [muu('pihapelit', { kesto_min: 60 })] }])).toEqual({ n: 1, min: 60 }); });
+    it(`${nimi}: tyyppi lepo + valmentajan lepo + pihapelit 60 → n 1, min 60`, () => { expect(kori([{ tyyppi: 'lepo', sessiot: [VLEPO, muu('pihapelit', { kesto_min: 60 })] }])).toEqual({ n: 1, min: 60 }); });
+    it(`${nimi}: takautuva lepo + muu lepo + pihapelit 60 → n 1, min 60`, () => { expect(kori([{ takautuva: { tyyppi: 'lepo', kesto_min: 99 }, sessiot: [ML, muu('pihapelit', { kesto_min: 60 })] }])).toEqual({ n: 1, min: 60 }); });
+    it(`${nimi}: T + kesto 15 + pelaajan T + pihapelit 60 → n 1, min 75`, () => { expect(kori([{ tyyppi: 'T', tehty: true, kesto_min: 15, sessiot: [PELT, muu('pihapelit', { kesto_min: 60 })] }])).toEqual({ n: 1, min: 75 }); });
+    it(`${nimi}: T + muu lepo (treeni voittaa) → n 1, min = ylätason kesto`, () => { expect(kori([{ tyyppi: 'T', tehty: true, kesto_min: 15, sessiot: [PELT, ML] }])).toEqual({ n: 1, min: 15 }); });
+    it(`${nimi}: tehty false + pihapelit 60 → n 1, min 60 (muu liikunta lasketaan, ylätason kesto ei)`, () => { expect(kori([{ tehty: false, kesto_min: 40, sessiot: [muu('pihapelit', { kesto_min: 60 })] }])).toEqual({ n: 1, min: 60 }); });
+  });
+  it('ilman muu_liikunta-sessiota: vanha tulos (lepo-merkintä + sessiot-lista = treeni kuten ennen)', () => {
+    const d = { tyyppi: 'lepo', tehty: true, sessiot: [VLEPO] };
+    expect(sb.t(d)).toBe(vanhaOnTreeni(d)); expect(sb.l(d)).toBe(vanhaOnLepo(d));
+    expect(H.tmViikkoKori({ kirjaukset: [d], nyt: 0 }).omatoimi).toEqual(vanhaKori([d]));
+  });
+  it('Master Viestit: treeni + muu liikunta → otsikko ennallaan, alariville lajit; lepo + muu lepo → Lepopäivä', () => {
+    const d = { tyyppi: 'D', sessiot: [{ tyyppi: 'D', harjoite_nimi: 'Syöttöpeli' }, muu('pihapelit'), muu('lihaskunto')] };
+    expect(KT.tmKirjausOtsikko(d)).toBe('Päivän harjoitus');
+    expect(KT.tmKirjausAlarivi(d)).toBe('Syöttöpeli · Muu liikunta: Pihapelit, Lihaskunto');
+    expect(KT.tmKirjausRivi(d)).toBe('Päivän harjoitus · Syöttöpeli · Muu liikunta: Pihapelit, Lihaskunto');
+    expect(KT.tmKirjausAlarivi({ tyyppi: 'D', sessiot: [muu('pihapelit')] })).toBe('Muu liikunta: Pihapelit');
+    expect(KT.tmKirjausOtsikko({ tyyppi: 'lepo', sessiot: [ML] })).toBe('Lepopäivä');
+    expect(KT.tmKirjausAlarivi({ tyyppi: 'D', sessiot: [{ tyyppi: 'D', harjoite_nimi: 'X' }] })).toBe('X');   // ilman muuta liikuntaa ennallaan
+  });
+});

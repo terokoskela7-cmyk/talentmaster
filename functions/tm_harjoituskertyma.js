@@ -58,6 +58,7 @@
   function _sessiot(d) { return d && Array.isArray(d.sessiot) ? d.sessiot.filter(function (s) { return s && typeof s === 'object'; }) : []; }
   function _onMuu(s) { return !!s && s.lahde === 'muu_liikunta'; }
   function _onLepoSessio(s) { return _onMuu(s) && s.laji === 'lepo'; }
+  function _lepoSessio(s) { return _onLepoSessio(s) || (!!s && s.tyyppi === 'lepo'); }
   function _ylatasoMerkki(d) { return !!(d && (d.tyyppi || (d.tehty !== undefined && d.tehty !== null) || d.takautuva)); }
   function _onUusiPaiva(d) { return !!d && typeof d === 'object' && !_ylatasoMerkki(d) && Array.isArray(d.sessiot); }
   function tmKirjausOnTreeni(data) {
@@ -65,12 +66,13 @@
     var lepo = data.tyyppi === 'lepo';   // lepopäivä ei ole treeni (ei kasvata putkea): { tyyppi:'lepo', tehty:true }; vain aitojen treenien merkit lasketaan
     if ((!lepo && data.tehty === true) || (!!data.tyyppi && !lepo) || !!(data.takautuva && data.takautuva.tyyppi && data.takautuva.tyyppi !== 'lepo')) return true;   // takautuva = mennyt päivä lisätty olemassa olevaan päivädokiin
     var ss = _sessiot(data); if (!(Array.isArray(data.sessiot) && data.sessiot.length > 0)) return false;
-    return _ylatasoMerkki(data) ? true : ss.some(function (s) { return !_onLepoSessio(s); });   // vanha dokumentti: mikä tahansa sessio = treeni (kuten ennen)
+    if (!ss.some(_onMuu)) return _ylatasoMerkki(data) ? true : ss.some(function (s) { return !_onLepoSessio(s); });   // ei muuta liikuntaa: vanha sääntö (mikä tahansa sessio = treeni)
+    return ss.some(function (s) { return !_lepoSessio(s); });   // muu liikunta mukana: lepo (muu_liikunta-lepo tai tyyppi 'lepo') ei ole koskaan treeni, myös vanhalla ylätason merkinnällä
   }
   function tmKirjausOnLepo(data) {   // lepopäivä: ei kasvata eikä katkaise putkea
     if (!data || typeof data !== 'object') return false;
     if ((data.tyyppi === 'lepo' || !!(data.takautuva && data.takautuva.tyyppi === 'lepo')) && !tmKirjausOnTreeni(data)) return true;
-    var ss = _sessiot(data); return _onUusiPaiva(data) && ss.length > 0 && ss.every(_onLepoSessio);
+    var ss = _sessiot(data); return (_onUusiPaiva(data) || ss.some(_onMuu)) && ss.length > 0 && !tmKirjausOnTreeni(data) && ss.every(_lepoSessio);
   }
   function tmKirjausVainMuuta(data) { return _onUusiPaiva(data) && _sessiot(data).every(_onMuu); }   // ei yhtään valmentajan/pelaajan treenisessiota (myös tyhjä lista)
   function _muuMin(d) { var m = 0; _sessiot(d).forEach(function (s) { if (_onMuu(s) && s.laji !== 'lepo' && +s.kesto_min > 0) m += +s.kesto_min; }); return m; }
@@ -79,7 +81,7 @@
   }
   function tmKirjausPaiva(data) {   // → { tila:'treeni'|'lepo'|'ei', uusi, muu:[…], muuMin, vainMuuta }
     var t = tmKirjausOnTreeni(data) ? 'treeni' : (tmKirjausOnLepo(data) ? 'lepo' : 'ei');
-    return { tila: t, uusi: _onUusiPaiva(data), muu: tmKirjausMuuLiikunta(data), muuMin: _muuMin(data), vainMuuta: tmKirjausVainMuuta(data) };
+    return { tila: t, uusi: _onUusiPaiva(data), onMuuSessio: _sessiot(data).some(_onMuu), muu: tmKirjausMuuLiikunta(data), muuMin: _muuMin(data), vainMuuta: tmKirjausVainMuuta(data) };
   }
 
   function tmViikkoKori(a) {
@@ -93,8 +95,9 @@
     });
     (Array.isArray(a.kirjaukset) ? a.kirjaukset : []).forEach(function (r) {
       if (!r) return;
-      if (_onUusiPaiva(r)) {   // E1: ei ylätason merkintää + sessiot-lista → yksi päivä, lasketaan kerran VAIN jos listassa on jotain muuta kuin lepoa (lepo / tyhjä lista = ei omatoimista)
-        if (tmKirjausOnTreeni(r)) { kori.omatoimi.n++; kori.omatoimi.min += (+r.kesto_min > 0 ? +r.kesto_min : 0) + _muuMin(r); }   // ylätason kesto_min kuten ennen + muun liikunnan minuutit
+      var ss = _sessiot(r), lepoMerkki = r.tyyppi === 'lepo' || r.tehty === false || !!(r.takautuva && r.takautuva.tyyppi === 'lepo');
+      if (ss.some(_onMuu) || _onUusiPaiva(r)) {   // E1: uusi päivä tai vanhan päivän rinnalla muuta liikuntaa → yksi päivä, lasketaan kerran
+        if (tmKirjausOnTreeni(r)) { kori.omatoimi.n++; kori.omatoimi.min += (!lepoMerkki && +r.kesto_min > 0 ? +r.kesto_min : 0) + _muuMin(r); }   // pelkkä lepo (vanha, uusi tai molemmat) ei ole omatoimista; ylätason kesto_min kuten ennen + muun liikunnan minuutit
         return;
       }
       if (r.tehty === false || r.tyyppi === 'lepo') return; kori.omatoimi.n++; kori.omatoimi.min += +r.kesto_min > 0 ? +r.kesto_min : 0;
