@@ -34,8 +34,8 @@ describe('Seura: pelaajaluvun jako (B.6 #1, lib/tm_pelaajat_esilataus.js)', () =
     }
     expect(html).toMatch(/tmPelaajatEsiTyhjenna\(\);\s*\n\s*await db\.collection\('seurat'\)\.doc\(tila\.seuraId\)\.collection\('pelaajat'\)\.doc\(pid\)\.update/);
   });
-  it('rivikatto (Seura + seura/-osat) alle 7300 pysyy', () => {   // 7100 → 7300 (27.11.2026): lista_seura-näkymä (lukija, tilarivi, Päivitä nyt, Arkistoidut, tekohetken täydennys) ≈ +150 riviä; käytettävyys-sarakkeen purku −
-    expect(lueKuori('TalentMaster_Seura.html').split('\n').length - 1).toBeLessThanOrEqual(7300);
+  it('rivikatto (Seura + seura/-osat) alle 7450 pysyy', () => {   // 7300 → 7450 (29.12.2026, PR 1e-B2b): Kauden vaihto -näkymä omassa tiedostossa seura/seura_kauden_vaihto.js ≈ +110 riviä (kuoreen nav + reitti + 2 script-riviä) ja Excel-tuonnin syntymävuosivaroitus seura_tuonti.js ≈ +25 riviä. 7100 → 7300 (27.11.2026): lista_seura-näkymä (lukija, tilarivi, Päivitä nyt, Arkistoidut, tekohetken täydennys) ≈ +150 riviä; käytettävyys-sarakkeen purku −
+    expect(lueKuori('TalentMaster_Seura.html').split('\n').length - 1).toBeLessThanOrEqual(7450);
   });
 });
 

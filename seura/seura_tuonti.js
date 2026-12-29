@@ -714,6 +714,7 @@ function _excelRiviStatus(p, i) {
   else if (!emailOk) { status = '⚠️ Email?'; vari = OR; }
   else if (p._olemassa) status = '↻ ' + tmHT('Jo järjestelmässä');
   else status = '✓ ' + tmHT('Uusi');
+  if (p._vuosiEro && !p._hylatty && !p._eiVuotta) sel.push({ t: tmHT('Syntymävuosi {sv} ei vastaa joukkueen vuotta {vuosi}').replace('{sv}', p._vuosiEro.syntymaVuosi).replace('{vuosi}', p._vuosiEro.vuosi) + (p._vuosiEro.ehdotus ? ' · ' + tmHT('Ehdotus: {nimi}').replace('{nimi}', p._vuosiEro.ehdotus.nimi) : ''), vari: OR });   // PR 1e-B2b: varoitus, ei estä (pelaaja voi pelata vanhemmissa)
   if (p._emailUseita && !p._hylatty) {   // monen osoitteen solu: ensimmäinen käytössä → oranssi huomio (ei punainen virhe)
     sel.push({ t: tmHT('Yksi sähköposti per solu'), vari: OR });
     sel.push({ t: fmt('Kutsu lähtee: {osoite}. Muut huoltajat lisätään myöhemmin.', { osoite: p.huoltajaEmail || '—' }), vari: NEUTR });
@@ -861,6 +862,10 @@ function kasitteleExcelTuonti(event) {
         p._olemassa = ex ? ex.id : null; p._ero = ex ? TM_SEURA_TUONTI.tmSeuraErot(p, ex) : null;
       });
 
+      // PR 1e-B2b: syntymävuosi vs. joukkueen vuosi (varoitus ennen tallennusta; ei estä) + "viime kauden nimet" -yleisvaroitus (vaatii vahvistuksen)
+      const _vuosiTark = (window.TM_KAUDEN_VAIHTO && window.TM_KAUDEN_VAIHTO.tmKvTuontiVuosiTarkistus) ? window.TM_KAUDEN_VAIHTO.tmKvTuontiVuosiTarkistus(_excelData, tila.joukkueet) : null;
+      _excelData.forEach(p => { p._vuosiEro = null; }); if (_vuosiTark) _vuosiTark.eroja.forEach(e => { _excelData[e.indeksi]._vuosiEro = e; });
+
       // Näytetään esikatselu
       const tbody = document.getElementById('excelEsikatseluTbody');
       const lkm   = document.getElementById('excelLkm');
@@ -922,6 +927,7 @@ function kasitteleExcelTuonti(event) {
       // Vanha pohja ilman Syntymävuosi-saraketta → kaikki rivit jäisivät tuomatta: kerro syy suoraan.
       if (iVuosi < 0 && virheEl) virheEl.textContent = tmHT('⚠️ Pohjasta puuttuu Syntymävuosi-sarake – lataa uusi Excel-pohja.');
 
+      _excelVuosiVahvistus(_vuosiTark && _vuosiTark.yleinen ? _vuosiTark : null, tuoN, tuoLN);
       if (nappiTeksti) nappiTeksti.textContent = '📁 ' + file.name + ' (' + _excelData.length + ' pelaajaa)';
 
     } catch(err) {
@@ -935,6 +941,7 @@ function kasitteleExcelTuonti(event) {
 
 async function ajaExcelTuonti(lahetaKutsut = false) {
   if (!_excelData.length) { return; }
+  if (window._excelVuosiVahvistettava && !window._excelVuosiVahvistettu) { const _v = document.getElementById('excelVirhe'); if (_v) _v.textContent = tmHT('Tuonti vaatii vahvistuksen: tiedostossa on todennäköisesti viime kauden joukkuenimet.'); return; }   // PR 1e-B2b
   if (!tila.seuraId) {
     document.getElementById('excelVirhe').textContent = tmHT('Seura ei ole valittuna.');
     return;
@@ -1169,4 +1176,19 @@ async function kirjauduUlos() {
 function avaaNaviNakyma(sivu) {
   const url = sivu + '?seura=' + (tila.seuraId || '') + '&tm_ref=seura';
   window.open(url, '_blank');
+}
+
+/* PR 1e-B2b: yksi selvä varoitus, kun suurin osa riveistä poikkeaa samaan suuntaan yhden vuoden ("viime kauden joukkuenimet"). Tuonti vaatii vahvistuksen (valintaruutu); muuten napit pysyvät kuten esikatselu ne jätti. */
+function _excelVuosiVahvistus(t, tuoN, tuoLN) {
+  const esi = document.getElementById('excelEsikatselu'); let el = document.getElementById('excelVuosiVaroitus'); if (el) el.remove();
+  window._excelVuosiVahvistettava = !!t; window._excelVuosiVahvistettu = false; if (!t || !esi) return;
+  const ennen = { n: !!(tuoN && !tuoN.disabled), l: !!(tuoLN && !tuoLN.disabled) };
+  const ehd = []; (_excelData || []).forEach(p => { const e = p._vuosiEro; if (e && e.ehdotus && ehd.indexOf(p.joukkue + ' → ' + e.ehdotus.nimi) < 0) ehd.push(p.joukkue + ' → ' + e.ehdotus.nimi); });
+  el = document.createElement('div'); el.id = 'excelVuosiVaroitus'; el.style.cssText = 'border:1px solid var(--amber);border-radius:8px;padding:12px 14px;margin-bottom:12px;font-size:13px;color:var(--ink2);line-height:1.5';
+  el.innerHTML = '<b style="color:var(--amber)">' + tmEsc(tmHT('Tiedostossa on todennäköisesti viime kauden joukkuenimet.')) + '</b><div>' + tmEsc(tmHT('{n} / {m} riviä: pelaajan syntymävuosi ei vastaa joukkueen vuotta.').replace('{n}', t.yleinen.maara).replace('{m}', t.vertailtavia)) + '</div>'
+    + (ehd.length ? '<div style="font-size:12px;color:var(--ink3)">' + tmEsc(tmHT('Ehdotus:') + ' ' + ehd.join('; ')) + '</div>' : '')
+    + '<label style="display:flex;align-items:center;gap:8px;margin-top:8px;min-height:44px;cursor:pointer"><input type="checkbox" id="excelVuosiOk" style="width:22px;height:22px"> ' + tmEsc(tmHT('Olen tarkistanut joukkueet, tuo silti')) + '</label>';
+  esi.insertBefore(el, esi.firstChild);
+  [tuoN, tuoLN].forEach(b => { if (b) { b.disabled = true; b.style.opacity = '.5'; } });
+  document.getElementById('excelVuosiOk').onchange = function () { window._excelVuosiVahvistettu = this.checked; if (tuoN) { tuoN.disabled = !(this.checked && ennen.n); tuoN.style.opacity = tuoN.disabled ? '.5' : '1'; } if (tuoLN) { tuoLN.disabled = !(this.checked && ennen.l); tuoLN.style.opacity = tuoLN.disabled ? '.5' : '1'; } };
 }

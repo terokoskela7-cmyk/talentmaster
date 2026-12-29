@@ -1857,6 +1857,7 @@ exports.paivitaSeuranKooste = functions
    · merkitseListaLikaiseksi pelaajadokumentin onWrite → lista_likainen/{pid} vain jos listariviin vaikuttava kenttä muuttui
    · siivoaListaLikaiset     minuutin ajastus — rakentaa seuran uudelleen kun merkit ovat hiljenneet (30 s) tai odottaneet 5 min (debounce) */
 Object.assign(exports, require('./lista_yhteenveto').luoFunktiot(functions, { db, FieldValue: admin.firestore.FieldValue, HttpsError: functions.https.HttpsError, tarkistaOikeus }));   // laskeListaYhteenvedot, paivitaListaYhteenveto, merkitseListaLikaiseksi, siivoaListaLikaiset
+Object.assign(exports, require('./kauden_vaihto').luoFunktiot(functions, { db, FieldValue: admin.firestore.FieldValue, HttpsError: functions.https.HttpsError, tarkistaOikeus }));   // kaudenVaihto (PR 1e-B2b): joukkueiden nimet + ikaryhma tunnisteet säilyttäen; vp/utj/SA oma seura
 
 /* ═══ Laskutus L1b (.briefit/CODE_BRIEF_LASKUTUS_L1.md §3; kaista Tero) ═══
    laskutusKuukausi: kuun 1. päivä klo 6.00 Europe/Helsinki → EDELLISEN kuukauden snapshot laskutus/{YYYY-MM}/seurat/{sid} (create(), ei ylikirjoitusta).
