@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TalentMaster™ — Valmentaja v16</title>
 <script>/* Versio-tarkistus (cache): pakottaa reloadin kun uusi versio deployattu. APP_VERSION leimataan scripts/bump_version.js:llä. */
-(function(){var APP_VERSION='1798566012075';var RK='tm-reload-to';function check(){fetch('version.json?cb='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(d){if(!d||!d.v||d.v===APP_VERSION)return;if(sessionStorage.getItem(RK)===d.v)return;sessionStorage.setItem(RK,d.v);var u=new URL(location.href);u.searchParams.set('_v',d.v);location.replace(u.toString());}).catch(function(){});}check();document.addEventListener('visibilitychange',function(){if(!document.hidden)check();});setInterval(check,300000);})();</script>
+(function(){var APP_VERSION='1798575327026';var RK='tm-reload-to';function check(){fetch('version.json?cb='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(d){if(!d||!d.v||d.v===APP_VERSION)return;if(sessionStorage.getItem(RK)===d.v)return;sessionStorage.setItem(RK,d.v);var u=new URL(location.href);u.searchParams.set('_v',d.v);location.replace(u.toString());}).catch(function(){});}check();document.addEventListener('visibilitychange',function(){if(!document.hidden)check();});setInterval(check,300000);})();</script>
 <style>/* K1b: kirjautumislomaketta ei näytetä ennen kuin Firebase on kertonut istunnon tilan (deeplink ?ws=…&toiminto=… ei saa vilauttaa "kirjautumista ulos"). _naytaLogin() poistaa luokan. */
 html.tm-auth-odottaa #sLogin{display:none!important}
 html.tm-auth-odottaa body::after{content:"";position:fixed;left:50%;top:50%;width:28px;height:28px;margin:-14px 0 0 -14px;border:2px solid rgba(128,128,120,.3);border-top-color:#28B090;border-radius:50%;animation:tmAuthSpin .8s linear infinite}
@@ -2002,7 +2002,7 @@ textarea.jsp-rv-inp { resize: vertical; min-height: 44px; }
 
       <!-- Pelaajat-rivit -->
       <div class="sect-hdr" style="margin-top:28px; margin-bottom:10px">
-        <div class="caps" data-i18n="Pelaajien omatoimisuus · viikko 17">Pelaajien omatoimisuus · viikko 17</div>
+        <div class="caps" id="calPlayersOts" data-i18n="Pelaajien omatoimisuus · viikko 17">Pelaajien omatoimisuus · viikko 17</div>
         <span class="sect-link" onclick="setWs('dev')" data-i18n="Aikajana →">Aikajana →</span>
       </div>
       <div class="cal-players" id="calPlayers"></div>
@@ -2755,9 +2755,10 @@ function _mJoukkueSnap(seuraId, omat) {   // omat = [joukkue-id…] → VAIN ne 
   p.catch(() => { if (_mJoukkueSnapMuisti && _mJoukkueSnapMuisti.p === p) _mJoukkueSnapMuisti = null; });
   return p;
 }
+function _mJoukkueNimiNakyviin() { const n = tmJoukkueNimiTunnisteella(_joukkue, _mJoukkueDocs); if (n && n !== _joukkue) { _joukkue = n; const el = document.getElementById('sbSeura'); if (el && window._mSeuraNimi) el.textContent = window._mSeuraNimi + ' · ' + n; } }   // PR 1f: kayttajat.joukkue voi olla tunniste → nimi joukkuedokumentista (ei uutta lukua)
 async function _mLataaJoukkueDocs() {
   if (_mJoukkueDocsSeura === _seuraId && _mJoukkueDocs.length) return _mJoukkueDocs;
-  try { const omat = _mOmatJoukkueIdt(); let sn = await _mJoukkueSnap(_seuraId, omat); if (omat && (sn.docs.length < omat.length || (_joukkue && !tmEtsiJoukkueDoc(_joukkue, sn.docs.map(d => Object.assign({ id: d.id }, d.data())))))) sn = await _mJoukkueSnap(_seuraId);   /* puuttuva/legacy-tunniste (nimi id:n paikalla) → koko kokoelma kuten ennen */ _mJoukkueDocs = sn.docs.map(d => Object.assign({ id: d.id }, d.data())); _mJoukkueDocsSeura = _seuraId; }
+  try { const omat = _mOmatJoukkueIdt(); let sn = await _mJoukkueSnap(_seuraId, omat); if (omat && (sn.docs.length < omat.length || (_joukkue && !tmEtsiJoukkueDoc(_joukkue, sn.docs.map(d => Object.assign({ id: d.id }, d.data())))))) sn = await _mJoukkueSnap(_seuraId);   /* puuttuva/legacy-tunniste (nimi id:n paikalla) → koko kokoelma kuten ennen */ _mJoukkueDocs = sn.docs.map(d => Object.assign({ id: d.id }, d.data())); _mJoukkueDocsSeura = _seuraId; _mJoukkueNimiNakyviin(); }
   catch (e) { console.warn('[joukkueet]', e && e.message); _mJoukkueDocs = []; }
   return _mJoukkueDocs;
 }
@@ -9992,7 +9993,7 @@ window._calSiirto = { _v: null,
       _calSkooppiDialog(t, masterT('Siirrä tapahtuma'), async scope => {
         try {
           await _mTuoreToken(_auth.currentUser); const batch = _db.batch(), col = _db.collection('seurat').doc(_seuraId).collection('kalenteri'), muid = _calMerkUid();
-          (await _calSkooppiDocit(t, scope)).forEach(d => { const w = S.tmSiirtoDoc({ pvm: d._pvmISO }, p), upd = { alkaa: firebase.firestore.Timestamp.fromDate(new Date(w.alkaa + ':00')), paivitetty: firebase.firestore.FieldValue.serverTimestamp(), muokkaaja_uid: muid };
+          (await _calSkooppiDocit(t, scope)).forEach(d => { const w = S.tmSiirtoDoc({ pvm: d._pvmISO }, p), upd = Object.assign({ alkaa: firebase.firestore.Timestamp.fromDate(new Date(w.alkaa + ':00')), paivitetty: firebase.firestore.FieldValue.serverTimestamp() }, _calMuokkaaja());
             if (w.paattyy) upd.paattyy = firebase.firestore.Timestamp.fromDate(new Date(w.paattyy + ':00')); if (scope === 'vain' && t.toistuvuus_sarja_id) upd.sarja_poikkeus = true; batch.set(col.doc(d.id), upd, { merge: true }); });
           await batch.commit(); modal.remove(); toast(masterT('✓ Siirretty'), 'ok'); await _lataaKalenteriTapahtumat();
         } catch (e) { toast(masterT('Siirto epäonnistui: ') + e.message, 'err'); }
@@ -10051,7 +10052,7 @@ function renderCal() { if (_mPiilossa('cal')) return;
   if (wkEl) wkEl.textContent = masterT('Viikko ') + weekNum + ' · ' + monday.getDate() + '.–' + sunday.getDate() + '. ' + masterT(kk[sunday.getMonth()]);
   const subEl = document.getElementById('calWkSub');
   if (subEl) subEl.textContent = masterT('Kausi ') + monday.getFullYear() + '/' + (monday.getFullYear()+1).toString().slice(-2) + masterT(' · Viikko ') + weekNum;
-  _calKuukausiNayta();   // kuukausitilassa piilottaa viikon ja asettaa kuukausiotsikon (jälkeen kuin viikkootsikko)
+  const _poEl = document.getElementById('calPlayersOts'); if (_poEl) _poEl.textContent = masterT('Pelaajien omatoimisuus · viikko 17').replace('17', weekNum); _calKuukausiNayta();   // PR 1f: valittu viikko, ei kiinteää 17; kuukausitilassa piilottaa viikon ja asettaa kuukausiotsikon (jälkeen kuin viikkootsikko)
 
   const todayStr = tmPaivaIso(today), mondayIso = tmPaivaIso(monday); _calVarmistaIkkuna(mondayIso); const _tb = document.getElementById('calTilausBtn'); if (_tb) _tb.style.display = _calTilausEste() ? 'none' : '';   // K35-11b: Lisää kalenteriini piiloon SA:lta / toisen seuran käyttäjältä   // K35-10: selaus ikkunan ulkopuolelle hakee puuttuvan välin
   // K35-6a: viikko = päiväsarakkeet (D182, lib/tm_kalenteri_nakyma.js); testitapahtumat koko päivän riville; Täytä viikko -kortti + esikatselu (lib/tm_kalenteri_taytto.js, D184)
@@ -10240,7 +10241,7 @@ function calEventClick(tapahtumaId) {
   }
 
   // ── Toiminnot (Vaihe C) — Muokkaa/Poista täysi jos oma/johto, muuten vain Sulje ──
-  var btnRivi = document.createElement('div');
+  var btnRivi = document.createElement('div'), _mkRivi = window.TM_KALENTERI_KYSELYT.tmKalMuokkaajaRivi(t, masterT); if (_mkRivi) { var _mk = document.createElement('div'); _mk.style.cssText = 'font-size:12px;color:var(--ink3);margin-top:8px'; _mk.textContent = _mkRivi; box.appendChild(_mk); }   // PR 1f: kuka muutti viimeksi
   btnRivi.style.cssText = 'display:flex;gap:8px;margin-top:10px';
   if (_calSaaMuokataTapahtuma(t) || _saaMerkitaLasnaolo()) {
     var muokkaaBtn = document.createElement('button');
@@ -10255,7 +10256,7 @@ function calEventClick(tapahtumaId) {
     poistaBtn.style.cssText = 'padding:10px 14px;background:rgba(240,78,78,.1);border:0.5px solid rgba(240,78,78,.4);border-radius:6px;color:#F04E4E;cursor:pointer';
     poistaBtn.onclick = function() { _calPoistaTapahtuma(t, modal); };
     btnRivi.appendChild(poistaBtn);
-  } else if (!_demo && _seuraId) { var _pe = window.TM_KALENTERI_KYSELYT.tmPoistoEste(t, { uid: _uid, johto: _calJohtoRooli(), sa: _superAdmin }); if (_pe) { var _ph = document.createElement('div'); _ph.style.cssText = 'font-size:12px;color:var(--ink3);margin-top:8px'; _ph.textContent = masterT(_pe.syy); box.appendChild(_ph); } }   // K35-12 #4: syy näkyviin, Poista piilossa
+  } else if (!_demo && _seuraId) { var _pe = window.TM_KALENTERI_KYSELYT.tmPoistoEste(t, _calOik()); if (_pe) { var _ph = document.createElement('div'); _ph.style.cssText = 'font-size:12px;color:var(--ink3);margin-top:8px'; _ph.textContent = masterT(_pe.syy); box.appendChild(_ph); } }   // K35-12 #4: syy näkyviin, Poista piilossa
   var suljeBtn = document.createElement('button');
   suljeBtn.textContent = masterT('Sulje');
   suljeBtn.style.cssText = 'flex:1;padding:10px;background:var(--surface);border:0.5px solid var(--border);border-radius:6px;color:var(--ink2);cursor:pointer';
@@ -10276,8 +10277,8 @@ function calEventClick(tapahtumaId) {
 function _calJohtoRooli() { return ['vp', 'urheilutoimenjohtaja', 'seurasihteeri'].indexOf(_rooli) >= 0; }
 function _calValmentajaRooli() { return ['valmentaja', 'talenttivalmentaja', 'fysiikkavalmentaja'].indexOf(_rooli) >= 0; }
 function _saaMerkitaLasnaolo() { return !_demo && !!_seuraId && (_superAdmin || _calJohtoRooli() || _calValmentajaRooli()); }
-function _calSaaMuokataTapahtuma(t) { return !_demo && !!_seuraId && (_superAdmin || _calJohtoRooli() || (_calValmentajaRooli() && ((t && t.luoja_uid && t.luoja_uid === _uid) || window.TM_RYHMAT.tmRyhmaVastaa(t, window._mRyLista, _uid)))); }   // K35-6c (D196): ryhmän vastaava muokkaa/poistaa ryhmän tapahtumia (Rules v3.61)
-function _calMerkUid() { try { return (_auth && _auth.currentUser && _auth.currentUser.uid) || _uid || null; } catch (e) { return _uid || null; } }
+function _calSaaMuokataTapahtuma(t) { return !_demo && !!_seuraId && (_superAdmin || _calJohtoRooli() || (_calValmentajaRooli() && (window.TM_KALENTERI_KYSELYT.tmKalSaaMuokata(t, _calOik()) || window.TM_RYHMAT.tmRyhmaVastaa(t, window._mRyLista, _uid)))); }   // PR 1f (Rules v3.86): oma joukkue luojasta riippumatta (lib) | luoja | K35-6c (D196): ryhmän vastaava (Rules v3.61)
+function _calMerkUid() { try { return (_auth && _auth.currentUser && _auth.currentUser.uid) || _uid || null; } catch (e) { return _uid || null; } }   function _calOik() { return { uid: _uid, rooli: window._tmClaimRooli || _rooli, johto: _calJohtoRooli(), sa: !!_superAdmin, joukkueet: (window._valmentajaData || {}).joukkueet || [] }; }   function _calMuokkaaja() { const d = window._valmentajaData || {}; return { muokkaaja_uid: _calMerkUid(), muokkaaja_nimi: ((d.etunimi || '') + ' ' + (d.sukunimi || '')).trim() || null, muokattu_pvm: firebase.firestore.FieldValue.serverTimestamp() }; }   // PR 1f: oikeuskonteksti (lib) + kuka muutti viimeksi
 
 // Roster 3 tapauksessa (§18-kaksoiskysely b-tapauksessa): pelaajat_id → joukkue/joukkueet[] → talenttiOhjelma.
 async function _calHaeOsallistujat(t) {
@@ -10500,7 +10501,7 @@ function _calPoistaTapahtuma(t, modal) {
       var batch = _db.batch();
       var col = _db.collection('seurat').doc(_seuraId).collection('kalenteri');
       docit.forEach(function(d) {
-        batch.set(col.doc(d.id), { poistettu: true, poistettu_uid: muid, poistettu_pvm: firebase.firestore.FieldValue.serverTimestamp(), paivitetty: firebase.firestore.FieldValue.serverTimestamp(), muokkaaja_uid: muid }, { merge: true });
+        batch.set(col.doc(d.id), Object.assign({ poistettu: true, poistettu_uid: muid, poistettu_pvm: firebase.firestore.FieldValue.serverTimestamp(), paivitetty: firebase.firestore.FieldValue.serverTimestamp() }, _calMuokkaaja()), { merge: true });
       });
       await batch.commit();
       toast(masterT('Poistettu (') + docit.length + ')', 'ok');
@@ -10575,7 +10576,7 @@ function _calMuokkaaTapahtuma(t) {
       try {
         var cu = _auth.currentUser; await _mTuoreToken(cu);
         var muid = _calMerkUid();
-        var yhteiset = { paivitetty: firebase.firestore.FieldValue.serverTimestamp(), muokkaaja_uid: muid };
+        var yhteiset = Object.assign({ paivitetty: firebase.firestore.FieldValue.serverTimestamp() }, full ? _calMuokkaaja() : { muokkaaja_uid: muid });   // muokkaaja_nimi vain täydessä muokkauksessa: field-level-haara (muistiinpano muiden tapahtumaan) sallii vain paivitetty + muokkaaja_uid
         if (full) {
           yhteiset.nimi = nimiI.value.trim() || t.nimi || null;
           Object.assign(yhteiset, KM.tmKalTyyppiMuutos(t, tyyppiI.value, !!_superAdmin || _calJohtoRooli()));   // {} jos tyyppi ei muuttunut (raaka tyyppi säilyy); muuten tyyppi + nakyvyys

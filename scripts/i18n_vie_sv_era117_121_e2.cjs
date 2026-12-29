@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-/* OSA E2 (muu liikunta + Minun viikkoni) — sv-vienti: erät 117 (liik.*, viikko.*) ja 120 (liik.virhe_*, kestot, raskaus, viikko.*). PM 29.12.2026.
+/* OSA E2 (muu liikunta + Minun viikkoni) — sv-vienti: erät 117 (liik.*, viikko.*) ja 121 (PM:n numerointi: 120 on toisen session erä; liik.virhe_*, kestot, raskaus, viikko.*). PM 29.12.2026.
    Code EI kirjoita ruotsia (§0): fi + sv kopioidaan PM:n palautuksista MERKKI MERKILTÄ → lib/tm_lang.js + tm_lang_sv.js ryhmä pelaaja (avain liik_* / viikko_*). en = Code (PM: "en-tekstit Code").
-   Idempotentti; virhe → mitään ei kirjoiteta. Ajo: node scripts/i18n_vie_sv_era117_120_e2.cjs [--kuiva] */
+   Idempotentti; virhe → mitään ei kirjoiteta. Ajo: node scripts/i18n_vie_sv_era117_121_e2.cjs [--kuiva] */
 'use strict';
 const fs = require('fs'), path = require('path');
 const LL = require('./lang_lahde.cjs');
 const { sopii } = require('./i18n_vie_sv_era53_19.cjs');
 const ROOT = path.join(__dirname, '..');
-const ERAT = ['117', '120'], POIS = ['tan.nayta_ohje'];   // tan.nayta_ohje on jo koodissa (C2)
+const ERAT = ['117', '121'], POIS = ['tan.nayta_ohje'];   // tan.nayta_ohje on jo koodissa (C2)
 const EN = {
   liik_rivi: 'Did you move otherwise?', liik_merkitse: 'Add', liik_otsikko: 'What else did you do?', liik_ohje: 'All movement counts, not only football.', liik_milloin: 'When?', liik_tanaan: 'Today', liik_eilen: 'Yesterday', liik_muu_paiva: 'Other day', liik_mita: 'What did you do?',
   liik_pallottelu: 'Ball juggling', liik_pihapelit: 'Backyard games', liik_toinen_laji: 'Another sport', liik_mika_laji: 'Which sport?', liik_juoksu: 'Running or cycling', liik_lihaskunto: 'Strength training', liik_lepo: 'Rest day', liik_kauan: 'How long?', liik_raskas: 'How hard was it?', liik_tallenna: 'Save',
@@ -15,7 +15,7 @@ const EN = {
   liik_virhe_tuleva: "You can't add a future day.", liik_virhe_vanha: 'You can add up to 14 days back.', liik_virhe_pitka: 'The sport name can be at most 30 characters.', liik_virhe_verkko: "Saving didn't work. Check your connection and try again.", liik_virhe_poisto: "Deleting didn't work. Check your connection and try again.",
   liik_valitse_paiva: 'Choose a day', liik_laji_vihje: 'For example swimming', liik_tallennettu: 'Added.', liik_poista: 'Delete entry', liik_poista_varma: 'Delete this entry?', liik_poista_kylla: 'Delete', liik_peru: 'Cancel',
   viikko_joukkueharjoitus: 'Team training', viikko_ottelu: 'Match', viikko_takaisin_tanaan: '← Today', viikko_takaisin_mina: '← Me',
-  liik_kesto_15: '15 min', liik_kesto_30: '30 min', liik_kesto_60: '60 min', liik_kesto_90: '90+ min', liik_kevyt: 'Light', liik_sopiva: 'Just right', liik_raskas_v: 'Hard' };
+  viikko_edellinen: 'Previous week', viikko_seuraava: 'Next week', liik_kesto_15: '15 min', liik_kesto_30: '30 min', liik_kesto_60: '60 min', liik_kesto_90: '90+ min', liik_kevyt: 'Light', liik_sopiva: 'Just right', liik_raskas_v: 'Hard' };
 const avain = (k) => k.replace('.', '_');
 const q = (s) => "'" + String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'";
 function lataaLang(t) { const sb = { module: { exports: {} }, console: { log() {}, warn() {} }, window: undefined, localStorage: undefined, navigator: undefined }; require('vm').createContext(sb); require('vm').runInContext(t + '\n;this.__x = TM_LANG;', sb); return sb.__x; }
@@ -38,7 +38,7 @@ function vie(opts) {
   if (uudet.length) {
     const lines = src.split('\n'), idx = lines.map((l, i) => (/^    pelaaja: \{/.test(l) ? i : -1)).filter((i) => i >= 0); if (idx.length !== 3) throw new Error('pelaaja-lohkoja ei 3');
     const kohta = idx.map((i0) => { let j = i0 + 1; while (!/^    \},?\s*(\/\/.*)?$/.test(lines[j])) j++; return j; });
-    const OT = '// OSA E2 — muu liikunta + Minun viikkoni (sv-erät 117 + 120; vienti scripts/i18n_vie_sv_era117_120_e2.cjs)';
+    const OT = '// OSA E2 — muu liikunta + Minun viikkoni (sv-erät 117 + 120; vienti scripts/i18n_vie_sv_era117_121_e2.cjs)';
     [['en', 2, 3], ['sv', 1, 2], ['fi', 0, 1]].forEach(([, n, c]) => lines.splice(kohta[n], 0, '      ' + uudet.map((u) => u[0] + ': ' + q(u[c]) + ',').join(' ') + '   ' + OT.trim()));   // yksi rivi/kieli (lib_vartijat: tm_lang-tiedostojen rivikatto)
     src = lines.join('\n');
     const U = lataaLang(src);

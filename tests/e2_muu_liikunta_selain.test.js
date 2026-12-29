@@ -69,7 +69,7 @@ describe.skipIf(!CHROME_KAYTOSSA)('Pelaaja · E2 muu liikunta (selain)', () => {
   const asetaE = async (o) => { await a.p.evaluate(() => { window._p7Ml = null; }); return aseta(o); };   // edellisen testin sivutila ei periydy
   const FAKE_SRC = readFileSync(join(JUURI, 'tests', 'helpers', 'e2_fake_db.cjs'), 'utf8');
   const SV117 = JSON.parse(readFileSync(join(JUURI, 'docs', 'i18n', 'sv_kaannoserae_117_palautus.json'), 'utf8')).osiot.tekstit.rivit;
-  const SV120 = JSON.parse(readFileSync(join(JUURI, 'docs', 'i18n', 'sv_kaannoserae_120_palautus.json'), 'utf8')).osiot.tekstit.rivit;
+  const SV121 = JSON.parse(readFileSync(join(JUURI, 'docs', 'i18n', 'sv_kaannoserae_121_palautus.json'), 'utf8')).osiot.tekstit.rivit;
   const fake = (alku) => a.p.evaluate(([src, alku]) => {   // oma Firestore-tynkä (transaktio, kokoelmahaku) + firebase.firestore-apuoliot; E2-tila nollataan
     const m = { exports: {} }; new Function('module', src)(m); window.__F = m.exports; window._db = m.exports.luoFakeDb(alku || {}); window._p7Ml = null; if (!window.__ennakkoAlku) { window.__ennakkoAlku = _ennakkoOta; _ennakkoOta = (k, f) => (k === 'kertyma' ? Promise.resolve(null) : window.__ennakkoAlku(k, f)); }
     const fs = { FieldValue: m.exports.FV, Timestamp: m.exports.TS, FieldPath: m.exports.FP }; if (!window.__fbAlku) window.__fbAlku = window.firebase; window.firebase = new Proxy(window.__fbAlku, { get: (t, p) => (p === 'firestore' ? fs : t[p]) });
@@ -189,11 +189,36 @@ describe.skipIf(!CHROME_KAYTOSSA)('Pelaaja · E2 muu liikunta (selain)', () => {
           if (kieli === 'sv') { expect(v.teksti).toContain(SV117['viikko.otsikko'].sv); expect(v.teksti).toContain(SV117['viikko.lisaa'].sv); expect(v.teksti).toContain(SV117['viikko.tulossa'].sv); }
           await kuva('viikko-taysi-' + w + '-' + nimi + '-' + kieli);
           await a.p.evaluate(() => document.querySelector('[data-ml-poista]').click()); await odota(150); await kuva('viikko-poisto-' + w + '-' + nimi + '-' + kieli);
-          if (kieli === 'sv') expect(await a.p.evaluate(() => document.querySelector('[data-ml-vahvista]').innerText)).toContain(SV120['liik.poista_varma'].sv);
+          if (kieli === 'sv') expect(await a.p.evaluate(() => document.querySelector('[data-ml-vahvista]').innerText)).toContain(SV121['liik.poista_varma'].sv);
           await a.p.evaluate(() => { window._p7Ml = null; });
         }
       } finally { await asetaKoko(393, 852); }
     }
     expect(virheet()).toEqual([]);
   }, 600000);
+
+  it('korjauskierros: maanantai + eilinen (sunnuntain) merkintä — kuluvalla viikolla ei näy, nuoli "Edellinen viikko" (≥ 44 px, aria-label) näyttää sen ja sen voi poistaa; ei tulevia viikkoja; vuodenvaihde 53 → 1; "Tänään" vain kuluvalla viikolla; kuvat viime viikosta 393/360 × fi/sv', async () => {
+    const ALKU = { ['seurat/qg/pelaajat/x1/kirjaukset/2027-01-03']: { pvm: '2027-01-03', sessiot: [{ sk: 'muu:y', id: 'y', lahde: 'muu_liikunta', laji: 'pihapelit', kesto_min: 90, lisatty: '2027-01-03T10:00:00.000Z' }] } };
+    for (const [w, h] of [[393, 852], [360, 740]]) {
+      await asetaKoko(w, h);
+      try {
+        for (const kieli of ['fi', 'sv']) {
+          const sel = w + ' ' + kieli;
+          await asetaE({ tila: 'vk3', ika: 14, kieli }); await a.p.evaluate(() => { window._paivaIso = () => '2027-01-04'; }); await fake(ALKU); await a.p.evaluate(() => { _p7MlA.avaa('viikko', 'tanaan'); }); await a.p.waitForSelector('[data-ml="viikko"]'); await odota(400);
+          const nyt = await a.p.evaluate(() => { const t = document.querySelector('[data-ml="viikko"]').innerText; const n = (k) => document.querySelector('[data-ml-vk="' + k + '"]'); const r = (e) => { const b = e.getBoundingClientRect(); return [b.width, b.height]; }; return { t, vk: /(\d+)/.exec(document.querySelector('[data-ml-otsikko]').parentElement.innerText)[1], ed: r(n(-1)), seur: r(n(1)), edL: n(-1).getAttribute('aria-label'), seurL: n(1).getAttribute('aria-label'), seurPois: n(1).disabled, edPois: n(-1).disabled, vaaka: document.documentElement.scrollWidth <= innerWidth + 1 }; });
+          expect(nyt.t, sel + ' kuluva viikko: sunnuntain merkintä ei näy').not.toContain('Pihapelit'); expect(nyt.ed[0]).toBeGreaterThanOrEqual(44); expect(nyt.ed[1]).toBeGreaterThanOrEqual(44); expect(nyt.seur[1]).toBeGreaterThanOrEqual(44);
+          expect(nyt.edL).toBe(kieli === 'sv' ? SV121['viikko.edellinen'].sv : 'Edellinen viikko'); expect(nyt.seurL).toBe(kieli === 'sv' ? SV121['viikko.seuraava'].sv : 'Seuraava viikko'); expect(nyt.seurPois, 'ei tulevia viikkoja').toBe(true); expect(nyt.edPois).toBe(false); expect(nyt.vaaka).toBe(true);
+          const teal = (k) => a.p.evaluate(() => Array.from(document.querySelectorAll('[data-ml="viikko"] *')).filter((e) => e.children.length === 0 && getComputedStyle(e).color === getComputedStyle(document.documentElement).getPropertyValue('--teal-d').trim()).length);
+          await a.p.evaluate(() => document.querySelector('[data-ml-vk="-1"]').click()); await odota(500);
+          const ed = await a.p.evaluate(() => ({ t: document.querySelector('[data-ml="viikko"]').innerText, poista: !!document.querySelector('[data-ml-poista]'), seurPois: document.querySelector('[data-ml-vk="1"]').disabled, otsikko: document.querySelector('[data-ml-otsikko]').parentElement.innerText }));
+          expect(ed.t, sel + ' viime viikko: eilinen merkintä näkyy').toContain(kieli === 'sv' ? 'Lekar ute' : 'Pihapelit'); expect(ed.t).toContain('90+ min'); expect(ed.poista).toBe(true); expect(ed.seurPois).toBe(false); expect(ed.otsikko).toContain('53'); expect(nyt.vk).toBe('1');
+          await kuva('viikko-viime-' + w + '-' + kieli);
+          await a.p.evaluate(() => document.querySelector('[data-ml-poista]').click()); await odota(200); await a.p.evaluate(() => Array.from(document.querySelectorAll('[data-ml-vahvista] button')).find((b) => /^(Poista|Ta bort)$/.test(b.textContent.trim())).click()); await odota(700);
+          expect(await a.p.evaluate(() => document.querySelector('[data-ml="viikko"]').innerText), sel + ' poisto viime viikolta').not.toMatch(/Pihapelit|Lekar ute/);
+          await a.p.evaluate(() => document.querySelector('[data-ml-vk="1"]').click()); await odota(300); expect(await a.p.evaluate(() => /\b1\b/.test(document.querySelector('[data-ml-otsikko]').parentElement.innerText))).toBe(true);
+          await a.p.evaluate(() => { window._p7Ml = null; });
+        }
+      } finally { await asetaKoko(393, 852); }
+    }
+  }, 300000);
 });
