@@ -9,24 +9,24 @@ const VAL = { uid: 'val-1', rooli: 'valmentaja', joukkueet: ['fcl_p13'] };
 const VP = { uid: 'vp-9', rooli: 'vp', johto: true };
 const T = (x) => Object.assign({ tyyppi: 'harjoitus', joukkue: 'fcl_p13', luoja_uid: 'vp-1' }, x || {});
 
-describe('PR 1f · tmKalSaaMuokata — YKSI oikeusfunktio (Rules v3.86 peilaus)', () => {
+describe('PR 1f · tmKalSaaMuokataTapahtumaa — YKSI oikeusfunktio (Rules v3.86 peilaus)', () => {
   it('valmentaja: oman joukkueen VP:n luoma harjoitus ja ottelu ✓', () => {
-    expect(KY.tmKalSaaMuokata(T(), VAL)).toBe(true); expect(KY.tmKalSaaMuokata(T({ tyyppi: 'ottelu' }), VAL)).toBe(true);
-    expect(KY.tmKalSaaMuokata(T({ tyyppi: ' Harjoitus ' }), VAL)).toBe(true);
+    expect(KY.tmKalSaaMuokataTapahtumaa(T(), VAL)).toBe(true); expect(KY.tmKalSaaMuokataTapahtumaa(T({ tyyppi: 'ottelu' }), VAL)).toBe(true);
+    expect(KY.tmKalSaaMuokataTapahtumaa(T({ tyyppi: ' Harjoitus ' }), VAL)).toBe(true);
   });
   it('valmentaja: toisen joukkueen, tauko, palaveri, testitapahtuma, ryhmä, usean joukkueen, nimellä viitattu ✗', () => {
-    expect(KY.tmKalSaaMuokata(T({ joukkue: 'fcl_p12' }), VAL)).toBe(false);
-    for (const tyyppi of ['seuran_tauko', 'jaksopalaveri', 'testitapahtuma', 'joukkueen_vapaa', 'muu']) expect(KY.tmKalSaaMuokata(T({ tyyppi }), VAL), tyyppi).toBe(false);
-    expect(KY.tmKalSaaMuokata(T({ kohde: { tyyppi: 'ryhma', ryhma_id: 'r1' } }), VAL)).toBe(false);
-    expect(KY.tmKalSaaMuokata(T({ joukkueet: ['fcl_p13', 'fcl_p12'] }), VAL)).toBe(false);
-    expect(KY.tmKalSaaMuokata(T({ joukkue: null }), VAL)).toBe(false); expect(KY.tmKalSaaMuokata(T({ joukkue: 'FCL P13' }), VAL)).toBe(false);
+    expect(KY.tmKalSaaMuokataTapahtumaa(T({ joukkue: 'fcl_p12' }), VAL)).toBe(false);
+    for (const tyyppi of ['seuran_tauko', 'jaksopalaveri', 'testitapahtuma', 'joukkueen_vapaa', 'muu']) expect(KY.tmKalSaaMuokataTapahtumaa(T({ tyyppi }), VAL), tyyppi).toBe(false);
+    expect(KY.tmKalSaaMuokataTapahtumaa(T({ kohde: { tyyppi: 'ryhma', ryhma_id: 'r1' } }), VAL)).toBe(false);
+    expect(KY.tmKalSaaMuokataTapahtumaa(T({ joukkueet: ['fcl_p13', 'fcl_p12'] }), VAL)).toBe(false);
+    expect(KY.tmKalSaaMuokataTapahtumaa(T({ joukkue: null }), VAL)).toBe(false); expect(KY.tmKalSaaMuokataTapahtumaa(T({ joukkue: 'FCL P13' }), VAL)).toBe(false);
   });
   it('luoja ✓ (kuten ennen), johto ja SA ✓ kaikkeen; muu rooli ei saa joukkueperusteella', () => {
-    expect(KY.tmKalSaaMuokata(T({ joukkue: 'x', luoja_uid: 'val-1' }), VAL)).toBe(true);
-    for (const t of [T(), T({ tyyppi: 'seuran_tauko' }), T({ joukkue: 'fcl_p12' })]) { expect(KY.tmKalSaaMuokata(t, VP)).toBe(true); expect(KY.tmKalSaaMuokata(t, { sa: true })).toBe(true); }
-    expect(KY.tmKalSaaMuokata(T(), { uid: 'f', rooli: 'fysioterapeutti', joukkueet: ['fcl_p13'] })).toBe(false);
-    expect(KY.tmKalSaaMuokata(T(), { uid: 'f', rooli: 'talenttivalmentaja', joukkueet: ['fcl_p13'] })).toBe(false);
-    expect(KY.tmKalSaaMuokata(T(), { uid: 'p', rooli: 'valmentaja', joukkueet: [] })).toBe(false); expect(KY.tmKalSaaMuokata(T(), null)).toBe(false); expect(KY.tmKalSaaMuokata(null, VAL)).toBe(false);
+    expect(KY.tmKalSaaMuokataTapahtumaa(T({ joukkue: 'x', luoja_uid: 'val-1' }), VAL)).toBe(true);
+    for (const t of [T(), T({ tyyppi: 'seuran_tauko' }), T({ joukkue: 'fcl_p12' })]) { expect(KY.tmKalSaaMuokataTapahtumaa(t, VP)).toBe(true); expect(KY.tmKalSaaMuokataTapahtumaa(t, { sa: true })).toBe(true); }
+    expect(KY.tmKalSaaMuokataTapahtumaa(T(), { uid: 'f', rooli: 'fysioterapeutti', joukkueet: ['fcl_p13'] })).toBe(false);
+    expect(KY.tmKalSaaMuokataTapahtumaa(T(), { uid: 'f', rooli: 'talenttivalmentaja', joukkueet: ['fcl_p13'] })).toBe(false);
+    expect(KY.tmKalSaaMuokataTapahtumaa(T(), { uid: 'p', rooli: 'valmentaja', joukkueet: [] })).toBe(false); expect(KY.tmKalSaaMuokataTapahtumaa(T(), null)).toBe(false); expect(KY.tmKalSaaMuokataTapahtumaa(null, VAL)).toBe(false);
   });
   it('tmPoistoEste käyttää samaa funktiota: oman joukkueen VP:n tapahtuma → ei estettä; toisen joukkueen → syy', () => {
     expect(KY.tmPoistoEste(T(), VAL)).toBeNull(); expect(KY.tmPoistoEste(T({ joukkue: 'fcl_p12' }), VAL)).toEqual({ syy: KY.POISTO_SYY });
@@ -68,7 +68,7 @@ describe('PR 1f · tmKalSaaMuokata — YKSI oikeusfunktio (Rules v3.86 peilaus)'
 
 describe('PR 1f · Master käyttää libin funktiota', () => {
   it('_calSaaMuokataTapahtuma + poiston este kutsuvat libiä samalla kontekstilla; kirjoitukset tallentavat muokkaajan nimen', () => {
-    expect(MASTER).toMatch(/function _calSaaMuokataTapahtuma\(t\)[^\n]*tmKalSaaMuokata\(t, _calOik\(\)\)/);
+    expect(MASTER).toMatch(/function _calSaaMuokataTapahtuma\(t\)[^\n]*tmKalSaaMuokataTapahtumaa\(t, _calOik\(\)\)/);
     expect(MASTER).toMatch(/tmPoistoEste\(t, _calOik\(\)\)/);
     expect(MASTER).toMatch(/function _calOik\(\)/); expect((MASTER.match(/_calMuokkaaja\(\)/g) || []).length).toBeGreaterThanOrEqual(3);
     expect(MASTER).toMatch(/tmKalMuokkaajaRivi\(t, masterT\)/);
@@ -102,5 +102,40 @@ describe('PR 1f · valmentajan kalenterin otsikko ei ole kiinteä "viikko 17"', 
   it('otsikko saa viikkonumeron renderCal:ssa (valittu viikko), ei kiinteää 17:ää HTML:ssä', () => {
     expect(MASTER).toMatch(/<div class="caps" id="calPlayersOts" data-i18n="Pelaajien omatoimisuus · viikko 17">/);   // vain alkuarvo; renderCal korvaa numeron valitulla viikolla
     expect(MASTER).toMatch(/id="calPlayersOts"/); expect(MASTER).toMatch(/calPlayersOts[^\n]*masterT\('Pelaajien omatoimisuus · viikko 17'\)\.replace\('17', weekNum\)/);
+  });
+});
+
+/* Korjaus (#1425 jälkeen): Master normalisoi `joukkue` NIMEKSI (joukkue_nimi ensin). Oikeus ei saa nojata nimeen → tunniste säilyy kentässä _joukkueId.
+   Aiemmat testit käyttivät tietokannan muotoa, siksi vika ei näkynyt: tässä tapahtuma kulkee Masterin OIKEAN _kalNormalisoi-funktion läpi. */
+describe('PR 1f-fix · oikeus normalisoidulle tapahtumalle (joukkue = nimi, _joukkueId = tunniste)', () => {
+  const vm = require('vm');
+  const normalisoi = (raaka) => {
+    const m = MASTER.match(/function _kalNormalisoi\(d\) \{[\s\S]*?\n\}\n/); expect(m).toBeTruthy();
+    const ctx = { tmPaivaIso: (d) => d.toISOString().slice(0, 10), String, Object }; vm.createContext(ctx);
+    return vm.runInContext(m[0] + '; _kalNormalisoi', ctx)({ id: 'e1', data: () => raaka });
+  };
+  const RAAKA = { tyyppi: 'harjoitus', joukkue: 'demo_u13', joukkue_nimi: 'FC Demo U14', luoja_uid: 'vp-1', joukkueet: ['demo_u13'], kohde: { tyyppi: 'joukkue' } };
+  const K = { uid: 'val-1', rooli: 'valmentaja', joukkueet: ['demo_u13'] };
+  it('normalisoitu tapahtuma: joukkue = nimi (lukijat), _joukkueId = tunniste', () => {
+    const n = normalisoi(RAAKA); expect(n.joukkue).toBe('FC Demo U14'); expect(n._joukkueId).toBe('demo_u13');
+    expect(normalisoi({ tyyppi: 'harjoitus' })._joukkueId).toBe(null);
+  });
+  it('valmentaja saa muokata normalisoitua oman joukkueen tapahtumaa (nimi ≠ tunniste); toisen joukkueen ei', () => {
+    expect(KY.tmKalSaaMuokataTapahtumaa(normalisoi(RAAKA), K)).toBe(true);
+    expect(KY.tmKalSaaMuokataTapahtumaa(normalisoi(Object.assign({}, RAAKA, { joukkue: 'demo_u12', joukkue_nimi: 'FC Demo U12' })), K)).toBe(false);
+    expect(KY.tmKalSaaMuokataTapahtumaa(normalisoi(Object.assign({}, RAAKA, { joukkue: 'x', joukkue_nimi: 'demo_u13' })), K)).toBe(false);   // nimi sattuu olemaan oman joukkueen tunniste → ei kelpaa
+    expect(KY.tmPoistoEste(normalisoi(RAAKA), K)).toBe(null);
+  });
+  it('ilman _joukkueId:tä (tietokannan muoto) käytetään joukkue-kenttää; VP aina; tyyppivalinta rajautuu vain joukkueen kautta', () => {
+    expect(KY.tmKalSaaMuokataTapahtumaa(RAAKA, K)).toBe(true);
+    expect(KY.tmKalSaaMuokataTapahtumaa(normalisoi(RAAKA), { uid: 'vp-9', rooli: 'vp', johto: true })).toBe(true);
+    expect(KY.tmKalMuokkausJoukkueenKautta(normalisoi(RAAKA), K)).toBe(true);
+    expect(KY.tmKalMuokkausJoukkueenKautta(normalisoi(RAAKA), { uid: 'vp-9', rooli: 'vp', johto: true })).toBe(false);
+    expect(KY.tmKalMuokkausJoukkueenKautta(normalisoi(Object.assign({}, RAAKA, { luoja_uid: 'val-1' })), K)).toBe(false);   // oma luoma → ei rajausta
+  });
+  it('Master: _calNormalisoi säilyttää tunnisteen; muokkausikkunan tyyppilista rajataan; ei vanhaa funktionimeä', () => {
+    expect(MASTER).toMatch(/_joukkueId: data\.joukkue \|\| null/);
+    expect(MASTER).toMatch(/tmKalMuokkausJoukkueenKautta\(t, _calOik\(\)\)[^\n]*JOUKKUE_MUOKKAUS_TYYPIT/);
+    expect(KY.tmKalSaaMuokata).toBeUndefined();
   });
 });
