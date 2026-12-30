@@ -203,7 +203,7 @@ window.TM_KAAVIO_HOST = {
 <script src="lib/tm_kalenteri_siirto.js"></script>   <!-- K35-6b: siirto vetämällä / Siirrä… -->
 <script src="lib/tm_valmentaja_koti.js"></script><script src="lib/tm_valmentaja_koti_nakyma.js"></script>   <!-- V-KOTI A: Koti v2 "mitä teen nyt" (D245) -->
 <script src="lib/tm_valmentaja_nav.js"></script><script src="lib/tm_kt_sivu.js"></script><script src="lib/tm_kt_taulu.js"></script>   <!-- B7: Kehitystyöpöytä-sivun linkit ja Masterin paluuparametrit -->   <!-- V-KOTI B: Navigaatio v2 (lippu liput.valmentaja_v2; ilman lippua ei tee mitään) -->
-<script src="lib/tm_harjoituskertyma.js"></script><script src="lib/tm_harjoituskertyma_nakyma.js"></script>   <!-- K35-6f: pelaajan harjoituskertymä (Harjoittelu-lohko + Pulssi) -->
+<script src="lib/tm_pelikausi.js"></script><script src="lib/tm_harjoituskertyma.js"></script><script src="lib/tm_harjoituskertyma_nakyma.js"></script>   <!-- K35-6f: pelaajan harjoituskertymä (Harjoittelu-lohko + Pulssi) -->
 <script src="lib/tm_aamutreeni.js"></script>   <!-- K35-6d: aamutreeni = harjoituksen esiasetus (poimitut pelaajat, viikoittain) -->
 <script src="lib/tm_kalenteri_taytto.js"></script>   <!-- K35-6a: Täytä viikko -ohjain (D184) -->
 <script src="lib/tm_kalenteri_omat.js"></script>   <!-- K35-6d: joukkueen omat (vapaa, erikoisohjelma, joukkueen valmennuspalaveri; D240–D242) -->
@@ -2379,7 +2379,7 @@ TM_ISTUNTO.tmIstuntoVartija(_auth); _auth.onAuthStateChanged(async user => { if 
     // i18n Raita B — Osa B: seura.kieli → oletuskieli (localStorage-valinta voittaa aina). Master = autentikoitu → lukee seura-dokin.
     try {
       if (_seuraId && _seuraId !== 'demo' && typeof tmKieliInitSeura === 'function') {
-        const _sd = await _db.collection('seurat').doc(_seuraId).get();
+        const _sd = await _db.collection('seurat').doc(_seuraId).get(); window._tmSeuraDoc = _sd.exists ? _sd.data() : null;   /* K1: pelikausi_alku */
         tmKieliInitSeura(_sd.exists ? (_sd.data().kieli || null) : null);
       } else if (typeof tmKieliInitSeura === 'function') { tmKieliInitSeura(null); }
     } catch (e) { if (typeof tmKieliInitSeura === 'function') tmKieliInitSeura(null); }
@@ -4726,7 +4726,7 @@ async function sendReply(){
 /* K35-6f: Pulssi — joukkueen ohjattu läsnäolo 4 vk (luetaan pelaajien koosteet); alle 70 % olevat nimet vain valmentajalle (tämä näkymä on henkilökunnan) */
 function _mKertymaPulssi() {
   const el = document.getElementById('pulseKertyma'); if (!el || _demo || !_seuraId) return; if (_ws !== 'pulse') { el.innerHTML = ''; return; }   /* laiska: koosteluvut vasta kun Pulssi auki (setWs('pulse') piirtää) */ const N = window.TM_HARJOITUSKERTYMA_NAKYMA, ps = (_pelaajatData || []).filter(p => !_joukkue || _mOnJoukkueessa(p, _joukkue));
-  window.TM_HARJOITUSKERTYMA.tmKertymaLueJoukkue(_db, _seuraId, ps.map(p => p.id), Date.now()).then(j => { if (!document.getElementById('hkCss')) { const st = document.createElement('style'); st.id = 'hkCss'; st.textContent = N.tmKertymaCSS(); document.head.appendChild(st); } el.innerHTML = N.tmKertymaPulssiHTML(j, { t: masterT, valmentaja: true, nimet: i => _tmHenkiloNimi(ps[i]) }); });
+  window.TM_HARJOITUSKERTYMA.tmKertymaLueJoukkue(_db, _seuraId, ps.map(p => p.id), Date.now(), window._tmSeuraDoc).then(j => { if (!document.getElementById('hkCss')) { const st = document.createElement('style'); st.id = 'hkCss'; st.textContent = N.tmKertymaCSS(); document.head.appendChild(st); } el.innerHTML = N.tmKertymaPulssiHTML(j, { t: masterT, valmentaja: true, nimet: i => _tmHenkiloNimi(ps[i]) }); });
 }
 function renderPulse(){
   const heat=document.getElementById('pulseHeatmap');
@@ -6850,7 +6850,7 @@ function _ktOsio(otsikko) { return '<div class="kt-otsikko-pieni" style="grid-co
 /* Kasvu ja kypsyys (13 §6): biologinen ikä / PHV-ikä / kasvutahti pikakentistä (§26) — vain henkilökunnalle, mittauspäivä aina luvun vieressä (ei vanhaa tulosta nykytasoksi). */
 function _ktKasvuHTML(p) { return window.TM_NAYTTO_LOHKOT.tmNayttoKasvuHTML(p, _mNayttoCtx()); }
 /* K35-6f: Harjoittelu-lohko — laskenta/HTML libeissä (tm_harjoituskertyma[_nakyma]); tässä vain lataus */
-function _mKertymaTayta(p) { window.TM_NAYTTO_LOHKOT.tmNayttoKertymaTayta(p, { doc: document, db: _db, sid: _seuraId, demo: _demo, t: masterT, kirjaamatonId: function (pp, k) { return window.TM_HARJOITUSKERTYMA.tmKertymaKirjaamaton(_kalenteriTapahtumat || [], pp, _mJoukkueDocs, Date.now()); } }); }   // K2: lib
+function _mKertymaTayta(p) { window.TM_NAYTTO_LOHKOT.tmNayttoKertymaTayta(p, { doc: document, db: _db, sid: _seuraId, demo: _demo, seura: window._tmSeuraDoc, t: masterT, kirjaamatonId: function (pp, k) { return window.TM_HARJOITUSKERTYMA.tmKertymaKirjaamaton(_kalenteriTapahtumat || [], pp, _mJoukkueDocs, Date.now()); } }); }   // K2: lib
 function _ktNayttoHTML(p) { return window.TM_NAYTTO_LOHKOT.tmNayttoLohkotHTML(p, Object.assign(_mNayttoCtx(), { osat: _mPinfoOsat(p) })); }
 /* Polku (13 §2–§5): IDP-kortti (kausi → jakso → katselmus) + jaksohistoria (kehityskaari) + Resepti/teknis-taktinen toimintakortti ("mitä tehdä") vanhalta kortilta. */
 function _ktPolkuHTML(p) {
@@ -9578,7 +9578,7 @@ function renderSeason() { if (_mPiilossa('season')) return;
 
     const _bw = document.getElementById('seasonBarWrap'); if (_bw) _bw.style.display = 'none';
     const subEl = document.getElementById('seasonSub');
-    if (subEl) subEl.textContent = masterT('Kausi ') + now.getFullYear() + '/' + (now.getFullYear()+1).toString().slice(-2) + ' · ' + P.length + masterT(' pelaajaa');
+    if (subEl) subEl.textContent = masterT('Kausi ') + window.TM_PELIKAUSI.tmPelikausiOtsikko(window._tmSeuraDoc, tmPaivaIso(now)) + ' · ' + P.length + masterT(' pelaajaa');
 
     // ── 1. KEHITYSPULSSI: % kehittynyt (abs §30/§3.2) + % taso ≥3 — molemmat TUOREISTA (lib/tm_nakyma_ryhmat.js), sama pohja kuin D1/D2-kortit ──
     const _K = NR.tmKehittynyt(P, _SL.Y), parani = _K.parani, mitattuKahdesti = _K.pareja, _parit = _K.pelaajat;
@@ -10051,7 +10051,7 @@ function renderCal() { if (_mPiilossa('cal')) return;
   const wkEl = document.getElementById('calWkLabel');
   if (wkEl) wkEl.textContent = masterT('Viikko ') + weekNum + ' · ' + monday.getDate() + '.–' + sunday.getDate() + '. ' + masterT(kk[sunday.getMonth()]);
   const subEl = document.getElementById('calWkSub');
-  if (subEl) subEl.textContent = masterT('Kausi ') + monday.getFullYear() + '/' + (monday.getFullYear()+1).toString().slice(-2) + masterT(' · Viikko ') + weekNum;
+  if (subEl) subEl.textContent = masterT('Kausi ') + window.TM_PELIKAUSI.tmPelikausiOtsikko(window._tmSeuraDoc, tmPaivaIso(monday)) + masterT(' · Viikko ') + weekNum;
   const _poEl = document.getElementById('calPlayersOts'); if (_poEl) _poEl.textContent = masterT('Pelaajien omatoimisuus · viikko 17').replace('17', weekNum); _calKuukausiNayta();   // PR 1f: valittu viikko, ei kiinteää 17; kuukausitilassa piilottaa viikon ja asettaa kuukausiotsikon (jälkeen kuin viikkootsikko)
 
   const todayStr = tmPaivaIso(today), mondayIso = tmPaivaIso(monday); _calVarmistaIkkuna(mondayIso); const _tb = document.getElementById('calTilausBtn'); if (_tb) _tb.style.display = _calTilausEste() ? 'none' : '';   // K35-11b: Lisää kalenteriini piiloon SA:lta / toisen seuran käyttäjältä   // K35-10: selaus ikkunan ulkopuolelle hakee puuttuvan välin

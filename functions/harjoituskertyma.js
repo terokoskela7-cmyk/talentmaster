@@ -151,8 +151,10 @@ function luoKertymaKasittelija(deps) {
     if (!pSnap || !pSnap.exists) throw torju(); const p = pSnap.data() || {};
     if (pelaajaPoissa(p)) throw torju();
     if (tyyppi === 'kayttaja' && huoltajaSyy(token, p, { vaadiSuostumus: true })) throw torju();   // henkilökunta (ei huoltajaEmail-täsmäystä) hylätään samalla
-    const nyt = nytF(), kausi = H.tmKertymaKausiAvain(H.tmKertymaPaiva(nyt)), k = await seura.collection('pelaajat').doc(pelaajaId).collection('kooste').doc(koosteId(kausi)).get();
-    return { kertyma: H.tmKertymaKoreista(k && k.exists ? (k.data() || {}).viikot : {}, nyt), laskettu: new Date(nyt).toISOString() };
+    /* K1: dokumentti `kertyma_{kausi}` on elo–heinä-säilytyslokero, pelikausi 1.11.–31.10. → luetaan 1–2 dokumenttia ja yhdistetään viikot (sama laskentapolku kuin valmentajan suora luku: tmKertymaDokeista). Seuran dokumentti antaa kauden alun (+1 luku). */
+    const nyt = nytF(), sSnap = await seura.get(), seuraData = sSnap && sSnap.exists ? (sSnap.data() || {}) : null;
+    const docs = await H.tmKertymaLueDokit(seura.collection('pelaajat').doc(pelaajaId).collection('kooste'), H.tmKertymaDokumentit(nyt, H.tmKertymaAlaraja(nyt, seuraData)));
+    return { kertyma: H.tmKertymaDokeista(docs, nyt, seuraData), laskettu: new Date(nyt).toISOString() };
   };
 }
 module.exports = { paivitaViikko, paivitaViikkoKoko, taytaPelaaja, luoTapahtumaMuutosKasittelija, luoLasnaoloKasittelija, luoKirjausKasittelija, luoKertymaKasittelija, koosteId };
