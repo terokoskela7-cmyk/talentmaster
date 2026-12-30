@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TalentMaster™ — Valmentaja v16</title>
 <script>/* Versio-tarkistus (cache): pakottaa reloadin kun uusi versio deployattu. APP_VERSION leimataan scripts/bump_version.js:llä. */
-(function(){var APP_VERSION='1798579420107';var RK='tm-reload-to';function check(){fetch('version.json?cb='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(d){if(!d||!d.v||d.v===APP_VERSION)return;if(sessionStorage.getItem(RK)===d.v)return;sessionStorage.setItem(RK,d.v);var u=new URL(location.href);u.searchParams.set('_v',d.v);location.replace(u.toString());}).catch(function(){});}check();document.addEventListener('visibilitychange',function(){if(!document.hidden)check();});setInterval(check,300000);})();</script>
+(function(){var APP_VERSION='1798615073940';var RK='tm-reload-to';function check(){fetch('version.json?cb='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(d){if(!d||!d.v||d.v===APP_VERSION)return;if(sessionStorage.getItem(RK)===d.v)return;sessionStorage.setItem(RK,d.v);var u=new URL(location.href);u.searchParams.set('_v',d.v);location.replace(u.toString());}).catch(function(){});}check();document.addEventListener('visibilitychange',function(){if(!document.hidden)check();});setInterval(check,300000);})();</script>
 <style>/* K1b: kirjautumislomaketta ei näytetä ennen kuin Firebase on kertonut istunnon tilan (deeplink ?ws=…&toiminto=… ei saa vilauttaa "kirjautumista ulos"). _naytaLogin() poistaa luokan. */
 html.tm-auth-odottaa #sLogin{display:none!important}
 html.tm-auth-odottaa body::after{content:"";position:fixed;left:50%;top:50%;width:28px;height:28px;margin:-14px 0 0 -14px;border:2px solid rgba(128,128,120,.3);border-top-color:#28B090;border-radius:50%;animation:tmAuthSpin .8s linear infinite}
@@ -10245,7 +10245,7 @@ function calEventClick(tapahtumaId) {
   btnRivi.style.cssText = 'display:flex;gap:8px;margin-top:10px';
   if (_calSaaMuokataTapahtuma(t) || _saaMerkitaLasnaolo()) {
     var muokkaaBtn = document.createElement('button');
-    muokkaaBtn.textContent = masterT('✏️ Muokkaa');
+    muokkaaBtn.textContent = _calSaaMuokataTapahtuma(t) ? masterT('✏️ Muokkaa') : '📝 ' + masterT('Muistiinpanot');   // PR 1f-2: vain muistiinpano-oikeus → nappi "Muistiinpanot"
     muokkaaBtn.style.cssText = 'flex:1;padding:10px;background:var(--surface);border:0.5px solid var(--border);border-radius:6px;color:var(--ink2);cursor:pointer';
     muokkaaBtn.onclick = function() { modal.remove(); _calMuokkaaTapahtuma(t); };
     btnRivi.appendChild(muokkaaBtn);
@@ -10527,10 +10527,10 @@ function _calMuokkaaTapahtuma(t) {
   modal.id = 'calEditModal'; modal.className = 'cal-modal-tausta';
   var ikkuna = document.createElement('div'); ikkuna.className = 'cal-modal';
   var yla = document.createElement('div'); yla.className = 'cal-modal-yla';
-  yla.innerHTML = '<div style="font-size:16px;font-weight:500">' + masterT('Muokkaa tapahtumaa') + '</div>';
+  yla.innerHTML = '<div style="font-size:16px;font-weight:500">' + masterT(full ? 'Muokkaa tapahtumaa' : 'Muistiinpanot') + '</div>';
   var ylaSulje = document.createElement('button'); ylaSulje.textContent = '✕'; ylaSulje.setAttribute('aria-label', 'Sulje'); ylaSulje.style.cssText = 'background:none;border:none;cursor:pointer;font-size:18px;color:var(--ink3)'; ylaSulje.onclick = function () { modal.remove(); }; yla.appendChild(ylaSulje);
   var box = document.createElement('div'); box.className = 'cal-modal-runko';   // vierittyvä runko: kaikki kentät lisätään tähän
-  if (!full) box.innerHTML = '<div style="font-size:11px;color:var(--ink3)">' + masterT('Et ole tapahtuman luoja — voit muokata vain muistiinpanoja.') + '</div>';
+  if (!full) box.innerHTML = '<div style="font-size:11px;color:var(--ink3)">' + masterT('Voit lisätä tähän muistiinpanoja. Muita tietoja muuttaa tapahtuman luoja tai seuran johto.') + '</div>';
 
   var lbl = function(txt) { var l = document.createElement('label'); l.style.cssText = 'font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.06em;color:var(--ink3)'; l.textContent = txt; return l; };
   var inpCss = 'width:100%;padding:9px 12px;border:0.5px solid var(--border);border-radius:6px;background:var(--surface);color:var(--ink);font-size:14px;box-sizing:border-box';
@@ -10542,7 +10542,7 @@ function _calMuokkaaTapahtuma(t) {
     box.appendChild(lbl(masterT('Nimi'))); box.appendChild(nimiI);
     // D185: tyyppi ja päivä muokattaviksi (tyyppi rekisteristä, D186)
     tyyppiI = document.createElement('select'); tyyppiI.style.cssText = inpCss;
-    var _tAv = KT.tmKalTyyppiAvain(t.tyyppi), _lista = KT.tmKalTyypitRoolille(!!_superAdmin || _calJohtoRooli(), { tauko: false, kokoPaiva: false }).filter(function (ty) { return !window.TM_KALENTERI_KYSELYT.tmKalMuokkausJoukkueenKautta(t, _calOik()) || window.TM_KALENTERI_KYSELYT.JOUKKUE_MUOKKAUS_TYYPIT.indexOf(ty.avain) >= 0; });   // oikeus vain joukkueen kautta → vain Harjoitus/Ottelu (Rules hylkää muut);   // seuran_tauko ei ole Masterin valinta (D171/D193); koko päivän tyypit (vapaa, erikoisohjelma) vain luonnissa
+    var _tAv = KT.tmKalTyyppiAvain(t.tyyppi), _lista = KT.tmKalTyypitRoolille(!!_superAdmin || _calJohtoRooli(), { tauko: false, kokoPaiva: false }).filter(function (ty) { var _sal = window.TM_KALENTERI_KYSELYT.tmKalMuokkausTyypit(t, _calOik()); return !_sal || _sal.indexOf(ty.avain) >= 0; });   // oikeus vain joukkueen kautta → vain Harjoitus/Ottelu (Rules hylkää muut);   // seuran_tauko ei ole Masterin valinta (D171/D193); koko päivän tyypit (vapaa, erikoisohjelma) vain luonnissa
     _lista.forEach(function (ty) { var o = document.createElement('option'); o.value = ty.avain; o.textContent = _calTyyppiNimi(ty); if (ty.avain === _tAv) o.selected = true; tyyppiI.appendChild(o); });
     if (!_lista.some(function (ty) { return ty.avain === _tAv; })) { var _o = document.createElement('option'); _o.value = _tAv; _o.textContent = _calTyyppiNimi(KT.tmKalTyyppi(_tAv)); _o.selected = true; tyyppiI.insertBefore(_o, tyyppiI.firstChild); tyyppiI.disabled = true; }   // tyyppi ei ole roolin listalla (esim. tauko) → valitsin lukittu
     box.appendChild(lbl(masterT('Tyyppi'))); box.appendChild(tyyppiI);
@@ -10948,7 +10948,7 @@ function _avaaUusiTapahtuma(pvm, klo) {
         // R1 PR 2: Kenelle → kohdekentät (joukkue/joukkueet/pelaajat_id/kohde/nakyvyys); ryhmätapahtumassa pelaajat_id = ryhmän jäsenet nyt (elävä kunnes jäädytetään läsnäolossa)
         if (_om) { Object.assign(doc, _om.doc, { alkaa: firebase.firestore.Timestamp.fromDate(new Date(_om.alkaa + ':00')), paattyy: firebase.firestore.Timestamp.fromDate(new Date(_om.paattyy + ':00')) }); }
         else { var _kv = window.TM_RYHMAT.tmKenelleLue(knWrap), _jn = {}, _jid = _calJoukkueId(); (_mJoukkueDocs || []).forEach(function (d) { _jn[d.id] = d.nimi; }); if (_jid && !_jn[_jid]) _jn[_jid] = _joukkue; if (_kv.tapa === 'joukkue_hk') { _jn = {}; _jn[_calJoukkueId()] = _joukkue; } var _rr0 = (window._mRyLista || []).filter(function (x) { return x.id === _kv.ryhma_id; })[0];
-          var _kd = window.TM_RYHMAT.tmKenelleDoc(Object.assign(_kv, { joukkue: _kv.tapa === 'joukkue_hk' ? (_calJoukkueId() || '') : (_jid || ''), joukkueNimet: _jn }), { tyyppi: valittuTyyppi, aamu: !!_aamu, ryhmat: window._mRyLista || [], ryhmaIdt: _rr0 ? await _mRyJasenIdt(_rr0) : [], oletusPelaajat: doc.pelaajat_id });
+          var _kd = window.TM_RYHMAT.tmKenelleDoc(Object.assign(_kv, { joukkue: _kv.tapa === 'joukkue_hk' ? (_calJoukkueId() || '') : (_jid || ''), joukkueNimet: _jn }), { tyyppi: valittuTyyppi, aamu: !!_aamu, ryhmat: window._mRyLista || [], ryhmaIdt: _rr0 ? await _mRyJasenIdt(_rr0) : [], oletusPelaajat: doc.pelaajat_id, pelaajat: _pelaajatData });   // PR 1f-2: vastuujoukkue poimituille
           if (!_kd.ok) { toast(masterT(window.TM_RYHMAT.tmKenelleVirhe(_kd.syy, { t: masterT })), 'err'); tallBtn.disabled = false; tallBtn.textContent = masterT('Tallenna'); return; }
           Object.assign(doc, _kd.osa); if (_aamu) Object.assign(doc, window.TM_AAMUTREENI.tmAamuOsa(nimi)); }   // aamutreeni: alalaji 'aamutreeni', kohde poimitut pelaajat
         // P7-c.2: logistiikka (additiivinen; vain ei-tyhjät kentät). Sama kalenteri-dokki → ei Rules-muutosta.
