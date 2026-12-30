@@ -1,10 +1,14 @@
 rules_version = '2';
 // ══════════════════════════════════════════════════════════════════════════
-// TalentMaster™ — firestore.rules v3.86
+// TalentMaster™ — firestore.rules v3.87
 //
 // Lähde:  tm_admin/firestore.rules
 // Deploy: PR → N4-CI deployaa automaattisesti (Console-käsityö poistui).
 //
+// Muutokset v3.86 → v3.87 (PR 1f-2, KAPEA LAAJENNUS: valmentaja muokkaa oman joukkueensa poimittujen pelaajien harjoitusta (poimitut pelaajat) luojasta riippumatta):
+//   · kalenteri update: uusi haara kalAamuMuokkaus — rooli 'valmentaja' omassa seurassa, tyyppi harjoitus, kohde.tyyppi 'pelaajat' (vanha ja uusi), uusi kenttä `vastuujoukkue` (tunniste) ∈ valmentajanJoukkueet (get() viimeisenä).
+//     vastuujoukkue/joukkue/joukkueet/tyyppi/kohde.tyyppi/luoja_uid ennallaan, muokkaaja_uid = oma uid. Pelaajavalintaa (pelaajat_id) saa muuttaa. Vanhat tapahtumat ilman vastuujoukkuetta eivät kuulu haaraan.
+//   · Haara on viimeinen `||`-haara; kalJoukkueMuokkaus (v3.86), johto, luoja, ryhmä ja field-level-haarat ennallaan. Luonti ja poisto (delete) ennallaan.
 // Muutokset v3.85 → v3.86 (PR 1f, KAPEA LAAJENNUS: valmentaja muokkaa oman joukkueensa harjoituksia ja pelejä luojasta riippumatta):
 //   · kalenteri update: uusi haara kalJoukkueMuokkaus — rooli 'valmentaja' omassa seurassa, tyyppi harjoitus|ottelu (vanha ja uusi), yksi joukkue jonka tunniste ∈ valmentajanJoukkueet
 //     (get() viimeisenä), joukkue/joukkueet/tyyppi/luoja_uid ennallaan, muokkaaja_uid = oma uid. Ei koske: seuran tauko, jaksopalaveri, testitapahtuma, ryhmätapahtuma, usean joukkueen tapahtuma.
@@ -235,6 +239,21 @@ service cloud.firestore {
           && request.resource.data.get('luoja_uid', '') == resource.data.get('luoja_uid', '')
           && request.resource.data.get('muokkaaja_uid', '') == request.auth.uid
           && valmentajanJoukkueet(seuraId).hasAny([resource.data.joukkue]);
+    }
+    /* v3.87 (PR 1f-2): poimittujen pelaajien harjoitus = harjoitus poimituille pelaajille (joukkue null). Oikeus `vastuujoukkue`-kentällä (tunniste), jonka Master/VP kirjoittaa kun kaikki poimitut kuuluvat samaan joukkueeseen. */
+    function kalAamuMuokkausDoc(d) {
+      return kalTyyppi(d) == 'harjoitus' && d.get('kohde', {}).get('tyyppi', '') == 'pelaajat'
+          && d.get('vastuujoukkue', null) is string && d.get('vastuujoukkue', '').size() > 0;
+    }
+    function kalAamuMuokkaus(seuraId) {
+      return onOmaSeura(seuraId) && request.auth.token.rooli == 'valmentaja'
+          && kalAamuMuokkausDoc(resource.data) && kalAamuMuokkausDoc(request.resource.data)
+          && request.resource.data.vastuujoukkue == resource.data.vastuujoukkue
+          && request.resource.data.get('joukkue', null) == resource.data.get('joukkue', null)
+          && request.resource.data.get('joukkueet', []) == resource.data.get('joukkueet', [])
+          && request.resource.data.get('luoja_uid', '') == resource.data.get('luoja_uid', '')
+          && request.resource.data.get('muokkaaja_uid', '') == request.auth.uid
+          && valmentajanJoukkueet(seuraId).hasAny([resource.data.vastuujoukkue]);
     }
     function kalTyyppiSaaKirjoittaa(seuraId, d) {
       return onSuperAdmin() || ((!kalOnSeuranTauko(d) || onJohtoRooli())
@@ -1715,7 +1734,9 @@ service cloud.firestore {
                           && request.resource.data.kohde.get('ryhma_id', '') == resource.data.kohde.ryhma_id
                           && request.resource.data.get('luoja_uid', '') == resource.data.get('luoja_uid', ''))
                       // v3.86 (PR 1f): oman joukkueen harjoitus/peli luojasta riippumatta. VIIMEISENÄ: get()-haku (valmentajanJoukkueet) tehdään vain, kun mikään halvempi haara ei riitä (esim. läsnäolon tallennus ei maksa lukua).
-                      || kalJoukkueMuokkaus(seuraId));
+                      || kalJoukkueMuokkaus(seuraId)
+                      // v3.87 (PR 1f-2): oman joukkueen poimittujen pelaajien harjoitus (vastuujoukkue). Viimeisenä samasta syystä.
+                      || kalAamuMuokkaus(seuraId));
 
         // Ei hard-deletea — soft-delete (poistettu:true) update-kautta
         allow delete: if onSuperAdmin();

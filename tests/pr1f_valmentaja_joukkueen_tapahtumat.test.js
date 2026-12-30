@@ -33,7 +33,7 @@ describe('PR 1f · tmKalSaaMuokataTapahtumaa — YKSI oikeusfunktio (Rules v3.86
     expect(KY.POISTO_SYY).toBe('Et voi muokata tätä tapahtumaa. Pyydä muutosta tapahtuman luojalta tai seuran johdolta.'); expect(KY.tmPoistoEste(T({ tyyppi: 'seuran_tauko' }), VP)).toBeNull();
   });
   it('lib ja Rules samat tyypit: harjoitus|ottelu; Rules-haara olemassa ja versio 3.86', () => {
-    expect(RULES).toMatch(/firestore\.rules v3\.86/); expect(RULES).toMatch(/function kalJoukkueMuokkaus/); expect(RULES).toMatch(/kalTyyppi\(d\) in \['harjoitus', 'ottelu'\]/);
+    expect(RULES).toMatch(/firestore\.rules v3\.8[67]/); expect(RULES).toMatch(/function kalJoukkueMuokkaus/); expect(RULES).toMatch(/kalTyyppi\(d\) in \['harjoitus', 'ottelu'\]/);
     expect(RULES).toMatch(/\|\| kalJoukkueMuokkaus\(seuraId\)/); expect(RULES).toMatch(/Muutokset v3\.85 → v3\.86/);
     const sallitut = KY.JOUKKUE_MUOKKAUS_TYYPIT; expect(sallitut).toEqual(['harjoitus', 'ottelu']);
   });
@@ -59,10 +59,10 @@ describe('PR 1f · tmKalSaaMuokataTapahtumaa — YKSI oikeusfunktio (Rules v3.86
     // vm-ajo: VP:n omasta nimestä tulee rivin nimi
     const rivi = KY.tmKalMuokkaajaRivi({ muokkaaja_uid: 'vp-1', muokkaaja_nimi: 'Vesa VP', muokattu_pvm: { toDate: () => new Date(2027, 0, 5) } }, (x) => x); expect(rivi).toBe('Viimeksi muutti: Vesa VP · 5.1.2027');
   });
-  it('Rules: kalJoukkueMuokkaus on update-ketjun VIIMEINEN haara (get() vasta kun halvemmat haarat eivät riitä)', () => {
+  it('Rules: kalJoukkueMuokkaus on update-ketjun VIIMEISTÄ edeltävä haara (v3.87: kalAamuMuokkaus on viimeinen) (get() vasta kun halvemmat haarat eivät riitä)', () => {
     const upd = RULES.slice(RULES.indexOf("allow update: if !('muistiinpanot' in request.resource.data)"), RULES.indexOf('// Ei hard-deletea'));
     expect(upd.indexOf('kalJoukkueMuokkaus(seuraId)')).toBeGreaterThan(upd.indexOf('ryhmanVastaavaTapahtumassa(seuraId)')); expect(upd.indexOf('kalJoukkueMuokkaus(seuraId)')).toBeGreaterThan(upd.indexOf("hasOnly(['paivitetty', 'muokkaaja_uid'"));
-    expect(upd.trim().endsWith('kalJoukkueMuokkaus(seuraId));')).toBe(true);
+    expect(upd.trim().endsWith('kalAamuMuokkaus(seuraId));')).toBe(true); expect(upd.indexOf('kalAamuMuokkaus(seuraId)')).toBeGreaterThan(upd.indexOf('kalJoukkueMuokkaus(seuraId)'));
   });
 });
 
@@ -135,7 +135,7 @@ describe('PR 1f-fix · oikeus normalisoidulle tapahtumalle (joukkue = nimi, _jou
   });
   it('Master: _calNormalisoi säilyttää tunnisteen; muokkausikkunan tyyppilista rajataan; ei vanhaa funktionimeä', () => {
     expect(MASTER).toMatch(/_joukkueId: data\.joukkue \|\| null/);
-    expect(MASTER).toMatch(/tmKalMuokkausJoukkueenKautta\(t, _calOik\(\)\)[^\n]*JOUKKUE_MUOKKAUS_TYYPIT/);
+    expect(MASTER).toMatch(/tmKalMuokkausTyypit\(t, _calOik\(\)\)/);
     expect(KY.tmKalSaaMuokata).toBeUndefined();
   });
 });
