@@ -234,21 +234,74 @@ describe('E2 korjauskierros · selaus aiempiin viikkoihin', () => {
   });
 });
 
-describe('E2 · tekstit (sv-erät 117 + 121, en)', () => {
+describe('E2 · tekstit (sv-erät 117 + 121 + 122, en)', () => {
   it('palautus = tarkistettu tiedosto (sha); 27 + 26 riviä', () => {
     const sha = (f) => createHash('sha256').update(teksti(f)).digest('hex');
-    expect(sha('docs/i18n/sv_kaannoserae_117_palautus.json')).toBe('6c8061e39964693c884166316aae63e9dc03254333d5b8467fe2727d80cc646e'); expect(sha('docs/i18n/sv_kaannoserae_121_palautus.json')).toBe('319ae2448027fbf2161bbececd7a4fe0c71d94d193d39caa5c446110aa054e16');
+    expect(sha('docs/i18n/sv_kaannoserae_117_palautus.json')).toBe('6c8061e39964693c884166316aae63e9dc03254333d5b8467fe2727d80cc646e'); expect(sha('docs/i18n/sv_kaannoserae_121_palautus.json')).toBe('319ae2448027fbf2161bbececd7a4fe0c71d94d193d39caa5c446110aa054e16'); expect(sha('docs/i18n/sv_kaannoserae_122_palautus.json')).toBe('4a8f27289b0aee7072f50739128212bd47a28ea8035b93826e2fb023f8da6d7e'); expect(Object.keys(era('122'))).toEqual(['viikko.kal_osittain']);
     expect(Object.keys(era('117'))).toHaveLength(27); expect(Object.keys(era('121'))).toHaveLength(26);
   });
   it('koodin fi/sv = palautus merkki merkiltä (pelaaja-ryhmä tm_lang*), en on olemassa; idempotentti', () => {
     const L = (f) => { const sb = { module: { exports: {} }, console, window: undefined, localStorage: undefined, navigator: undefined }; require('vm').createContext(sb); require('vm').runInContext(teksti(f) + '\n;this.__x = TM_LANG;', sb); return sb.__x; };
     const lang = require('../scripts/lang_lahde.cjs').lue(new URL('..', import.meta.url).pathname), t = (() => { const sb = { module: { exports: {} }, console, window: undefined, localStorage: undefined, navigator: undefined }; require('vm').createContext(sb); require('vm').runInContext(lang + '\n;this.__x = TM_LANG;', sb); return sb.__x; })(); void L;
-    let n = 0; for (const [e, rivit] of [['117', era('117')], ['121', era('121')]]) for (const [k, r] of Object.entries(rivit)) { if (k === 'tan.nayta_ohje') continue; const a = V.avain(k); expect(t.fi.pelaaja[a], k).toBe(r.fi); expect(t.sv.pelaaja[a], k).toBe(r.sv); expect(typeof t.en.pelaaja[a], k).toBe('string'); n++; }
-    expect(n).toBe(52); const x = V.vie({ kirjoita: false }); expect(x.virheet).toEqual([]); expect(x.lisatty).toBe(0); expect(x.ohitettu).toHaveLength(52);
-    const O = ML.OLETUS; for (const a of Object.keys(O)) { if (a === 'viikko_kal_osittain') continue; expect(t.fi.pelaaja[a], a).toBe(O[a]); }   // kal_osittain = erä 122, sv odottaa PM:ää (vain lib-oletus)   // lib-oletus = fi-teksti (ei ristiriitaa)
+    let n = 0; for (const [e, rivit] of [['117', era('117')], ['121', era('121')], ['122', era('122')]]) for (const [k, r] of Object.entries(rivit)) { if (k === 'tan.nayta_ohje') continue; const a = V.avain(k); expect(t.fi.pelaaja[a], k).toBe(r.fi); expect(t.sv.pelaaja[a], k).toBe(r.sv); expect(typeof t.en.pelaaja[a], k).toBe('string'); n++; }
+    expect(n).toBe(53); const x = V.vie({ kirjoita: false }); expect(x.virheet).toEqual([]); expect(x.lisatty).toBe(0); expect(x.ohitettu).toHaveLength(53);
+    const O = ML.OLETUS; for (const a of Object.keys(O)) { expect(t.fi.pelaaja[a], a).toBe(O[a]); }   // kal_osittain = erä 122, sv odottaa PM:ää (vain lib-oletus)   // lib-oletus = fi-teksti (ei ristiriitaa)
   });
   it('Master + VP: lajien ja "Muu liikunta"/"Lepopäivä" sv = palautus 117 merkki merkiltä', () => {
     const r = era('117'), M = require('../lib/tm_master_i18n.js'), VP = require('../lib/tm_vp_i18n.js'), m = (M.TM_MASTER_I18N || M).sv, v = (VP.TM_VP_I18N || VP).sv;
     for (const k of ['liik.pallottelu', 'liik.pihapelit', 'liik.toinen_laji', 'liik.juoksu', 'liik.lihaskunto', 'liik.lepo', 'viikko.muu']) { expect(m[r[k].fi], k).toBe(r[k].sv); if (k !== 'liik.lepo') expect(v[r[k].fi], k).toBe(r[k].sv); }
+  });
+});
+
+describe('E2 · valmentajan lepo (#1426 katselmointi): yksi Lepopäivä-rivi, treeni voittaa', () => {
+  const ISO = '2026-12-30', I = 2;   // keskiviikko, viikon indeksi 2
+  const VL_SESS = { sk: 'valmentaja', lahde: 'valmentaja', tyyppi: 'lepo' }, VL_YLA = { tyyppi: 'lepo', lahde: 'valmentaja' };
+  const MUODOT = { 'sessio': (sess) => ({ tyyppi: 'lepo', lahde: 'valmentaja', sessiot: [VL_SESS].concat(sess) }), 'ylätaso (vanha)': (sess) => ({ tyyppi: 'lepo', lahde: 'valmentaja', sessiot: sess }) };
+  const KAL = [{ id: 'k1', tyyppi: 'harjoitus', alkaa: ISO + 'T18:00:00', paattyy: ISO + 'T19:00:00' }];
+  const rivit = (d, kal) => ML.tmMlViikko({ paiva: ISO, docs: { [ISO]: d }, kal: kal || [], nyt: new Date(ISO + 'T08:00:00') }).paivat[I].rivit;
+  const lisat = { 'ei muuta': { sess: [], kal: [], odota: ['lepo'], poisto: false },
+    'oma treeni': { sess: [{ lahde: 'pelaaja', harjoite_nimi: 'Vastaanota', kesto_min: 20 }], kal: [], odota: ['oma'] },
+    'muu liikunta': { sess: [{ lahde: 'muu_liikunta', id: 'm', laji: 'juoksu', kesto_min: 30 }], kal: [], odota: ['muu'] },
+    'pelaajan oma lepo': { sess: [{ lahde: 'muu_liikunta', id: 'l', laji: 'lepo' }], kal: [], odota: ['lepo'], poisto: true },
+    'kalenterin tapahtuma': { sess: [], kal: KAL, odota: ['joukkue'] },
+    'valmentajan joukkuekirjaus': { sess: [{ lahde: 'valmentaja', tyyppi: 'joukkue', kesto_min: 60 }], kal: [], odota: ['joukkue'] } };
+  for (const [muoto, mk] of Object.entries(MUODOT)) for (const [nimi, l] of Object.entries(lisat)) {
+    it(muoto + ' + ' + nimi, () => {
+      const r = rivit(Object.assign(mk(l.sess), muoto === 'sessio' ? {} : {}), l.kal);
+      expect(r.map((x) => x.tyyppi)).toEqual(l.odota); expect(r.some((x) => x.nimi === 'joukkueharjoitus') && l.odota[0] !== 'joukkue').toBe(false);
+      if ('poisto' in l) expect(r.map((x) => x.poistettava === true)).toEqual([l.poisto]);
+    });
+  }
+  it('pelkkä valmentajan lepo ei ole Joukkueharjoitus eikä poistettava (sessio + ylätaso)', () => {
+    for (const d of [{ sessiot: [VL_SESS] }, Object.assign({}, VL_YLA, { sessiot: [VL_SESS] }), Object.assign({}, VL_YLA)]) { const r = rivit(d); expect(r).toHaveLength(1); expect(r[0]).toMatchObject({ tyyppi: 'lepo', min: 0 }); expect(r[0].poistettava).toBeUndefined(); expect(r[0].id).toBeUndefined(); }
+  });
+  it('takautuva oma lepo / treeni voittaa valmentajan levon', () => {
+    expect(rivit({ sessiot: [VL_SESS], takautuva: { tyyppi: 'muu_urheilu', kesto_min: 40 } }).map((x) => x.tyyppi)).toEqual(['muu']);
+    expect(rivit({ sessiot: [VL_SESS], takautuva: { tyyppi: 'D', kesto_min: 40 } }).map((x) => x.tyyppi)).toEqual(['oma']);
+  });
+  it('kaksi valmentajan lepoa samana päivänä → yksi rivi', () => { expect(rivit({ sessiot: [VL_SESS, VL_SESS] })).toHaveLength(1); });
+  it('valmentajan joukkuekirjaus ja pelaajan lepo ilman valmentajan lepoa toimivat kuten ennen', () => {
+    expect(rivit({ sessiot: [{ lahde: 'valmentaja', tyyppi: 'joukkue', kesto_min: 60 }] }).map((x) => x.tyyppi)).toEqual(['joukkue']);
+    expect(rivit({ sessiot: [{ lahde: 'muu_liikunta', id: 'l', laji: 'lepo' }] })[0]).toMatchObject({ tyyppi: 'lepo', poistettava: true, id: 'l' });
+  });
+});
+
+describe('E2 · kalenterin peruttu/poistettu: id nähdyksi ennen tarkistusta (tuorein ensin)', () => {
+  const ISO = '2026-12-30', vanha = { id: 'x', tyyppi: 'harjoitus', alkaa: ISO + 'T18:00:00', paattyy: ISO + 'T19:00:00' };
+  const kal = (lista) => ML.tmMlViikko({ paiva: ISO, docs: {}, kal: lista, nyt: new Date(ISO + 'T08:00:00') }).paivat[2].rivit.length;
+  it.each([['peruttu', { tila: 'peruttu' }], ['peruutettu', { tila: 'peruutettu' }], ['poistettu', { poistettu: true }]])('%s tuoreempi ensin + vanha versio samalla id:llä → ei riviä', (_n, lisa) => {
+    const uusi = Object.assign({}, vanha, lisa);
+    expect(kal([uusi, vanha])).toBe(0); expect(kal([uusi])).toBe(0); expect(kal([vanha])).toBe(1);
+  });
+  it('tuorein ensin ratkaisee myös toiseen suuntaan: voimassa oleva ensin, peruttu vanha perässä → näkyy kerran', () => {
+    expect(kal([vanha, Object.assign({}, vanha, { tila: 'peruttu' })])).toBe(1); expect(kal([vanha, vanha])).toBe(1);
+  });
+  it('eri id:t eivät vaikuta toisiinsa; id:tön peruttu ei estä muita', () => {
+    expect(kal([Object.assign({}, vanha, { tila: 'peruttu' }), Object.assign({}, vanha, { id: 'y' })])).toBe(1);
+    expect(kal([{ tyyppi: 'harjoitus', tila: 'peruttu', alkaa: ISO + 'T18:00:00' }, Object.assign({}, vanha, { id: 'y' })])).toBe(1);
+  });
+  it('tmKalenteriKoosta säilyttää saman id:n järjestyksen (vakaa lajittelu) → tuorein ensin pysyy ensin', () => {
+    const K = require('../lib/tm_kalenteri_ilmoitus.js'), uusi = Object.assign({}, vanha, { tila: 'peruttu' });
+    const out = K.tmKalenteriKoosta({ tapahtumat: [uusi, vanha] }, new Date(ISO + 'T08:00:00')); expect(out.map((e) => e.tila)).toEqual(['peruttu', undefined]);
   });
 });
