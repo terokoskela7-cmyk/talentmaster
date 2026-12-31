@@ -1,11 +1,12 @@
 /* OSA D — kirjautumissivu selaimessa (Pelaaja_v7, oikea Chrome): kaikki selvityksen tilat fi + sv, Sibbon pelaaja näkee vanhan sivun tavu tavulta, KPV → ulos → uusi sivu, KPV + Sibbo samalla puhelimella,
    lipun luku epäonnistuu, sisarusten vaihto, väärä PalloID, lukitus, ei verkkoa, kaksoisnapautus, istunto voimassa, paikallismuisti estetty. Kuvat 393 × 852 ja 360 × 740 (myös näppäimistö auki): TM_KUVAT=1. */
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { mkdirSync, readFileSync } from 'fs';
 import { createHash } from 'crypto';
 import { CHROME_KAYTOSSA, kaynnistaSelain, avaaSivu } from './helpers/chrome_ajo.mjs';
+vi.setConfig({ testTimeout: 90000 });   // jokainen testi avaa useita sivuja (CI:n oletus 5 s ei riitä)
 const JUURI = join(dirname(fileURLToPath(import.meta.url)), '..'), SIVU = join(JUURI, 'TalentMaster_Pelaaja_v7.html'), KUVAT = process.env.TM_KUVAT_HAKEMISTO || join(JUURI, 'docs', 'ui-kuvat', 'kirjautuminen-d'), KUVIA = process.env.TM_KUVAT === '1';
 const era = (n) => JSON.parse(readFileSync(join(JUURI, 'docs/i18n/sv_kaannoserae_' + n + '_palautus.json'), 'utf8')).osiot.tekstit.rivit, R116 = era('116'), R124 = era('124');
 const SV = (k) => (R116[k] || R124[k]).sv, FI = (k) => (R116[k] || R124[k]).fi;
