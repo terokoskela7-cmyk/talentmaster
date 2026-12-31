@@ -15,7 +15,7 @@ const POLKU = 'seurat/demo/pelaajat/p2/kooste/';
 const DOKIT = { [POLKU + LOKERO]: { kausi: LOKERO.slice(8), viikot: { [VK]: kori(3) } } };
 const avaa = (selain, opts) => kaynnista(selain, Object.assign({ hash: '#pelaaja/p2/tanaan', dokit: DOKIT }, opts || {}));
 const koosteLuvut = (p) => p.evaluate(() => window.__pyynnot.filter((x) => /\/kooste\//.test(x)).length);
-const sarakkeet = (p) => p.locator('[data-kt-harjoittelu] .hk-sarakkeet > div').evaluateAll((l) => l.map((d) => Array.from(d.querySelectorAll('.hk-rivi')).map((r) => r.innerText.replace(/\s+/g, ' ').trim())));
+const sarakkeet = (p) => p.locator('[data-kt-harjoittelu] .hk-sarakkeet > div').evaluateAll((l) => l.map((d) => Array.from(d.querySelectorAll('.hk-rivi')).map((r) => Array.from(r.children).map((c) => c.textContent.trim()).join(' '))));
 async function callable() {   // pelaajan/huoltajan polku samasta datasta
   const store = { 'seurat/demo': { nimi: 'Demo FC' }, 'seurat/demo/pelaajat/p2': { etunimi: 'Bertta', suostumusTila: 'annettu' } };
   Object.keys(DOKIT).forEach((k) => { store[k] = DOKIT[k]; });
@@ -34,7 +34,7 @@ describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('K1-2 · Polku
         expect(await koosteLuvut(p)).toBe(0);   // Tänään: ei kertymälukuja
         await p.evaluate(() => window._ktValilehti('p2', 'polku')); await odota(p); await p.waitForSelector('[data-kt-harjoittelu="ok"]', { timeout: 10000 });
         const luvut = await koosteLuvut(p); expect(luvut).toBeGreaterThanOrEqual(1); expect(luvut).toBeLessThanOrEqual(2);
-        const [vk4, kausi] = await sarakkeet(p); expect(vk4).toContain('Aamutreenit 3/3'); expect(kausi).toContain('Aamutreenit 3/3');
+        await expect.poll(async () => { const [a, b] = await sarakkeet(p); return (a || []).includes('Aamutreenit 3/3') && (b || []).includes('Aamutreenit 3/3'); }, { timeout: 8000 }).toBe(true);
         const k = await callable(); expect(k.vk4.aamu.lasna).toBe(3); expect(k.vk4.aamu.yht).toBe(3); expect(k.kausi.aamu.lasna).toBe(3); expect(k.kausi.aamu.yht).toBe(3);   // sama luku kuin pelaajalla ja huoltajalla
         const jarj = await p.locator('.kt-jana > .kt-jr .kt-eb').evaluateAll((l) => l.map((x) => x.textContent)); const i = jarj.findIndex((x) => /^Tämä viikko/.test(x)); expect(i).toBeGreaterThanOrEqual(0); expect(jarj[i + 1]).toBe('Harjoittelu');
         expect(jarj.indexOf('Historia')).toBeGreaterThan(i + 1);
