@@ -262,7 +262,8 @@
     var kesto = Number(jf.kesto_vk); if (!nimi || !(kesto > 0) || !_oikeaPvm(jf.alku)) return null;
     var viikot = (Array.isArray(jf.viikot) ? jf.viikot : []).filter(function (v) { return v && Number.isInteger(Number(v.vk)) && Number(v.vk) >= 1 && Number(v.vk) <= kesto && typeof v.tavoite === 'string' && v.tavoite.trim(); })
       .map(function (v) { return { vk: Number(v.vk), tavoite: v.tavoite.trim() }; }).sort(function (a, b) { return a.vk - b.vk; });
-    return { jid: String(jid), alku: jf.alku, kesto_vk: kesto, nimi: nimi, viikot: viikot };
+    var fyo = oa && oa.fyysinen, fy = fyo && typeof fyo.avain === 'string' && /^fy_[a-z_]+$/.test(fyo.avain) ? fyo.avain : null;   // kotitreeni (PR A): vain teeman avain tai null — ei nimeä, ei ohjelma_id:tä; vanha kopio ilman avainta = ei teemaa
+    return { jid: String(jid), alku: jf.alku, kesto_vk: kesto, nimi: nimi, fy: fy, viikot: viikot };
   }
   /* vanha = { alku, kesto_vk, sama } tallennusta EDELTÄVÄLTÄ joukkueen jaksolta; uusiDoc = tallennettu joukkuedokumentti. Uusi joukkuejakso (eri identiteetti TAI alkaa vasta vanhan päätyttyä) EI koske vanhan jakson snapshotteja. */
   function tmJoukkuejaksoSynkka(vanha, uusiDoc, jid, pelaajat, opts) {
