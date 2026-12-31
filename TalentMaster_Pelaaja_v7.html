@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>TalentMaster™ — Pelaaja v7</title>
 <script>/* Versio-tarkistus (cache): pakottaa reloadin kun uusi versio deployattu. APP_VERSION leimataan scripts/bump_version.js:llä. */
-(function(){var APP_VERSION='1798709637919';var RK='tm-reload-to';function check(){fetch('version.json?cb='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(d){if(!d||!d.v||d.v===APP_VERSION)return;if(sessionStorage.getItem(RK)===d.v)return;sessionStorage.setItem(RK,d.v);var u=new URL(location.href);u.searchParams.set('_v',d.v);location.replace(u.toString());}).catch(function(){});}check();document.addEventListener('visibilitychange',function(){if(!document.hidden)check();});setInterval(check,300000);})();</script>
+(function(){var APP_VERSION='1798714808319';var RK='tm-reload-to';function check(){fetch('version.json?cb='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(d){if(!d||!d.v||d.v===APP_VERSION)return;if(sessionStorage.getItem(RK)===d.v)return;sessionStorage.setItem(RK,d.v);var u=new URL(location.href);u.searchParams.set('_v',d.v);location.replace(u.toString());}).catch(function(){});}check();document.addEventListener('visibilitychange',function(){if(!document.hidden)check();});setInterval(check,300000);})();</script>
 <!-- B2 Sentry-virheseuranta (onboarding-kriittinen). PII-skrubi tm_sentry.js:ssä. Guard: offline → no-op.
      ⚠️ ENNEN PUSHIA: liitä EU-DSN tm_sentry.js:ään + verifioi integrity-hash bundle.min.js@10.58.0 (väärä SRI estää Sentryn hiljaa). -->
 <script>window.TM_SENTRY={app:'pelaaja'};</script>
@@ -1536,11 +1536,11 @@ function rA1Kentta() {   // TÄNÄÄN C3: uusi asettelu lib/tm_tanaan_c3.js:ssä
       const tk = (kevyt) => window.TM_TREENI_SIVU ? window.TM_TREENI_SIVU.tmTrKorttiHTML({ esc: _thEsc, t: _p7K1T, h: h, st: _p7TrS(), fn: { avaa: '_p7TrAvaa', tein: '_p7TrTeinTanaan' }, kevyt, leikkija: ika === 'leikkija', tehtyLkm: viikkoTehty }) : ''; treeni = sunAvoin ? '' : tk(false); treeniKevyt = sunAvoin ? tk(true) : '';
     }
   } catch (e) { console.warn('[K1 päivän treeni]', e && e.message); }
-  return C.tmC3HTML({ t: _p7K1T, esc: _thEsc, kieli: _p7Kieli(), nyt: new Date(), paiva: tanaan, vkopv: _p7Vkopv, nimi: _pelaaja.etunimi || T('pelaaja'), sukunimi: _pelaaja.sukunimi || '', streak: _haeStreak(), havLkm: window._havLkm, liikRivi: window.TM_MUU_LIIKUNTA ? _p7MlL().rivi() : '', ika: ika, pelipaikka: _p7PaikkaPitka(_pelaaja.pelipaikka), vanhinKirjaus: _kirjVanhin, jaksoja: (_pelaaja.jaksofokus_historia || []).length, x: x, area: K.tmKenttaPelaajalle(_pelaaja, { tanaan }),
+  return C.tmC3HTML({ jvValinta: (_p7JvTanaan() || {}).valinta || null, t: _p7K1T, esc: _thEsc, kieli: _p7Kieli(), nyt: new Date(), paiva: tanaan, vkopv: _p7Vkopv, nimi: _pelaaja.etunimi || T('pelaaja'), sukunimi: _pelaaja.sukunimi || '', streak: _haeStreak(), havLkm: window._havLkm, liikRivi: window.TM_MUU_LIIKUNTA ? _p7MlL().rivi() : '', ika: ika, pelipaikka: _p7PaikkaPitka(_pelaaja.pelipaikka), vanhinKirjaus: _kirjVanhin, jaksoja: (_pelaaja.jaksofokus_historia || []).length, x: x, area: K.tmKenttaPelaajalle(_pelaaja, { tanaan }),
     kentta: function (spec) { return (typeof window.tmKentta === 'function') ? ((typeof window.tmKenttaCss === 'function' ? '<style>' + window.tmKenttaCss() + '</style>' : '') + window.tmKentta(spec, { wrap: true, t: _p7K1T })) : ''; },
     tul: tul && tul.aihe ? '<div class="k1-tuleva" data-k1-tuleva style="margin:12px 20px;padding:12px 16px;background:var(--card);border:.5px solid var(--border);border-radius:12px;font-size:14px;color:var(--text);line-height:1.4">' + _thEsc(T('pelaaja.uusi_jakso_alkaa', { pvm: tul.pvm, aihe: tul.aihe })) + '</div>' : '',
     kalenteri: window._p7Kalenteri, notif: window._p7Notif, kuitatut: _p7Kuitatut(), nimeton: T('seuran_aikataulu'),
-    frag: { klippiYla: _p7KpHTML('yla'), klippiAla: _p7KpHTML('ala'), vk: vk, vkAvoin: sunAvoin, jvViikolla: tul ? '' : _p7JvViikolla(), jvKortti: _p7JvKortti(tanaan), treeni: treeni, treeniKevyt: treeniKevyt, kehu: _p7K1KehuHTML() } });
+    frag: { klippiYla: _p7KpHTML('yla'), klippiAla: _p7KpHTML('ala'), vk: vk, vkAvoin: sunAvoin, jvViikolla: tul ? '' : _p7JvViikolla, jvKortti: _p7JvKortti(tanaan), treeni: treeni, treeniKevyt: treeniKevyt, kehu: _p7K1KehuHTML() } });
 }
 
 /* JOUKKUE-tab */
@@ -3099,7 +3099,7 @@ function _p7JvKortti(tanaan) {   // Alku: treenin alla lyhyt kortti jakson 1. vi
 }
 function _p7JvAihe() { const x = window.TM_TANAAN_KENTTA.tmTanaanTila(_pelaaja, { tanaan: _paivaIso(), konseptiNimi: _p7KonseptiNimi, alkamaton: 'piilota' }); return x.nimi || ''; }
 function _p7JvTeksti(x) { return x && x.valinta ? window.TM_JAKSON_VALINTA.tmJvValintaTeksti(x.valinta, _p7JvOsat()) : ''; }
-function _p7JvViikolla() { const U = window.TM_JAKSON_VALINTA_UI, x = _p7JvTanaan(); return U && x && x.valinta ? U.tmJvViikollaHTML(Object.assign(_p7JvO(), { teksti: _p7JvTeksti(x), teko: x.viikkoteko })) : ''; }
+function _p7JvViikolla(sama) { const U = window.TM_JAKSON_VALINTA_UI, x = _p7JvTanaan(); return U && x && x.valinta ? U.tmJvViikollaHTML(Object.assign(_p7JvO(), { teksti: _p7JvTeksti(x), teko: x.viikkoteko, sama: sama || false })) : ''; }   // sama (OSA: viikon osa = valinta): c3 kutsuu funktiota; yksi rivi "Tällä viikolla · sinun valintasi"
 function rMinaSitoumus() {   // Minä: valinta luettavana; vaihto jakson 1. viikon ajan (ei vanhaa lomaketta)
   const U = window.TM_JAKSON_VALINTA_UI, x = _p7JvTanaan(); if (!U || !x || !x.valinta) return '';
   const vk = window.TM_TANAAN_KENTTA.tmTanaanTila(_pelaaja, { tanaan: _paivaIso(), alkamaton: 'piilota' }).viikko;
