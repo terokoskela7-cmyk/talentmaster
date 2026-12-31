@@ -12,15 +12,15 @@ const V = require('../lib/tm_teemavalinta.js'), VL = require('../lib/tm_valmennu
 const rivi = (id, o) => Object.assign({ id, joukkue: 'Demo U13', joukkue_id: 'demo_u13', teema: 'Syöttäminen', alkaa: '2026-11-02', paattyy: '2026-12-13', tila: 'hyvaksytty' }, o || {});
 function ymp({ rooli = 'vp', sa = false, demo = false, rivit = [rivi('a', { konsepti: ['y_h2'] }), rivi('b'), rivi('c', { teema: 'Nopeus' })], pelimuoto = '11v11' } = {}) {
   const store = { 'valmennuslinja/teemat': { jaksot: JSON.parse(JSON.stringify(rivit)) }, 'valmennuslinja/teemat_luonnos': { jaksot: [] }, 'valmennuslinja/joukkueharjoittelu': { rivit: [{ joukkue: 'Demo U13', teema: 'Nopeus', taito_avainasiat: ['Nopea ensikosketus'] }] } };
-  const log = { toast: [], luvut: [], kirj: 0, el: { seasonTeemat: { innerHTML: '' } } }, kentat = {};
+  const log = { toast: [], luvut: [], kirj: 0, el: { seasonTeemat: { innerHTML: '', querySelector: () => null } } }, kentat = {};
   const dok = (p) => ({ get: async () => { log.luvut.push(p); return { exists: store[p] !== undefined, data: () => JSON.parse(JSON.stringify(store[p])) }; } });
   const db = { collection: () => ({ doc: () => ({ collection: () => ({ doc: (id) => { const r = 'valmennuslinja/' + id; return Object.assign(dok(r), { _p: r }); } }) }) }),
     runTransaction: async (fn) => { const tx = { get: async (ref) => dok(ref._p).get(), update: (ref, p) => { store[ref._p] = Object.assign({}, store[ref._p], JSON.parse(JSON.stringify(p))); log.kirj++; } }; return fn(tx); } };
   const sb = { _db: db, _seuraId: 'demo', _demo: demo, _joukkue: 'Demo U13', _mJoukkueDocs: [{ id: 'demo_u13', nimi: 'Demo U13', pelimuoto }], _rooli: rooli, _superAdmin: sa, masterT: (x) => x, toast: (t, k) => log.toast.push([t, k]),
     tmEtsiJoukkueDoc: J.tmEtsiJoukkueDoc, document: { getElementById: (id) => log.el[id] || null, querySelector: (s) => { const m = /data-tv-rivi="([^"]+)"/.exec(s); return m ? { querySelector: (q) => { const n = /data-tv-kentta="(\w+)"/.exec(q)[1]; return n in (kentat[m[1]] || {}) ? { value: kentat[m[1]][n] } : null; } } : null; } },
     window: { TM_TEEMAVALINTA: V, TM_VALMENNUSLINJA: VL, TM_KALENTERI_TAYTTO: KT } };
-  sb._mLataaTeemat = async (uusi) => { if (sb.window._mTeemat !== undefined) return true; const t = store['valmennuslinja/teemat'], l = store['valmennuslinja/teemat_luonnos']; sb.window._mTeemat = VL.tmTeemaKerros(t, l); return true; };
-  vm.createContext(sb);
+  sb._mLataaTeemat = async (uusi) => { if (sb.window._mTeemat !== undefined) return true; const t = store['valmennuslinja/teemat'], l = store['valmennuslinja/teemat_luonnos']; sb.window._mTeemat = VL.tmTeemaKerros(t, l); sb.window._mTeematSeura = sb._seuraId; return true; };
+  sb.window.document = sb.document; vm.createContext(sb);
   const i = MA.indexOf('function _mTvEnv()'); expect(i, 'Master-kytkentä').toBeGreaterThan(-1);
   vm.runInContext(MA.slice(i, MA.indexOf('\n', MA.indexOf('window._mTvRender = function', i))), sb);
   return { sb, log, store, kentat };

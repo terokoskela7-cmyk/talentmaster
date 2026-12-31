@@ -97,7 +97,7 @@ describe('käyttöoikeus ja näkymä', () => {
     expect(vaiheet('5v5')).toBe(2); expect(vaiheet('11v11')).toBe(10);
   });
   it('aiheen nimi seuraa kieltä: nimiFn antaa sv-nimen, muuten fi; vain näyttöön (tallennus avaimella)', () => {
-    expect(V.tmTvAiheet('viimeistelyn_esto', '8v8', (a) => (a === 'j_p7' ? 'FÖRSVARA BOXEN' : null))[0]).toEqual({ avain: 'j_p7', nimi: 'Försvara boxen', paa: true }); expect(V.tmTvAiheet('viimeistelyn_esto', '8v8')[0].nimi).toBe('Boksin puolustaminen ja maalin suojaaminen');
+    expect(V.tmTvAiheet('viimeistelyn_esto', '8v8', (a) => (a === 'j_p7' ? 'FÖRSVARA BOXEN' : null))[0]).toEqual({ avain: 'j_p7', nimi: 'Försvara boxen', paa: true }); expect(V.tmTvAiheet('viimeistelyn_esto', '8v8')[0].nimi).toBe('Boksin puolustaminen');
     const h = V.tmTvHTML(tiedot({ rivit: [rivi('a', { joukkuekonsepti: [{ vaihe: 'viimeistelyn_esto', aihe: null }] })], aiheNimi: (a) => (a === 'j_p7' ? 'FÖRSVARA BOXEN' : null) }), {}); expect(h).toContain('Försvara boxen'); expect(h).toContain('value="j_p7"');
   });
   it('tmTvLue: lomake → valinta (Ei pelitilanteen aihetta yksin; tyhjät pois)', () => {
@@ -120,5 +120,25 @@ describe('Excel-tuonti ei pyyhi valintaa (kohta 7)', () => {
     const w = kopio(KUIT); w.sheets.Teemat[0].push('konsepti'); w.sheets.Teemat.slice(1).forEach((x) => x.push(''));
     const eka = w.sheets.Teemat[1]; eka[eka.length - 1] = 'y_h3'; const a3 = ajo(w, nyk); const r3 = kaikki(tila(a3)).find((j) => j.id === kohde.id);
     expect(r3.konsepti).toBe('y_h3');   // täytetty solu voittaa (Excelin arvo)
+  });
+});
+describe('PR 1d katselmointi 31.12.', () => {
+  const doc = () => ({ jaksot: [{ id: 'a', joukkue: 'X', teema: 'T' }] });
+  it('aihe, joka ei kuulu vaiheeseen, hylätään tallennuksessa (ei {vaihe:viimeistely, aihe:j_h2})', () => {
+    expect(() => V.tmTvMuokkaus(doc(), 'a', { joukkuekonsepti: [{ vaihe: 'viimeistely', aihe: 'j_h2' }] })).toThrow(/ei kuulu vaiheeseen/);
+    expect(V.tmTvMuokkaus(doc(), 'a', { joukkuekonsepti: [{ vaihe: 'rakentelu', aihe: 'j_h2' }] })[0].joukkuekonsepti).toEqual([{ vaihe: 'rakentelu', aihe: 'j_h2' }]);
+  });
+  it('PM:n lyhyet nimet: 17 aihetta täsmälleen briiffin mukaan; sv käyttää kirjaston nimeä tavallisin kirjaimin; kirjaston nimiä ei muuteta', () => {
+    const odotus = 'j_h1 Pelin avaus paineessa · j_h2 Ryhmitys ja tilan tasapaino · j_h3 Yhdessä eteneminen · j_h4 Ylivoiman luominen · j_h5 Viimeistely ja maalintekopaikat · j_h6 Valppaus hyökätessä · j_p1 Yhdessä puolustaminen · j_p2 Pelikeskustan tasapaino · j_p3 Varmistuslinja · j_p4 Alivoiman tasaaminen · j_p5 Paitsiolinjalla puolustaminen · j_p6 Joukkueprässi · j_p7 Boksin puolustaminen · j_s1 Hyökkäyksestä puolustukseen · j_s2 Puolustuksesta hyökkäykseen · j_e1 Hyökkäävät erikoistilanteet · j_e2 Puolustavat erikoistilanteet';
+    expect(Object.keys(V.LYHYT).map((k) => k + ' ' + V.LYHYT[k]).join(' · ')).toBe(odotus);
+    const L = V.tmTvNimiLista(); expect(L).toHaveLength(17); L.forEach((x) => expect(x.lyhyt).toBe(V.LYHYT[x.avain])); expect(L.find((x) => x.avain === 'j_p7').nimi).toMatch(/MAALIN SUOJAAMINEN/i);
+    expect(V.tmTvAiheNimi('j_p7', () => 'FÖRSVARA BOXEN', 'x')).toBe('Försvara boxen');
+  });
+  it('pelaajan taidot (14 aihetta) näkyvät ruotsiksi kirjaston ruotsinnoksilla, fi ilman nimiFn:ää', () => {
+    const SV = require('../lib/tm_teknistaktiset_sv.js'), sv = SV.TM_TT_SV || SV;
+    const rivit = [{ id: 'a', joukkue: 'X', teema: 'T', alkaa: '2026-11-02', paattyy: '2026-12-01' }], nf = (k) => sv[k + '.nimi'] || null;
+    const h = V.tmTvHTML({ rivit, omat: [], muokkaus: true, aiheNimi: nf, tallennaFn: 'x', kayta: 'x' }, { t: (x) => x });
+    expect(h).toContain('>Passningsspel<'); expect(h).toContain('>Mottagning<'); expect(h).not.toContain('>Syöttäminen<');
+    expect(V.tmTvHTML({ rivit, omat: [], muokkaus: true, tallennaFn: 'x', kayta: 'x' }, { t: (x) => x })).toContain('>Syöttäminen<');
   });
 });
