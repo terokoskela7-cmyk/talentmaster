@@ -169,6 +169,8 @@ function muunna(opts) {
       if (placeholder) { rap.huomiot.push(sn + ' rivi ' + r.rivi + ': joukkue "' + (a.joukkue || '') + '" ei ole oikea joukkuenimi (esimerkkiteksti/tyhjä) — rivi pysyy luonnoksena kunnes joukkueet on kirjoitettu'); t.tila = 'luonnos'; }
       else if (joukkueLista && joukkueLista.indexOf(norm(a.joukkue)) < 0) { rap.huomiot.push(sn + ' rivi ' + r.rivi + ': joukkue "' + a.joukkue + '" ei ole seuran joukkuelistalla (' + joukkueLista.join(', ') + ') — rivi pysyy luonnoksena'); t.tila = 'luonnos'; }
       const j = Object.assign({ id }, muodosta(a));
+      /* PR 1d: Excelin tyhjä solu EI pyyhi käyttöliittymässä tehtyä valintaa (konsepti, joukkuekonsepti); täytetty solu voittaa. */
+      if (vanhat[id]) for (const k of ['konsepti', 'joukkuekonsepti']) if ((j[k] == null || (Array.isArray(j[k]) && !j[k].length) || norm(j[k]) === '') && vanhat[id][k] != null && (!Array.isArray(vanhat[id][k]) || vanhat[id][k].length)) j[k] = vanhat[id][k];
       const vanhaId = vanhat[id] && vanhat[id].joukkue_id, jid = vanhaId || idNimesta(a.joukkue); if (jid) j.joukkue_id = jid;
       const v = vanhat[id], sama = v && sisaltoAvain(Object.assign({}, v, { tila: 0 })) === sisaltoAvain(Object.assign({}, j, { versio: v.versio, tila: 0, tarkistettu_pvm: v.tarkistettu_pvm, tarkistaja: v.tarkistaja }));
       leima(j, t.tila); j.versio = !v ? 1 : (sama && v.tila === t.tila ? v.versio : (v.versio || 0) + 1); if (sama && v.tila === t.tila) { j.tarkistettu_pvm = v.tarkistettu_pvm; j.tarkistaja = v.tarkistaja; }
