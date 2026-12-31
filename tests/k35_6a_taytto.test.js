@@ -112,3 +112,27 @@ describe('ohjain: Vahvista kesken (tuplaklikkaus)', () => {
     expect(a.kirj.length).toBe(0); expect(a.viestit.pop()[1]).toBe('err'); expect(a.ctrl.tila(MA)).toMatchObject({ tyyppi: 'vahvista', n: 4, kesken: false }); await a.ctrl.vahvista(); expect(a.kirj.length).toBe(4);
   });
 });
+
+describe('PR 1d #8: Täytä viikko -esikatselun varoitusrivi, kun jakson teemalta puuttuu "mitä harjoitellaan"', () => {
+  const rivi = (o) => Object.assign({ id: 'p13_loka', joukkue: 'Demo U13', joukkue_id: 'demo_u13', teema: 'Syöttäminen', alkaa: '2026-10-12', paattyy: '2026-11-22', tila: 'hyvaksytty' }, o || {});
+  const HTML = async (teemarivi) => {
+    const m = mockTeema(teemarivi); await m.ctrl.lataa(); m.ctrl.tayta(); return m.ctrl.renderoi(MA, HIST.concat([OTTELU]), { t: (x) => x, nyt: ms('2026-10-19', '12:00'), on: {} }).kortti;
+  };
+  function mockTeema(teemarivi) {
+    // oma ohjain teemaLahde-kentällä (Masterin tmKalTeemaLahde-muoto); db/tapahtumat kuten mockissa
+    const DOCS = { 'seurat/demo/valmennuslinja/viikkopohjat': POHJA_DOC }; const mkDoc = (p) => ({ get: async () => (DOCS[p] ? { exists: true, data: () => DOCS[p] } : { exists: false }), collection: (c) => ({ doc: (id) => mkDoc(p + '/' + c + '/' + (id || 'a')) }) });
+    const db = { collection: (c) => ({ doc: (id) => mkDoc(c + '/' + id) }), batch: () => ({ set() {}, commit: async () => {} }) };
+    const env = { db, seuraId: () => 'demo', uid: () => 'u1', demo: () => false, joukkue: () => 'Demo U13', joukkueDocit: () => DOCIT, lataaJoukkueDocit: async () => DOCIT, tapahtumat: () => HIST.concat([OTTELU]), pelaajat: () => ['p1'], johto: () => true, saaKirjoittaa: () => true, ts: (p, h) => ({ ms: ms(p, h) }), palvelinAika: () => 'TS', toast: () => {}, t: (x) => x, rerender: () => {}, lataaTapahtumat: async () => {}, maanantai: () => MA, avaaUusi: () => {},
+      teemaLahde: (jd) => TT.tmKalTeemaLahde(jd, 'demo', { hyvaksytty: { jaksot: teemarivi ? [teemarivi] : [] } }) };
+    return { ctrl: TT.tmKalTayttoLuo(env) };
+  }
+  const VAROITUS = 'Teemalta puuttuu, mitä harjoitellaan. Harjoitukset eivät vielä kerry pelaajien jaksoihin.';
+  it('teema ilman valintaa → yksi varoitusrivi esikatselussa; ei estä vahvistusta (nappi säilyy)', async () => {
+    const h = await HTML(rivi({ konsepti: null })); expect(h).toContain('data-kal-teema-puuttuu'); expect(h).toContain(VAROITUS); expect((h.match(/data-kal-teema-puuttuu/g) || []).length).toBe(1); expect(h).toContain('_calTaytto.vahvista()');
+  });
+  it('valinta tehty (avain) tai "Ei pelitilanteen aihetta" → ei varoitusta; ei teemaa ollenkaan → ei varoitusta', async () => {
+    expect(await HTML(rivi({ konsepti: ['y_h2'] }))).not.toContain('data-kal-teema-puuttuu');
+    expect(await HTML(rivi({ konsepti: ['ei TalentMaster-konseptia'] }))).not.toContain('data-kal-teema-puuttuu');
+    expect(await HTML(null)).not.toContain('data-kal-teema-puuttuu');
+  });
+});
