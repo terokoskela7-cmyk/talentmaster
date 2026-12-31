@@ -3144,6 +3144,9 @@ function _hKieli() {
   try { return (typeof tmNykyinenKieli === 'function' && tmNykyinenKieli()) || 'fi'; }
   catch (e) { return 'fi'; }
 }
+/* Profiilin nimi (Maestro, Railgun, Shadowstep, Titan) pois treenin NÄYTETYSTÄ otsikosta ("Maestro — Mittaa ensikosketuksesi" → "Mittaa ensikosketuksesi"), kaikilla kielillä (strip käännöksen JÄLKEEN).
+   Vain näyttö: nimi pysyy pankin/käännöskarttojen avaimena ja pankkiNimi ennallaan. Sama sääntö lib/tm_kotiharjoitteet.js:ssä (tmKotiharjoitteetHTML). */
+function _hNayto(nimi) { return (typeof nimi === 'string') ? (nimi.replace(/^(?:Maestro|Railgun|Shadowstep|Titan)\s+[\u2014\u2013-]\s+(?=\S)/, '') || nimi) : nimi; }
 // Sisältökäännös KANONISELLA fi-merkkijonoavaimella. Tarkistaa sisalto (harjoitelogiikan
 // T-pankki, V4-A) JA pelaaja (Pelaaja_v7:n inline S-pankki + why-lauseet, V4-A2). Puuttuva
 // kieli/avain → fi (Suomi ei rikkoudu).
@@ -3268,7 +3271,7 @@ function _aiheenTreeni(pelaaja, pankki, pvm, iv, kohde) {
     if (KP && rivit.length) { if (KP.tmKpPaatos(rivit[0], tila) === 'v') ohje = t.kevyt; }
     else if (tila === 'PH' || tila === 'LAH' || tila === 'tuntematon') ohje = t.kevyt;
   }
-  return { nimi: _hT(t.nimi), ohje: _hT(ohje), kesto: t.kesto, xp: t.xp, yt: t.yt, cue: _hT(t.cue), tarina: _hT(t.tarina), viikkotavoite: _hT(t.viikkotavoite), kehityskohde: kohde, tyyppi: 'T', paiviaAktiivinen: pi.paiviaAktiivinen, aiheesta: true };
+  return { nimi: _hNayto(_hT(t.nimi)), ohje: _hT(ohje), kesto: t.kesto, xp: t.xp, yt: t.yt, cue: _hT(t.cue), tarina: _hT(t.tarina), viikkotavoite: _hT(t.viikkotavoite), kehityskohde: kohde, tyyppi: 'T', paiviaAktiivinen: pi.paiviaAktiivinen, aiheesta: true };
 }
 
 // ── 1B: Päivittäinen harjoitevalinta (teema pysyy, harjoite vaihtuu) ───
@@ -3347,7 +3350,7 @@ function valitsePaivanHarjoite(pelaaja, pankki, pvm, seuraPankki, opts) {
   var h = harjoitteet[indeksi];
   // V4-A: pelaajalle näkyvä sisältö lokalisoidaan (sv nyt, en myöhemmin). Puuttuva → fi.
   return {
-    nimi: _hT(h.nimi), ohje: _hT(_ohjeIkavaiheelle(h, iv)),
+    nimi: _hNayto(_hT(h.nimi)), ohje: _hT(_ohjeIkavaiheelle(h, iv)),
     kesto: h.kesto || null, xp: h.xp || 20, yt: h.yt || null,
     cue: _hT(h.cue || null), tarina: _hT(h.tarina || null), viikkotavoite: _hT(h.viikkotavoite || null),
     kehityskohde: kohde, tyyppi: 'T', paiviaAktiivinen: paiviaAktiivinen,   // EI lahde-kenttää: characterization lukitsee TM-polun muodon; puuttuva lahde = 'tm', seuran harjoitteella lahde:'seura'
@@ -3399,6 +3402,7 @@ if (typeof module !== 'undefined' && module.exports) {
     T_KOHDE_PANKKI: T_KOHDE_PANKKI,
     HARJOITE_I18N: HARJOITE_I18N,       // V4-A: harjoitesisällön käännökset (sv; en myöhemmin)
     tmKohdeOtsikko: tmKohdeOtsikko,     // V4-A: lokalisoitu kortin yläotsikko
+    _hNayto: _hNayto,                  // profiilin nimi pois näytetystä otsikosta (testit)
     _hT: _hT,                          // V4-A: sisältökäännös-getter (testit)
   };
 }

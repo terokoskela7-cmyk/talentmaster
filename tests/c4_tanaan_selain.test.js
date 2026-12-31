@@ -198,4 +198,21 @@ describe.skipIf(!CHROME_KAYTOSSA)('Pelaaja · Tänään C4 (selain)', () => {
     }
     expect(virheet()).toEqual([]);
   }, 120000);
+  it('KEHON TREENIT PR 1 · viikon osa = pelaajan valinta → yksi rivi "Tällä viikolla · sinun valintasi" (13–15 v ja Showcase, fi/sv); eri osa → kaksi riviä kuten ennen; Leikkijällä ei valintariviä', async () => {
+    const valinta = (teksti) => a.p.evaluate((t) => { const J = window.TM_JAKSON_VALINTA; window._p7Sitoumus = J.tmJvKirjoitaValinta(null, J.tmJvAvain(_pelaaja.jaksofokus), { valinta: { koodi: null, oma: t, teksti: t }, viikkoteko: '' }, { nyt: _pelaaja.jaksofokus.alkoi }); draw(); }, teksti).then(() => a.p.waitForTimeout(250));
+    const lkm = (h, t) => h.split(t).length - 1, rivit = () => a.p.evaluate(() => ({ viikolla: document.querySelectorAll('[data-c3-viikolla]').length, jv: document.querySelectorAll('[data-jv-viikolla]').length, sama: document.querySelectorAll('[data-jv-sama]').length, nyt: (document.querySelector('[data-c4-tila="nyt"]') || { textContent: '' }).textContent, keha: document.querySelector('#phBody').textContent }));
+    for (const [ika, kieli, yhdistetty] of [[13, 'fi', 'Tällä viikolla · sinun valintasi'], [13, 'sv', 'Den här veckan · ditt val'], [17, 'fi', 'tällä viikolla · sinun valintasi'], [17, 'sv', 'den här veckan · ditt val']]) {
+      const sc = ika >= 16; await aseta({ tila: 'vk3', ika, kieli });
+      const osa = await a.p.evaluate((sc) => sc ? (document.querySelector('[data-c4-tila="nyt"] span') || {}).textContent : (document.querySelector('[data-c3-viikolla] div:nth-child(2)') || {}).textContent, sc);
+      expect(osa, ika + ' ' + kieli).toBeTruthy();
+      await valinta(osa); let r = await rivit();
+      expect(r.sama, 'sama ' + ika + kieli).toBe(sc ? 0 : 1); expect(r.viikolla, 'viikolla-lohko pois ' + ika + kieli).toBe(0);
+      expect(lkm(r.keha, yhdistetty), 'yksi rivi ' + ika + kieli).toBe(1); expect(r.jv).toBe(sc ? 0 : 1); if (sc) expect(r.nyt).toContain(yhdistetty); expect(lkm(r.keha, osa), 'osan lause kerran ' + ika + kieli).toBe(1);
+      if (kieli === 'fi') expect(r.keha).not.toContain('Sinun valintasi tässä jaksossa');
+      await valinta('Pidän pallon lähellä'); r = await rivit();
+      expect(r.sama).toBe(0); expect(lkm(r.keha, yhdistetty)).toBe(0); expect(r.jv, 'valintarivi säilyy ' + ika + kieli).toBe(1); expect(r.viikolla).toBe(sc ? 0 : 1); expect(lkm(r.keha, osa)).toBeGreaterThanOrEqual(1);
+    }
+    await aseta({ tila: 'vk3', ika: 10, kieli: 'fi' }); await valinta('Pidän pallon lähellä'); const l = await rivit(); expect(l.jv).toBe(0); expect(l.sama).toBe(0);
+    expect(virheet()).toEqual([]);
+  }, 120000);
 });

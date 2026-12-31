@@ -30,13 +30,14 @@ describe.skipIf(!CHROME_KAYTOSSA)('Pelaaja · päivän treeni jakson aiheesta (s
     expect(m.aihe).toBe('object'); expect(m.kp).toBe('object'); expect(m.t.aiheesta).toBe(true);
     await sulje();
   }, 60000);
-  for (const [avain, nimi] of [['y_h1', 'Maestro'], ['y_h9', null], ['y_p1', '1v1-peli']]) for (const kentta of [true, false]) {
+  for (const [avain, nimi] of [['y_h1', null], ['y_h9', null], ['y_p1', '1v1-peli']]) for (const kentta of [true, false]) {
     it(avain + ' · lippu kentta ' + (kentta ? 'päällä (Kenttä)' : 'pois (vanha Tänään)') + ': päivän treeni on aiheen treeni; ei testidatan kehityskohdetta eikä lähdemerkintää', async () => {
       const { p, sulje } = await avaa(avain, kentta);
       const m = await p.evaluate(() => { const t = valitsePaivanHarjoite(_pelaaja, window.PANKKI, _paivaIso(), window._p7SeuraPankki || null, { jaksoEnsin: true }); return { t, teksti: document.body.innerText }; });
       expect(m.t.aiheesta).toBe(true);
       expect(m.teksti, 'treenin nimi näkyy').toContain(m.t.nimi);
       if (nimi) expect(m.t.nimi).toContain(nimi);
+      if (avain === 'y_h1') { expect(m.t.nimi).not.toMatch(/Maestro|Railgun|Shadowstep|Titan/); expect(m.teksti).not.toMatch(/(Maestro|Railgun|Shadowstep|Titan) [—–-] /); }   // KEHON TREENIT PR 1: profiilin nimi pois treenin otsikosta
       expect(m.teksti).not.toMatch(/\bjaksosta\b/i);   // seuran treenin merkintä; aiheen treenillä ei lähdettä pelaajalle
       await sulje();
     }, 60000);
