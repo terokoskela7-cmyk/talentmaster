@@ -156,7 +156,7 @@
 |---|---|
 | a | Älä tule ohitetuksi: viivytä, jos pallollisen tilanne on vakaa – riisto on mahdollisuus, ohittumattomuus velvollisuus |
 | b | Puolusta maalin ja vastustajan välissä ja ohjaa haluttuun suuntaan: suunnattu puolustus on joukkueen puolustusta |
-| c | Lähesty nopeasti, pysähdy ajoissa (~1 m): pienennä vastustajan aika ja tila – älä ohi omasta vauhdistasi |
+| c | Lähesty nopeasti, pysähdy ajoissa (~1 m): pienennä vastustajan aika ja tila – älä mene ohi omasta vauhdistasi |
 | d | Puolusta matalassa asennossa aktiivisilla jaloilla: reaktio lähtee asennosta |
 | e | Häiritse kontaktilla: kädet tuntevat, keho työntää sivuttain, jalat katkovat |
 | f | Puolusta seinäsyöttö tilaa suojaten: ensiaskeleet taakse ja katkaise juoksurata |

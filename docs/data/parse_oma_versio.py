@@ -472,9 +472,11 @@ function tmTtVaihe(p) {
     if (jm) ika = parseInt(jm[2], 10);
   }
   if (ika == null) return 'yhteispeli';
-  if (ika <= 9) return 'perus';        // §0a: ≤9 perus · 10–13 yhteispeli · 14 silta · ≥15 pelipaikka
+  if (ika <= 9) return 'perus';        // §0a: ≤9 perus · 10–13 yhteispeli · 14 silta/pelipaikka · ≥15 pelipaikka
   if (ika <= 13) return 'yhteispeli';
-  if (ika <= 14) return 'silta';
+  // I3a §C.3 — pelipaikkaportti joustavaksi: aikainen erikoistuja (pelipaikka asetettu) avaa pelipaikkavaiheen jo U14;
+  // ilman pelipaikkaa U14 = silta. U15+ = pelipaikka viimeistään (standardi). Ei kovaa katkaisua.
+  if (ika <= 14) return (p.tt_positio_aktiivinen || p.positio) ? 'pelipaikka' : 'silta';
   return 'pelipaikka';
 }
 
@@ -507,6 +509,25 @@ function tmTtHarjoitteet(avainTaiKoodi) {
   return Array.isArray(h) ? h : [h];
 }
 
+// I3a §E — harjoitesuodatus tägeillä/jalalla. Harjoitteille valinnaiset additiiviset kentät:
+//   `tagit:['placement'|'power'|'first-time'|'variety'…]` + `jalka:['dominoiva'|'heikompi'|'molemmat']`.
+// opts.tagit/opts.jalka → priorisoi osuvat harjoitteet; tägitön sisältö säilyy fallbackina (EI rikkoudu ilman tägejä).
+// Resolver (tm_kehityspolku) antaa Y-H9 + harjoite_tagit → harjoitevalinta kutsuu tätä. Sisällön tägitys = erillinen sisältötyö.
+function tmTtHarjoitteetSuodata(avainTaiKoodi, opts) {
+  opts = opts || {};
+  var kaikki = tmTtHarjoitteet(avainTaiKoodi);
+  if (!kaikki.length) return kaikki;
+  var tagit = (opts.tagit && opts.tagit.length) ? opts.tagit : null;
+  var jalka = opts.jalka || null;
+  if (!tagit && !jalka) return kaikki;
+  var osuu = kaikki.filter(function (h) {
+    var okTag = !tagit || (Array.isArray(h.tagit) && h.tagit.some(function (t) { return tagit.indexOf(t) >= 0; }));
+    var okJalka = !jalka || jalka === 'molemmat' || (Array.isArray(h.jalka) && (h.jalka.indexOf(jalka) >= 0 || h.jalka.indexOf('molemmat') >= 0));
+    return okTag && okJalka;
+  });
+  return osuu.length ? osuu : kaikki;   // ei tägitettyä osumaa → koko lista (graceful §E)
+}
+
 // tmTtPelaaja (Vaihe 4b §0b/§7.22): PELAAJATURVALLINEN konsepti — { otsikko, mika, miksi, cue, koe }.
 // EI KOSKAAN kriteerejä/KPI-listaa/tasolukuja pelaajapinnalle. cue = 1 kysymys; koe = 1 harjoitteen lyhyt nimi.
 function _ttKonseptipeliNimi(teksti) {
@@ -536,7 +557,7 @@ function tmTtPelaaja(avainTaiKoodi) {
     L.append("  TM_TT_YOUTH: TM_TT_YOUTH, TM_TT_FUNDAMENTIT: TM_TT_FUNDAMENTIT, TM_TT_JOUKKUE: TM_TT_JOUKKUE,")
     L.append("  TM_TT_HARJOITTEET: TM_TT_HARJOITTEET, TM_TT_KYTKENTA: TM_TT_KYTKENTA,")
     L.append("  tmTtNorm5: tmTtNorm5, tmTtVaihe: tmTtVaihe, tmTtItems: tmTtItems,")
-    L.append("  tmTtKysymykset: tmTtKysymykset, tmTtHarjoitteet: tmTtHarjoitteet, tmTtPelaaja: tmTtPelaaja")
+    L.append("  tmTtKysymykset: tmTtKysymykset, tmTtHarjoitteet: tmTtHarjoitteet, tmTtHarjoitteetSuodata: tmTtHarjoitteetSuodata, tmTtPelaaja: tmTtPelaaja")
     L.append("};")
     L.append("if (typeof module !== 'undefined' && module.exports) module.exports = TM_TT_API;")
     L.append("if (typeof window !== 'undefined') { for (var _k in TM_TT_API) { try { window[_k] = TM_TT_API[_k]; } catch (e) {} } }")
@@ -616,7 +637,7 @@ def main():
     if not xlsx:
         warn("Master_kokonaisuus.xlsx puuttuu → pelipaikkaharjoitteet tyhjät (youth-konseptipelit mukana). Aja uudelleen Excelin kanssa.")
     else:
-        excel_n = _liita_excel_harjoitteet(os.path.join(DATA, xlsx[0]), harjoitteet)
+        excel_n = _liita_excel_harjoitteet(os.path.join(DATA, xlsx[0]), harjoitteet, fund_koodit)
         # Youth-cue:t Excelin Kysymyspankki-välilehdeltä (§0b jaettu ymmärrys) → TM_TT_YOUTH.kysymykset
         ycue_n = _liita_excel_youth_cues(os.path.join(DATA, xlsx[0]), youth)
         if ycue_n < 14:
@@ -633,6 +654,83 @@ def main():
 
 # ── Excel-alias-silta (CB→T, FB→LP, MID→KK, AMID→KY, ST→KH, WI→LA, GK→MV). Vain jos openpyxl + tiedosto. ──
 EXCEL_ALIAS = {"CB": "T", "FB": "LP", "MID": "KK", "AMID": "KY", "ST": "KH", "WI": "LA", "GK": "MV"}
+
+
+# Excelin teemanumerointi (P1–P8) on vanhempi kuin OMA_VERSIO-tiedostojen → Excel-rivi liitetään teemaan TÄLLÄ taulukolla,
+# ei saman koodin perusteella. Avain = teeman koodi (OMA_VERSIO), arvo = [(Excel-koodi alias-sillan jälkeen,
+# odotettu Kehityskohde-teksti)] siinä järjestyksessä kuin rivit näytetään (ensimmäinen näkyy pelaajalle).
+# Odotettu teksti on turvalukko: jos Excelin rivi on muuttunut, parseri pysähtyy eikä kirjoita tiedostoa.
+# Koodit, joita taulukossa ei ole, pysyvät ennallaan. Youth-konseptipeleihin (Y-) ei kosketa.
+EXCEL_SIIRTO = {
+    "MV-P1": [("MV-P1", "Puolustustasapaino (syvyyssijainti)"), ("MV-P2", "Selustan puolustaminen (sweeper)")],
+    "MV-P2": [("MV-P3", "Pelin ohjaaminen")],
+    "MV-P3": [("MV-P4", "Maalinteon estäminen")],
+    "MV-P4": [("MV-P5", "Keskitysten hallinta")],
+    "MV-P5": [("MV-P6", "Jatkotilanteiden ennakointi")],
+    "LP-P5": [("LP-P6", "Keskityksen puolustaminen"), ("LP-P7", "Vaara-alueet"), ("LP-P5", "Rangaistusalueen vapauttaminen")],
+    "LP-P6": [("LP-P8", "Ennakointi")],
+    "T-P5": [("T-P6", "Keskityksen puolustaminen"), ("T-P7", "Vaara-alueet"), ("T-P5", "Boksin vapauttaminen")],
+    "T-P6": [("T-P8", "Ennakointi")],
+    "KK-P5": [("KK-P5", "Rangaistusalueen vapauttaminen & keskitykset"), ("KK-P7", "Puolustaminen vaara-alueilla")],
+    "KK-P6": [("KK-P8", "Ennakointi & tilanteenvaihto")],
+    "KY-P1": [("KY-P1", "Puolustustasapaino"), ("KY-P2", "Puolustettavan tunnistaminen")],
+    "KY-P2": [("KY-P3", "Tilan puolustaminen")],
+    "KY-P3": [("KY-P4", "Pallollisen puolustaminen & vastaprässi")],
+    "KY-P4": [("KY-P5", "Vastahyökkäyksiin valmistautuminen")],
+    "KY-P5": [("KY-P6", "Jatkotilanteiden ennakointi")],
+    "LA-P4": [("LA-P4", "Pallollisen puolustaminen & vastaprässi"), ("LA-P6", "Jatkotilanteiden ennakointi (puolustus)")],
+    "LA-H4": [("LA-H6", "Edun hyödyntäminen (1v1)")],
+    "LA-H5": [("LA-H4", "Laitapallot ja keskitykset")],
+    "LA-H6": [("LA-H5", "Hyökkääminen rangaistusalueella"), ("LA-H7", "Jatkotilanteet")],
+    "KH-P4": [("KH-P4", "Pallollisen puolustaminen & vastaprässi"), ("KH-P6", "Jatkotilanteiden ennakointi (puolustus)")],
+    "KH-H4": [("KH-H4", "Laitapallot ja keskitykset"), ("KH-H5", "Hyökkääminen rangaistusalueella")],
+    "KH-H5": [("KH-H6", "Edun hyödyntäminen"), ("KH-H7", "Jatkotilanteet")],
+}
+
+# Excel-rivit jotka jätetään pois: koodi → koodi jonka kanssa rivi on sanasta sanaan sama (tarkistetaan).
+EXCEL_POISTETTU = {"KK-P6": "KK-P5"}
+
+
+def _siirra_excel_harjoitteet(rivit, fundamenttikoodit):
+    """rivit = {Excel-koodi: [harjoite…]} (alias-sillan jälkeen). Palauttaa {teemakoodi: [harjoite…]}.
+    Pysähtyy (sys.exit) ennen kuin mitään kirjoitetaan, jos: odotettu teema ei täsmää, lähderiviä ei ole, rivi käytetään
+    kahdesti, kohdeteemaa ei ole, poistettu rivi ei ole identtinen, jäljelle jää teemaan kuulumaton rivi tai teema jää
+    ilman harjoitetta."""
+    kaytetty = set()
+    ulos = {}
+    for teema, lahteet in EXCEL_SIIRTO.items():
+        if teema not in fundamenttikoodit:
+            sys.exit("VIRHE: siirtotaulukon kohdeteemaa %s ei ole OMA_VERSIO-teemoissa" % teema)
+        lista = []
+        for src, odotettu in lahteet:
+            if src not in rivit:
+                sys.exit("VIRHE: Excelissä ei ole riviä %s (kohde %s)" % (src, teema))
+            if src in kaytetty:
+                sys.exit("VIRHE: Excel-rivi %s on taulukossa kahdesti" % src)
+            kaytetty.add(src)
+            for h in rivit[src]:
+                if h["teema"] != odotettu:
+                    sys.exit("VIRHE: Excel-rivin %s teema on %r, taulukko odottaa %r — Excel muuttunut? Ei kirjoiteta." % (src, h["teema"], odotettu))
+                lista.append(h)
+        ulos[teema] = lista
+    for poistettu, vastine in EXCEL_POISTETTU.items():
+        if poistettu not in rivit or vastine not in rivit or rivit[poistettu] != rivit[vastine]:
+            sys.exit("VIRHE: poistettava Excel-rivi %s ei ole identtinen rivin %s kanssa" % (poistettu, vastine))
+        if poistettu in kaytetty:
+            sys.exit("VIRHE: poistettu rivi %s on myös taulukossa" % poistettu)
+        kaytetty.add(poistettu)
+    for koodi, lista in rivit.items():
+        if koodi in kaytetty:
+            continue
+        if koodi in ulos:
+            sys.exit("VIRHE: Excel-rivi %s osuu teemaan jonka taulukko on jo täyttänyt" % koodi)
+        if koodi not in fundamenttikoodit:
+            sys.exit("VIRHE: Excel-rivi %s ei kuulu mihinkään teemaan (lisää siirtotaulukkoon)" % koodi)
+        ulos[koodi] = lista
+    puuttuu = sorted(k for k in fundamenttikoodit if not ulos.get(k))
+    if puuttuu:
+        sys.exit("VIRHE: teemoilta puuttuu harjoite: %s" % ", ".join(puuttuu))
+    return ulos
 
 
 def _liita_excel_youth_cues(path, youth):
@@ -670,11 +768,11 @@ def _liita_excel_youth_cues(path, youth):
     return n
 
 
-def _liita_excel_harjoitteet(path, harjoitteet):
+def _liita_excel_harjoitteet(path, harjoitteet, fundamenttikoodit):
     """Harjoitepankki-välilehti: sarakkeet Koodi | Pelipaikka | Kehityskohde(teema) | Painopisteet.
     Alias-silta CB→T… → TM_TT_HARJOITTEET[suomalaiskoodi] = {pelipaikka, teema, painopisteet} (DATAMALLI §3).
-    HUOM (§0a-reconciliation): Excel-teemanumerointi (P1–P8) eroaa OMA_VERSIO:sta (P1–P6) → osa aliaskoodeista
-    (esim. T-P7/T-P8) ei vastaa fundamenttiteemaa; ne säilyvät superset-avaimina (tmTtHarjoitteet löytää koodilla)."""
+    Excelin teemanumerointi (P1–P8) on vanhempi kuin OMA_VERSIO:n → rivit liitetään teemoihin EXCEL_SIIRTO-taulukolla
+    (_siirra_excel_harjoitteet). Ylimääräisiä avaimia ei jää: jokainen rivi kuuluu teemaan tai pysäyttää ajon."""
     try:
         import openpyxl  # type: ignore
     except ImportError:
@@ -686,6 +784,7 @@ def _liita_excel_harjoitteet(path, harjoitteet):
         warn("Excelin luku epäonnistui: %s" % e)
         return 0
     n = 0
+    rivit = {}
     for ws in wb.worksheets:
         if "harjoitepankki" not in ws.title.lower().replace(" ", ""):
             continue
@@ -699,15 +798,14 @@ def _liita_excel_harjoitteet(path, harjoitteet):
             pelipaikka = ("" if len(cols) < 2 or cols[1] is None else str(cols[1])).strip()
             teema = ("" if len(cols) < 3 or cols[2] is None else str(cols[2])).strip()
             painopisteet = ("" if len(cols) < 4 or cols[3] is None else str(cols[3])).strip()
-            harjoitteet.setdefault(koodi, [])
-            if not isinstance(harjoitteet[koodi], list):
-                harjoitteet[koodi] = [harjoitteet[koodi]]
-            harjoitteet[koodi].append({
+            rivit.setdefault(koodi, []).append({
                 "pelipaikka": pelipaikka, "teema": teema,
                 "painopisteet": re.sub(r"\s+", " ", painopisteet),
             })
             n += 1
     wb.close()
+    for teema, lista in _siirra_excel_harjoitteet(rivit, fundamenttikoodit).items():
+        harjoitteet[teema] = lista
     return n
 
 

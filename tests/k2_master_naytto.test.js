@@ -1,3 +1,4 @@
+/* K2-baseline päivitetty pelipaikkaharjoitteet oikeisiin teemoihin -PR:ssä: vain "rikas"-pelaajan _mMitaOsattavaHTML:n harjoiteteksti muuttui (harjoite on nyt oikeassa teemassa). */
 /* K2: Masterin Näyttö (V4b-1) täsmälleen ennallaan kun lohkot siirrettiin libiin (lib/tm_naytto_lohkot.js).
    Baseline (tests/fixtures/k2_master_naytto_baseline.json) on luotu VANHASTA koodista (origin/main 8018dc97, ennen siirtoa) samalla kellolla ja TZ:llä: TM_SIVU_JUURI=<vanha kopio> node tests/helpers/master_naytto.mjs. */
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
