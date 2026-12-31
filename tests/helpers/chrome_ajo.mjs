@@ -29,10 +29,11 @@ export async function kaynnistaSelain() {
 
 /* Avaa sivun ja odottaa valmiusehtoa. kohde: { html } (kirjoitetaan tmp-tiedostoon) tai { tiedosto } (absoluuttinen polku).
    Palauttaa { p, virheet, sulje }. virheet = sivun kaatumiset (pageerror) diagnostiikkaa varten. */
-export async function avaaSivu(selain, kohde, { viewport = { width: 800, height: 600 }, odota, aikaraja = 20000 } = {}) {
+export async function avaaSivu(selain, kohde, { viewport = { width: 800, height: 600 }, odota, aikaraja = 20000, alkuScript = null } = {}) {   // alkuScript: ajetaan ennen sivun skriptejä (localStorage-esitäyttö, navigator-ylikirjoitus); kohde.haku: URL:n lisäosa (?a=b)
   const sk = await selain.newContext({ viewport }), p = await sk.newPage(), virheet = [];
   let hak = null;
   p.on('pageerror', (e) => virheet.push(e.message));
+  if (alkuScript) await p.addInitScript(alkuScript);
   await p.route(/^https?:\/\//, (r) => {
     const u = r.request().url();
     if (/gstatic\.com\/firebasejs\/.*firebase-app-compat\.js/.test(u)) return r.fulfill({ contentType: 'application/javascript', body: FIREBASE_TYNKA });
@@ -43,6 +44,7 @@ export async function avaaSivu(selain, kohde, { viewport = { width: 800, height:
   await asennaEsmReitti(p, FIREBASE_TYNKA);   // M1.5: vendor/firebase/<v>/*.js (modulaarinen reitti) → sama salliva tynkä
   let url = kohde.tiedosto ? pathToFileURL(kohde.tiedosto).href : null;
   if (kohde.html != null) { hak = mkdtempSync(join(tmpdir(), 'tm-chrome-ajo-')); const f = join(hak, 'sivu.html'); writeFileSync(f, kohde.html); url = pathToFileURL(f).href; }
+  if (url && kohde.haku) url += kohde.haku;
   const sulje = async () => { await sk.close().catch(() => {}); if (hak) rmSync(hak, { recursive: true, force: true }); };
   try {
     await p.goto(url, { waitUntil: 'load', timeout: aikaraja });
