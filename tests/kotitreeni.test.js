@@ -8,6 +8,7 @@ const muotoDokki = (h, id) => (id === 'kevyt' ? h.kevyt : (h.kasvu_muodot || [])
 const bio = (koodi, pvm, lisa) => ({ biologinenIka_viimeisin: Object.assign({ phv_tila_koodi: koodi, mittauspaiva: pvm }, lisa || {}) });
 const P = (sv, sp, lisa) => Object.assign({ syntymaVuosi: sv, sukupuoli: sp || 'M' }, lisa || {});
 // 2027-01-06 on keskiviikko; viikko 2027-01-04 (ma) … 2027-01-10 (su)
+const JJ = (fy, lisa) => Object.assign({ fy: fy, alku: '2026-12-07', kesto_vk: 40 }, lisa);   // voimassa 2026-12-07 … 2027-09-12
 const C = (lisa) => Object.assign({ pvm: '2027-01-06', pelaaja: P(2013), jaksot: [], kalenteri: null, toinenLaji: null, lepo: [], tehdyt: [], kausiAlku: '2026-08-03' }, lisa || {});
 
 describe('ikäryhmä', () => {
@@ -26,7 +27,7 @@ describe('kertaa viikossa — taulukon kaikki yhdeksän ruutua (1.2 a)', () => {
   const sv = { '8-12': 2015, '13-15': 2013, '16-19': 2010 };   // vuonna 2027: 12, 14, 17
   const harj = (n) => Array.from({ length: n }, (_, i) => ({ tyyppi: 'harjoitus', pvm: '2027-01-0' + (4 + (i % 7)) }));
   const odotus = { 'ei teemaa': { '8-12': 2, '13-15': 3, '16-19': 3 }, 'fyysinen teema': { '8-12': 2, '13-15': 1, '16-19': 2 }, 'yli 4 harjoitusta': { '8-12': 1, '13-15': 1, '16-19': 1 }, 'toinen laji': { '8-12': 1, '13-15': 1, '16-19': 1 } };
-  const tilanteet = { 'ei teemaa': {}, 'fyysinen teema': { jaksot: [{ fy: 'fy_ketteryys' }] }, 'yli 4 harjoitusta': { kalenteri: harj(5) }, 'toinen laji': { toinenLaji: true } };
+  const tilanteet = { 'ei teemaa': {}, 'fyysinen teema': { jaksot: [JJ('fy_ketteryys')] }, 'yli 4 harjoitusta': { kalenteri: harj(5) }, 'toinen laji': { toinenLaji: true } };
   Object.keys(odotus).forEach((t) => Object.keys(sv).forEach((r) => it(t + ' · ' + r, () => { expect(K.tmKtKertoja(C(Object.assign({ pelaaja: P(sv[r]) }, tilanteet[t]))).n).toBe(odotus[t][r]); })));
   it('tasan 4 harjoitusta ei vielä täytä kolmatta riviä; tieto puuttuu (kalenteri null, toinenLaji null) → riviä ei käytetä', () => {
     expect(K.tmKtKertoja(C({ pelaaja: P(2013), kalenteri: harj(4) })).n).toBe(3); expect(K.tmKtKertoja(C({ pelaaja: P(2013), kalenteri: null, toinenLaji: null })).rivit).toEqual([0]);
@@ -36,11 +37,11 @@ describe('kertaa viikossa — taulukon kaikki yhdeksän ruutua (1.2 a)', () => {
     expect(K.tmKtKertoja(C({ pelaaja: P(2013), kalenteri: kal })).rivit).toEqual([0]);
   });
   it('usea rivi täyttyy tai kaksi joukkuetta → pienin luku', () => {
-    expect(K.tmKtKertoja(C({ pelaaja: P(2013), jaksot: [{ fy: null }, { fy: 'fy_nopeus' }] })).n).toBe(1);
-    expect(K.tmKtKertoja(C({ pelaaja: P(2013), jaksot: [{ fy: 'fy_nopeus' }], toinenLaji: true })).n).toBe(1);
-    expect(K.tmKtKertoja(C({ pelaaja: P(2010), jaksot: [{ fy: null }, { fy: 'fy_nopeus' }] })).n).toBe(2);
+    expect(K.tmKtKertoja(C({ pelaaja: P(2013), jaksot: [JJ(null), JJ('fy_nopeus')] })).n).toBe(1);
+    expect(K.tmKtKertoja(C({ pelaaja: P(2013), jaksot: [JJ('fy_nopeus')], toinenLaji: true })).n).toBe(1);
+    expect(K.tmKtKertoja(C({ pelaaja: P(2010), jaksot: [JJ(null), JJ('fy_nopeus')] })).n).toBe(2);
   });
-  it('vanha jaksokopio ilman fy-avainta = ei teemaa', () => { expect(K.tmKtKertoja(C({ pelaaja: P(2013), jaksot: [{ jid: 'j', alku: '2026-12-01' }] })).n).toBe(3); });
+  it('vanha jaksokopio ilman fy-avainta = ei teemaa', () => { expect(K.tmKtKertoja(C({ pelaaja: P(2013), jaksot: [{ jid: 'j', alku: '2026-12-01', kesto_vk: 40 }] })).n).toBe(3); });
 });
 
 describe('päivät (1.2 b)', () => {
@@ -174,8 +175,8 @@ describe('paluu 6 viikkoa (1.2 g)', () => {
 describe('teema (1.2 c)', () => {
   const heikko = (osat, tasot) => ({ tila: 'kehityskohde', osat, tasot: tasot || {} });
   it('jakson fyysinen teema ensin; fy_kestavyys → liikehallinta (kohta 4, ohittaa testatun)', () => {
-    expect(K.tmKtTeema(C({ jaksot: [{ fy: 'fy_ketteryys' }] }))).toBe('fy_ketteryys');
-    expect(K.tmKtTeema(C({ jaksot: [{ fy: 'fy_kestavyys' }], fyysinen: heikko(['voima']), pelaaja: P(2010, 'M', bio('POST', '2026-01-01')) }))).toBe('fy_liikehallinta');
+    expect(K.tmKtTeema(C({ jaksot: [JJ('fy_ketteryys')] }))).toBe('fy_ketteryys');
+    expect(K.tmKtTeema(C({ jaksot: [JJ('fy_kestavyys')], fyysinen: heikko(['voima']), pelaaja: P(2010, 'M', bio('POST', '2026-01-01')) }))).toBe('fy_liikehallinta');
   });
   it('ei jakson teemaa → heikoin testattu (jos §28-vahti ei estä); muuten liikehallinta', () => {
     const post = P(2010, 'M', bio('POST', '2026-06-01')), pre = P(2014, 'M', bio('PRE', '2026-12-01'));
@@ -193,35 +194,35 @@ describe('treenin sisältö (1.2 d–e)', () => {
   const KE = ['2027-01-06', '2027-01-13', '2027-01-20', '2027-01-27', '2027-02-03', '2027-02-10'];
   const rakenne = (t) => t.harjoitteet.map((x) => D.harjoitteet.find((h) => h.id === x.id).teema === 'perusta' ? 'P' : 'T').join('');
   it('rajahtavyys 2 + 1 · ketteryys 1 + 1 · liikehallinta 2 + 2 · nopeus 1 + 1 (reaktiolähtö) tai 1 + 2 (seinädrilli); teema ensin, perusta lopuksi', () => {
-    expect(rakenne(treeni({ jaksot: [{ fy: 'fy_rajahtavyys', alku: '2026-12-07', kesto_vk: 6 }] }))).toBe('TTP');
-    expect(rakenne(treeni({ jaksot: [{ fy: 'fy_ketteryys', alku: '2026-12-07', kesto_vk: 6 }] }))).toBe('TP');
-    expect(rakenne(treeni({ jaksot: [{ fy: 'fy_liikehallinta', alku: '2026-12-07', kesto_vk: 6 }] }))).toBe('TTPP');
-    const nop = KE.slice(0, 3).map((pvm) => treeni({ pvm, jaksot: [{ fy: 'fy_nopeus', alku: '2026-12-07', kesto_vk: 6 }] }));
+    expect(rakenne(treeni({ jaksot: [JJ('fy_rajahtavyys')] }))).toBe('TTP');
+    expect(rakenne(treeni({ jaksot: [JJ('fy_ketteryys')] }))).toBe('TP');
+    expect(rakenne(treeni({ jaksot: [JJ('fy_liikehallinta')] }))).toBe('TTPP');
+    const nop = KE.slice(0, 3).map((pvm) => treeni({ pvm, jaksot: [JJ('fy_nopeus')] }));
     nop.forEach((t) => expect(['TP', 'TPP']).toContain(rakenne(t)));
     expect(new Set(nop.map((t) => t.harjoitteet[0].id)).size).toBe(2);   // vuorottelee reaktiolähdön ja seinädrillin välillä
     nop.forEach((t) => { const reakt = /reaktiolahto$/.test(t.harjoitteet[0].id); expect(rakenne(t)).toBe(reakt ? 'TP' : 'TPP'); });
   });
   it('ketteryys 13–19: sivuhyppely ja laskeutuminen eivät koskaan samana päivänä ja vuorottelevat; 8–12: yksi', () => {
-    const ids = KE.map((pvm) => treeni({ pvm, jaksot: [{ fy: 'fy_ketteryys' }] }).harjoitteet.filter((x) => x.rooli === 'teema').map((x) => x.id));
+    const ids = KE.map((pvm) => treeni({ pvm, jaksot: [JJ('fy_ketteryys')] }).harjoitteet.filter((x) => x.rooli === 'teema').map((x) => x.id));
     ids.forEach((a) => expect(a).toHaveLength(1)); expect(new Set(ids.map((a) => a[0]))).toEqual(new Set(['k13_sivuhyppely', 'k13_laskeutuminen']));
-    const lapsi = K.tmKtTreeni(C({ pelaaja: P(2015), pvm: '2027-01-05', jaksot: [{ fy: 'fy_ketteryys' }] })).tanaan; expect(lapsi.harjoitteet.filter((x) => x.rooli === 'teema').map((x) => x.id)).toEqual(['k8_sivuhyppely']);
+    const lapsi = K.tmKtTreeni(C({ pelaaja: P(2015), pvm: '2027-01-05', jaksot: [JJ('fy_ketteryys')] })).tanaan; expect(lapsi.harjoitteet.filter((x) => x.rooli === 'teema').map((x) => x.id)).toEqual(['k8_sivuhyppely']);
   });
   it('kesto 10 min; lämmittely mukana, jos jossain harjoitteessa lammittely true', () => {
-    const t = treeni({ jaksot: [{ fy: 'fy_rajahtavyys' }] }); expect(t.kesto_min).toBe(10); expect(t.lammittely).toBe(t.harjoitteet.some((x) => H(x.id).lammittely));
-    expect(treeni({ jaksot: [{ fy: 'fy_liikehallinta' }] }).lammittely).toBe(false);
+    const t = treeni({ jaksot: [JJ('fy_rajahtavyys')] }); expect(t.kesto_min).toBe(10); expect(t.lammittely).toBe(t.harjoitteet.some((x) => H(x.id).lammittely));
+    expect(treeni({ jaksot: [JJ('fy_liikehallinta')] }).lammittely).toBe(false);
   });
   it('perustan parit: 8–12 v vaihtuu 4 viikon välein, kolme paria kiertää; 13–19 sama pari koko jakson, vaihtuu jaksoittain; ei jaksoa → 6 viikon välein kauden alusta', () => {
-    const peruste = (c) => K.tmKtTreeni(C(Object.assign({ pelaaja: POSTP, jaksot: [{ fy: 'fy_liikehallinta' }] }, c))).tanaan.harjoitteet.filter((x) => x.rooli === 'perusta').map((x) => x.id).sort().join('+');
+    const peruste = (c) => K.tmKtTreeni(C(Object.assign({ pelaaja: POSTP, jaksot: [JJ('fy_liikehallinta')] }, c))).tanaan.harjoitteet.filter((x) => x.rooli === 'perusta').map((x) => x.id).sort().join('+');
     const lapsi = (pvm) => peruste({ pvm, pelaaja: P(2015), kalenteri: null, tehdyt: [] });   // 11 v: 2 kertaa viikossa (ti/to) → tiistait
     // keskiviikot 4 vk välein: kolme eri paria, sama pari 4 vk
     const viikot = Array.from({ length: 12 }, (_, i) => { const d = new Date(Date.UTC(2026, 7, 4 + 7 * i)); return d.toISOString().slice(0, 10); });
     const parit = viikot.map(lapsi); expect(new Set(parit).size).toBe(3); for (let b = 0; b < 12; b += 4) expect(new Set(parit.slice(b, b + 4)).size).toBe(1);
     const jakso = (alku) => peruste({ jaksot: [{ fy: 'fy_liikehallinta', alku, kesto_vk: 6 }] });
-    expect(jakso('2026-12-07')).toBe(jakso('2026-12-07')); expect(jakso('2026-12-07')).not.toBe(jakso('2027-01-18'));
+    expect(jakso('2026-12-07')).toBe(jakso('2026-12-07')); expect(jakso('2026-12-07')).not.toBe(jakso('2026-11-30'));   // kaksi voimassa olevaa jaksoa, eri pari
     const ilmanJaksoa = (pvm) => peruste({ pvm, jaksot: [] }); expect(ilmanJaksoa('2026-09-09')).toBe(ilmanJaksoa('2026-09-02')); expect(ilmanJaksoa('2026-09-09')).not.toBe(ilmanJaksoa('2026-10-14'));
   });
   it('vain yksi perusta mahtuu → parin liikkeet vuorottelevat kerrasta toiseen', () => {
-    const p = (pvm) => K.tmKtTreeni(C({ pvm, pelaaja: POSTP, jaksot: [{ fy: 'fy_ketteryys', alku: '2026-12-07', kesto_vk: 6 }] })).tanaan.harjoitteet.filter((x) => x.rooli === 'perusta').map((x) => x.id);
+    const p = (pvm) => K.tmKtTreeni(C({ pvm, pelaaja: POSTP, jaksot: [JJ('fy_ketteryys')] })).tanaan.harjoitteet.filter((x) => x.rooli === 'perusta').map((x) => x.id);
     const a = KE.map((pvm) => p(pvm)); a.forEach((x) => expect(x).toHaveLength(1)); expect(new Set(a.map((x) => x[0])).size).toBe(2);
   });
   it('ei treenipäivä → ei riviä; tehty-lippu näkyy; pelaaja alle 8 v → ei riviä', () => {
@@ -229,11 +230,11 @@ describe('treenin sisältö (1.2 d–e)', () => {
     expect(K.tmKtTreeni(C({ pelaaja: P(2021) }))).toEqual({ viikko: null, tanaan: null });
   });
   it('determinismi: sama syöte → sama tulos; syötettä ei muuteta', () => {
-    const c = C({ pelaaja: P(2013, 'M', bio('PH', '2027-01-01')), jaksot: [{ fy: 'fy_nopeus', alku: '2026-12-07', kesto_vk: 6 }], kalenteri: [{ tyyppi: 'harjoitus', pvm: '2027-01-05' }] }), kopio = JSON.stringify(c);
+    const c = C({ pelaaja: P(2013, 'M', bio('PH', '2027-01-01')), jaksot: [JJ('fy_nopeus')], kalenteri: [{ tyyppi: 'harjoitus', pvm: '2027-01-05' }] }), kopio = JSON.stringify(c);
     expect(JSON.stringify(K.tmKtTreeni(c))).toBe(JSON.stringify(K.tmKtTreeni(c))); expect(JSON.stringify(c)).toBe(kopio);
   });
   it('kaksi joukkuetta: teema ensimmäisestä fyysisestä jaksosta, määrä pienin; kaikki teksit sekä fi että sv mukana', () => {
-    const t = K.tmKtTreeni(C({ pelaaja: POSTP, jaksot: [{ fy: null }, { fy: 'fy_rajahtavyys', alku: '2026-12-07', kesto_vk: 6 }] })); expect(t.viikko.kertoja).toBe(1);
+    const t = K.tmKtTreeni(C({ pelaaja: POSTP, jaksot: [JJ(null), JJ('fy_rajahtavyys')] })); expect(t.viikko.kertoja).toBe(1);
     t.tanaan.harjoitteet.forEach((x) => { expect(Object.keys(x.teksti)).toEqual(['fi', 'sv']); expect(x.teksti.fi.nimi).toBeTruthy(); expect(x.teksti.sv.nimi).toBeTruthy(); expect(JSON.stringify(x.teksti)).not.toMatch(/\{n\}/); });
   });
 });
@@ -276,7 +277,74 @@ describe('eteneminen (1.2 h)', () => {
     a = K.tmKtVastaus(kh, { kasvu: 'kasvu3', hall: 1 }, 'hallitusti', r); expect(a.tarjoa).toEqual({ tyyppi: 'huippu' });
     expect(K.tmKtVastaus(H('k8_hyppynaru'), { muoto: 'helpompi', hall: 1 }, 'hallitusti', { rajoitettu: false, paluuViikko: 1 }).tarjoa).toBeNull();   // viikot 1–2 → rajattu helpompaan
   });
+  it('hall rajataan 0–2: yli menevä, negatiivinen ja epäluku normalisoidaan; laskuri ei kasva kahta suuremmaksi', () => {
+    expect(K.tmKtVastaus(lanti, { muoto: 'perus', hall: 7 }, 'ohita', g).tila.hall).toBe(2); expect(K.tmKtVastaus(lanti, { muoto: 'perus', hall: -3 }, 'ohita', g).tila.hall).toBe(0); expect(K.tmKtVastaus(lanti, { muoto: 'perus', hall: 'x' }, 'ohita', g).tila.hall).toBe(0);
+    let st = { muoto: 'perus', hall: 0 }; for (let i = 0; i < 6; i++) { st = K.tmKtVastaus(lanti, st, 'hallitusti', g).tila; expect(st.hall).toBeLessThanOrEqual(2); } expect(st.hall).toBe(2);
+    expect(K.tmKtKokeilen(lanti, { hall: 9 }, { tyyppi: 'muoto', muoto: 'vaikeampi' }, g).hall).toBe(0); expect(K.tmKtJatkan({ hall: 9 }).hall).toBe(0);
+  });
   it('tmKtVastaus ei muuta annettua tilaa; tuntematon vastaus ei tee mitään', () => {
-    const s = Object.freeze({ muoto: 'perus', hall: 1 }); expect(() => K.tmKtVastaus(lanti, s, 'hallitusti', g)).not.toThrow(); expect(K.tmKtVastaus(lanti, s, 'xyz', g).tila).toBe(s);
+    const s = Object.freeze({ muoto: 'perus', hall: 1 }); expect(() => K.tmKtVastaus(lanti, s, 'hallitusti', g)).not.toThrow(); expect(K.tmKtVastaus(lanti, s, 'xyz', g).tila).toEqual(s);
+  });
+});
+
+describe('jakso on voimassa vain aikanaan (luku 8): alku <= päivä < alku + kesto_vk viikkoa', () => {
+  // jakso alkaa ma 2026-12-07, kesto 2 vk → viimeinen voimassa oleva päivä su 2026-12-20; 2026-12-21 ei enää
+  const J2 = (fy, lisa) => Object.assign({ fy: fy, alku: '2026-12-07', kesto_vk: 2 }, lisa);
+  const POSTP = P(2013, 'M', bio('POST', '2025-06-01'));
+  const kerr = (pvm, jaksot) => K.tmKtKertoja(C({ pvm, pelaaja: POSTP, jaksot })).n;   // teema → 1 (13–15 v), ei teemaa → 3
+  it('ensimmäinen päivä, viimeinen päivä, päivä ennen ja päivä jälkeen — kertamäärä', () => {
+    expect([kerr('2026-12-06', [J2('fy_nopeus')]), kerr('2026-12-07', [J2('fy_nopeus')]), kerr('2026-12-20', [J2('fy_nopeus')]), kerr('2026-12-21', [J2('fy_nopeus')])]).toEqual([3, 1, 1, 3]);
+  });
+  it('ensimmäinen päivä, viimeinen päivä, päivä ennen ja päivä jälkeen — teema', () => {
+    const teema = (pvm) => K.tmKtTeema(C({ pvm, pelaaja: POSTP, jaksot: [J2('fy_ketteryys')] }));
+    expect([teema('2026-12-06'), teema('2026-12-07'), teema('2026-12-20'), teema('2026-12-21')]).toEqual(['fy_liikehallinta', 'fy_ketteryys', 'fy_ketteryys', 'fy_liikehallinta']);
+  });
+  it('ensimmäinen päivä, viimeinen päivä, päivä ennen ja päivä jälkeen — pari (13–19 v: jakson mukaan; ilman voimassa olevaa jaksoa 6 vk kauden alusta)', () => {
+    const pari = (pvm, jaksot) => { const t = K.tmKtTreeni(C({ pvm, pelaaja: POSTP, jaksot, kausiAlku: '2026-08-03', tehdyt: [] })).tanaan; return t.harjoitteet.filter((x) => x.rooli === 'perusta').map((x) => x.id).sort().join('+'); };
+    const jakso = (alku, kesto) => [{ fy: 'fy_liikehallinta', alku, kesto_vk: kesto }], ilman = (pvm) => pari(pvm, []);   // kaikki pvm ovat keskiviikkoja
+    // jakso 2026-12-09 (ke) kesto 3 vk → voimassa 12-09 … 12-29 (viimeinen päivä = tiistai); pari = jakson mukaan (idx 0), ilman jaksoa idx 1
+    expect(ilman('2026-12-09')).not.toBe(pari('2026-12-09', jakso('2026-12-09', 3)));   // ensimmäinen päivä: jakso voimassa
+    // jakso 2026-12-03 (to) kesto 2 vk → voimassa 12-03 … 12-16 (ke) → viimeinen päivä
+    expect(ilman('2026-12-16')).not.toBe(pari('2026-12-16', jakso('2026-12-03', 2)));  // viimeinen päivä: jakso voimassa
+    expect(pari('2026-12-23', jakso('2026-12-03', 2))).toBe(ilman('2026-12-23'));       // päivä jälkeen: päättynyt = ei jaksoa
+    expect(pari('2026-12-09', jakso('2026-12-10', 3))).toBe(ilman('2026-12-09'));       // päivä ennen: tuleva = ei jaksoa
+  });
+  it('kaksi joukkuetta, joista toisen jakso on päättynyt: päättynyt ei vaikuta teemaan eikä kertamäärään', () => {
+    const paattynyt = { fy: 'fy_nopeus', alku: '2026-10-05', kesto_vk: 6 }, voimassa = J2('fy_ketteryys');   // päättynyt 2026-11-15
+    expect(K.tmKtTeema(C({ pvm: '2026-12-09', pelaaja: POSTP, jaksot: [paattynyt, voimassa] }))).toBe('fy_ketteryys');
+    expect(K.tmKtTeema(C({ pvm: '2026-12-09', pelaaja: POSTP, jaksot: [voimassa, paattynyt] }))).toBe('fy_ketteryys');
+    expect(kerr('2026-12-09', [paattynyt, J2(null)])).toBe(3);   // päättyneellä oli teema, voimassa olevalla ei → rivi 1
+    expect(kerr('2026-12-09', [paattynyt])).toBe(3); expect(K.tmKtTeema(C({ pvm: '2026-12-09', pelaaja: POSTP, jaksot: [paattynyt] }))).toBe('fy_liikehallinta');
+    expect(kerr('2026-12-09', [paattynyt, voimassa])).toBe(1);
+  });
+  it('vasta tuleva jakso ei vaikuta; vajaa jakso (alku tai kesto_vk puuttuu, virheellinen, 0) = ei käytetä', () => {
+    expect(kerr('2026-12-06', [J2('fy_nopeus')])).toBe(3);
+    [{ fy: 'fy_nopeus', kesto_vk: 6 }, { fy: 'fy_nopeus', alku: '2026-12-07' }, { fy: 'fy_nopeus', alku: 'huomenna', kesto_vk: 6 }, { fy: 'fy_nopeus', alku: '2026-12-07', kesto_vk: 0 }, { fy: 'fy_nopeus', alku: '2026-12-07', kesto_vk: 'x' }, null].forEach((j) => {
+      expect(kerr('2026-12-09', [j]), JSON.stringify(j)).toBe(3); expect(K.tmKtTeema(C({ pvm: '2026-12-09', pelaaja: POSTP, jaksot: [j] }))).toBe('fy_liikehallinta');
+    });
+  });
+});
+
+describe('sunnuntai ja maanantai ovat peräkkäisiä päiviä (luku 8)', () => {
+  const pv = (c, n) => K.tmKtPaivat(c, n).map((d) => d.pvm);
+  it('sunnuntaina tehty kehon treeni estää maanantain (oletuspäivät: ma pois, ke ja pe jäävät)', () => {
+    // viikko 2027-01-04 (ma) … 2027-01-10 (su); edellinen su = 2027-01-03
+    expect(pv(C({ pvm: '2027-01-06', tehdyt: [] }), 3)).toEqual(['2027-01-04', '2027-01-06', '2027-01-08']);
+    expect(pv(C({ pvm: '2027-01-06', tehdyt: ['2027-01-03'] }), 3)).toEqual(['2027-01-06', '2027-01-08']);
+  });
+  it('kalenterin kanssa: maanantai pois ja seuraava vapaa päivä valitaan; su ei lasketa tämän viikon tehdyiksi', () => {
+    const p = K.tmKtPaivat(C({ pvm: '2027-01-06', tehdyt: ['2027-01-03'], kalenteri: [] }), 3);
+    expect(p.map((d) => d.pvm)).not.toContain('2027-01-04'); expect(p.every((d) => !d.tehty)).toBe(true); expect(p.length).toBe(3);
+  });
+  it('vuoden vaihde: su 31.12.2028 → ma 1.1.2029 ei treeniä; ilman sunnuntaitreeniä on', () => {
+    const c = (tehdyt) => C({ pvm: '2029-01-03', pelaaja: P(2015), tehdyt, kausiAlku: '2028-08-07' });   // 14 v 2029, 13 v 2028
+    expect(pv(c(['2028-12-31']), 3)).not.toContain('2029-01-01'); expect(pv(c([]), 3)).toContain('2029-01-01');
+    expect(K.tmKtTreeni(c(['2028-12-31'])).tanaan.pvm).toBe('2029-01-03');   // ke edelleen treenipäivä
+  });
+  it('kaksi sunnuntaita peräkkäin: tehty sunnuntai estää vain seuraavan maanantain, ei ti–la', () => {
+    const p = pv(C({ pvm: '2027-01-06', tehdyt: ['2027-01-03'] }), 2); expect(p).toEqual(['2027-01-05', '2027-01-07']);   // 2 kertaa: ti, to — su ei vaikuta
+  });
+  it('maanantaina tehty treeni ei estä edellistä sunnuntaita eikä muuta tämän viikon suunnitelmaa taaksepäin', () => {
+    const t = K.tmKtPaivat(C({ pvm: '2027-01-06', tehdyt: ['2027-01-04'] }), 3); expect(t.find((d) => d.pvm === '2027-01-04').tehty).toBe(true); expect(t.map((d) => d.pvm)).not.toContain('2027-01-05');
   });
 });
