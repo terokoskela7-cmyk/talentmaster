@@ -74,7 +74,11 @@ describe('2 · siirtotaulukon 23 teemaa oikeassa järjestyksessä; loput 56 enna
   });
 });
 
-describe('3 · parseri pysähtyy väärään odotettuun teemaan eikä kirjoita tiedostoa', () => {
+// Parseri lukee Excelin openpyxl:llä; ilman sitä se vain varoittaa eikä liitä harjoitteita (CI-ajossa kirjastoa ei ole).
+let OPENPYXL = true;
+try { execFileSync('python3', ['-I', '-c', 'import openpyxl'], { stdio: 'pipe' }); } catch (e) { OPENPYXL = false; }
+
+describe.skipIf(!OPENPYXL)('3 · parseri pysähtyy väärään odotettuun teemaan eikä kirjoita tiedostoa', () => {
   const aja = (koodi) => {
     const tmp = join(mkdtempSync(join(tmpdir(), 'ttp-')), 'ulos.js');
     let virhe = null;
