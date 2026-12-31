@@ -10,7 +10,7 @@ Periaate (§15/§30): md = LÄHDE, lib = TOTUUS KOODISSA. Ei kovakoodattua curri
 kaikki rivi-/regexpohjaisesti md:stä. Idempotentti; aja uudelleen kun curriculum päivittyy.
 
 Rakenne:  TM_TT_PELIPAIKAT · TM_TT_PELIMUODOT · TM_TT_ASTEIKKO (1–3, EI 1/3/5, §0a) ·
-          TM_TT_YOUTH (14) · TM_TT_FUNDAMENTIT (7 pelipaikkaa) · TM_TT_JOUKKUE (16) ·
+          TM_TT_YOUTH (14) · TM_TT_FUNDAMENTIT (7 pelipaikkaa) · TM_TT_JOUKKUE (17) ·
           TM_TT_HARJOITTEET · TM_TT_KYTKENTA · apurit tmTtItems/tmTtVaihe/tmTtKysymykset/
           tmTtHarjoitteet/tmTtNorm5.  Kieli suomi (§0c). Suomalaiskoodit T/LP/KK/KY/KH/LA/MV (§0).
 
@@ -299,7 +299,7 @@ def parse_pelipaikka(teksti):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# JOUKKUETAKTISET — 16 teemaa + cue + konseptipeli + kytkentä (yksilö + pelipaikat)
+# JOUKKUETAKTISET — 17 teemaa + cue + konseptipeli + kytkentä (yksilö + pelipaikat)
 # ─────────────────────────────────────────────────────────────────────────────
 def parse_joukkue(teksti):
     joukkue = []
@@ -591,8 +591,8 @@ def main():
     if not jt:
         sys.exit("KRIITTINEN: OMA_VERSIO_Joukkuetaktiset.md puuttuu")
     joukkue = parse_joukkue(jt)
-    if len(joukkue) != 16:
-        warn("Joukkueteemoja %d (odotus 16)" % len(joukkue))
+    if len(joukkue) != 17:
+        warn("Joukkueteemoja %d (odotus 17)" % len(joukkue))
 
     # 5) Kytkentä molempiin suuntiin (joukkue→yksilö/pelipaikka + käänteinen)
     kytkenta = {}

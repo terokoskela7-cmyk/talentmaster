@@ -1,6 +1,6 @@
 /* sv-erä 102 (osio vp_kentta_b, PM 10.11.2026) — VP:n Kenttä-näkymän vierekkäiset tekstit + liikkuvuusliikkeiden nimet. Code ei kirjoita ruotsia (§0): erätiedoston sv on tyhjä, kunnes PM palauttaa.
    Portit: (1) erätiedosto = rakentajan tuotos (ajantasainen), kaikki avaimet koodissa reititinkutsun literaalina, ei yhtään valmista sv:tä rivillä;
-   (2) MASTER.json = sidecar (1261/1261, ei tyhjiä) ja Kehitystyöpöydän render on kytketty siihen (_ttKaanonSv, _vpKonseptiNimiNimella); (3) kypsyyskortti ja kehityskaari kutsuvat reititintä
+   (2) MASTER.json = sidecar (1270/1270, ei tyhjiä; J-P7 lisäsi 9 riviä PR 1d-0) ja Kehitystyöpöydän render on kytketty siihen (_ttKaanonSv, _vpKonseptiNimiNimella); (3) kypsyyskortti ja kehityskaari kutsuvat reititintä
    jokaiselle erän avaimelle (stub-reititin "§"+teksti: ei suomea ilman reititinmerkkiä). */
 import { describe, it, expect, beforeAll } from 'vitest';
 import { readFileSync } from 'fs';
@@ -34,10 +34,10 @@ describe('erä 102 — erätiedosto', () => {
 });
 
 describe('MASTER.json = sidecar; render kytketty', () => {
-  it('sidecar (TM_TT_SV) = MASTER.json avain avaimelta ja arvo arvolta; 1261 riviä; ei tyhjiä; kaikki irrotuksen avaimet katettu', () => {
+  it('sidecar (TM_TT_SV) = MASTER.json avain avaimelta ja arvo arvolta; 1270 riviä; ei tyhjiä; kaikki irrotuksen avaimet katettu', () => {
     const sb = {}; vm.createContext(sb); vm.runInContext(teksti('lib/tm_teknistaktiset_sv.js') + ';this.T=TM_TT_SV', sb);
     const M = JSON.parse(teksti('docs/i18n/curriculum_kaannettava.sv.MASTER.json')), F = JSON.parse(teksti('docs/i18n/curriculum_kaannettava.sv.json'));
-    expect(Object.keys(M)).toHaveLength(1261); expect(Object.keys(F).sort()).toEqual(Object.keys(M).sort());
+    expect(Object.keys(M)).toHaveLength(1270); expect(Object.keys(F).sort()).toEqual(Object.keys(M).sort());
     for (const k of Object.keys(M)) { expect(String(M[k]).trim(), k).not.toBe(''); expect(sb.T[k], k).toBe(M[k]); }
   });
   it('VP: tmTanaanOsat-kaanon (4 kutsua) ja Joukkue/Koti-rivien konseptinimi käyttävät sidecaria', () => {

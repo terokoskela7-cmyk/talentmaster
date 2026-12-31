@@ -64,10 +64,10 @@ describe('putki · irrotus', () => {
     expect(avaimet['y_h0.koodi']).toBeUndefined();
     expect(Object.values(avaimet).every((v) => typeof v === 'string' && v.trim())).toBe(true);
   });
-  it('kattaa koko curriculumin: 116 konseptinimeä · 109 pelitilannetta · 368 cuea (= V8e-analyysin luvut)', () => {
-    expect(jakauma.nimi).toBe(116);
-    expect(jakauma.pelitilanne).toBe(109);
-    expect(jakauma.kpi).toBe(368);
+  it('kattaa koko curriculumin: 117 konseptinimeä · 110 pelitilannetta · 371 cuea (= V8e-analyysin luvut)', () => {
+    expect(jakauma.nimi).toBe(117);
+    expect(jakauma.pelitilanne).toBe(110);
+    expect(jakauma.kpi).toBe(371);
     expect(osiot.youth + osiot.fundamentit + osiot.joukkue).toBeGreaterThan(900);
   });
   it('osiovalinta toimii (chunkkaus käännösajoa varten)', () => {
