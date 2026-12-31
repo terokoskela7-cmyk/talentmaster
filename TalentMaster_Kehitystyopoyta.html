@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TalentMaster™ — Kehitystyöpöytä</title>
 <script>/* Versio-tarkistus (cache): pakottaa reloadin kun uusi versio deployattu. APP_VERSION leimataan scripts/bump_version.js:llä. */
-(function(){var APP_VERSION='1798729507178';var RK='tm-reload-to';function check(){fetch('version.json?cb='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(d){if(!d||!d.v||d.v===APP_VERSION)return;if(sessionStorage.getItem(RK)===d.v)return;sessionStorage.setItem(RK,d.v);var u=new URL(location.href);u.searchParams.set('_v',d.v);location.replace(u.toString());}).catch(function(){});}check();document.addEventListener('visibilitychange',function(){if(!document.hidden)check();});})();</script>
+(function(){var APP_VERSION='1798736906085';var RK='tm-reload-to';function check(){fetch('version.json?cb='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(d){if(!d||!d.v||d.v===APP_VERSION)return;if(sessionStorage.getItem(RK)===d.v)return;sessionStorage.setItem(RK,d.v);var u=new URL(location.href);u.searchParams.set('_v',d.v);location.replace(u.toString());}).catch(function(){});}check();document.addEventListener('visibilitychange',function(){if(!document.hidden)check();});})();</script>
 <!-- Kehitystyöpöytä omana sivuna (kierros B · B7, D106/D246; docs/CODE_BRIEF_22_KEHITYSTYOPOYTA.md): V-KOTI-kuori (lib/tm_valmentaja_nav.js) + pelaajan työpöytä #pelaaja/{pid}/tanaan|polku|naytto.
      Näkyy vain kun liput.kehitystyopoyta_v2 on päällä (V-KOTI-kuori erikseen valmentaja_v2:lla); Master ja VP linkittävät tänne (Pelaajat → pelaaja). Sivun lataus-/reititysglue: lib/tm_kt_sivu.js. B1–B6 rakennetaan suoraan tälle sivulle. -->
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -99,7 +99,7 @@
 <script src="lib/tm_adar_tekstit.js"></script>
 <script src="lib/tm_adar_pelitilanne.js"></script>
 <script src="lib/tm_kehityskaari.js"></script>
-<script src="lib/tm_harjoituskertyma.js"></script><script src="lib/tm_harjoituskertyma_nakyma.js"></script>
+<script src="lib/tm_pelikausi.js"></script><script src="lib/tm_harjoituskertyma.js"></script><script src="lib/tm_harjoituskertyma_nakyma.js"></script>
 <script src="docs/testit_indeksit.js"></script>
 <script src="lib/tm_naytto_lohkot.js"></script>   <!-- K2: Näytön mittauslohkot (sama lib kuin Masterissa) -->
 <script src="lib/tm-methodology.js"></script><script src="lib/tm-profile.js"></script><!-- K4a2: laskeKetjuProfiili (kehon valmiuden heikoin alue) -->
@@ -571,7 +571,7 @@ function _naapurit() { return KS.tmKtSivuNaapurit(_pelaajat, _S.pid, _joukkueDoc
 const _pk = {};   // pelaaja → { kausi:{tila:'lataa'|'ok'|'virhe', tavoite}, klipit:{tila, dokit}, viikko:{tila, docs} }
 function _polkuLataa(p) {
   if (_pk[p.id]) return;
-  const x = _pk[p.id] = { sitoumus: { tila: 'lataa', sit: null }, kausi: { tila: 'lataa', tavoite: null }, klipit: { tila: 'lataa', dokit: [] }, viikko: { tila: 'lataa', docs: [] }, reviewit: { tila: 'lataa', docs: {} } };
+  const x = _pk[p.id] = { sitoumus: { tila: 'lataa', sit: null }, kausi: { tila: 'lataa', tavoite: null }, klipit: { tila: 'lataa', dokit: [] }, viikko: { tila: 'lataa', docs: [] }, reviewit: { tila: 'lataa', docs: {} }, harjoittelu: { tila: 'lataa', kooste: null } };
   const valmis = function () { if (_S.pid === p.id && _S.valilehti === 'polku') _nayta(); };
   window.TM_KT_POLKU.tmKtPolkuLataaKausi({ db: _db, sid: _seuraId, pid: p.id, nyt: new Date(), palautaData: true }).then(function (r) {
     x.kausi = { tila: 'ok', tavoite: r.tavoite }; valmis();
@@ -581,6 +581,7 @@ function _polkuLataa(p) {
   }, function (e) { console.warn('[polku] kausi:', e && e.message); x.kausi = { tila: 'virhe', tavoite: null }; x.sitoumus = { tila: 'virhe', sit: null }; valmis(); });
   window.TM_HISTORIA_LAUSE.tmHlLataa(_db, _seuraId, p.id).then(function (d) { x.reviewit = { tila: 'ok', docs: d }; valmis(); }, function (e) { console.warn('[polku] reviewit:', e && e.message); x.reviewit = { tila: 'virhe', docs: {} }; valmis(); });   // 0b-jatko: sisäinen katselmuslause (reviewit/{pvm}.lause_sisainen) henkilökunnan Historiaan
   window.TM_MEDIAVIESTI.tmMvLataaPelaajanKlipit(_db, _seuraId, p.id).then(function (d) { x.klipit = { tila: 'ok', dokit: d }; valmis(); }, function (e) { console.warn('[polku] klipit:', e && e.message); x.klipit = { tila: 'virhe', dokit: [] }; valmis(); });
+  window.TM_HARJOITUSKERTYMA.tmKertymaLueKooste(_db, _seuraId, p.id, Date.now(), _seuraDoc).then(function (k) { x.harjoittelu = k ? { tila: 'ok', kooste: k } : { tila: 'virhe', kooste: null }; valmis(); }, function (e) { console.warn('[polku] harjoittelu:', e && e.message); x.harjoittelu = { tila: 'virhe', kooste: null }; valmis(); });   // K1-2: kertymä (1–2 lukua/pelaaja, vain Polku avattaessa); lukuvirhe → kohta piiloon
   window.TM_KT_POLKU.tmKtPolkuLataaViikko({ db: _db, sid: _seuraId, tanaan: tmPaivaIso(new Date()), L: window.TM_KALENTERI_LATAUS, TS: firebase.firestore.Timestamp }).then(function (d) { x.viikko = { tila: 'ok', docs: d }; valmis(); }, function (e) { console.warn('[polku] viikko:', e && e.message); x.viikko = { tila: 'virhe', docs: [] }; valmis(); });   // B4b: Tämä viikko (luku): vain kalenteri, ei kuormaa
 }
 window._ktPolkuUudelleen = function () { if (_S.pid) { delete _pk[_S.pid]; _nayta(); } };
@@ -603,7 +604,7 @@ function _polkuHTML(p0, tila) {
   const p = _naytto(p0), x = _pk[p.id] || { kausi: { tila: 'lataa' }, klipit: { tila: 'lataa', dokit: [] }, viikko: { tila: 'lataa', docs: [] }, reviewit: { tila: 'lataa', docs: {} } };
   _vkKooste(p, tila);   // käynnistää jakson viikkokatsausten haun (Pelaajan ääni + sunnuntain tila); sama välimuisti kuin Tänään
   const vc = _vk[p.id], ika = _ika(p), vkDocs = vc && vc.docs && p.jaksofokus && vc.alkoi === window.TM_VIIKKOKATSAUS.tmVkJaksoAlkoi(p.jaksofokus) ? vc.docs : null;
-  return window.TM_KT_POLKU.tmKtPolkuHTML(p, { esc: _e, t: TT, tila: tila, kaanon: _kaanon, nimi: _nimi(p), nyt: new Date(), tanaan: tmPaivaIso(new Date()), omatoiminen: _omatoimi(p), voiKirjoittaa: _voiKirjoittaa(p), alueMahdollinen: _voiKirjoittaa(p) && _alueMahdollinen(p), kausi: x.kausi, sitoumus: x.sitoumus, klipit: x.klipit, viikko: x.viikko, reviewit: x.reviewit, vk: { docs: vkDocs }, joukkueDocs: _joukkueDocs, ikavaihe: window.TM_KEHITYSTYOPOYTA.tmKtIkavaihe(ika) === 'Leikkijä' ? 'leikkija' : '', historiaNimiFn: _ktKonseptiNimi, taitoNimiFn: _ktTaitoNimi, osaFn: '_ktHavaintoLisaa', toimiFn: '_ktToimi', uudelleenFn: '_ktPolkuUudelleen', uudet: _ktUudetKlipit });
+  return window.TM_KT_POLKU.tmKtPolkuHTML(p, { esc: _e, t: TT, tila: tila, kaanon: _kaanon, nimi: _nimi(p), nyt: new Date(), tanaan: tmPaivaIso(new Date()), omatoiminen: _omatoimi(p), voiKirjoittaa: _voiKirjoittaa(p), alueMahdollinen: _voiKirjoittaa(p) && _alueMahdollinen(p), kausi: x.kausi, sitoumus: x.sitoumus, klipit: x.klipit, viikko: x.viikko, harjoittelu: x.harjoittelu, silmin: _S.silmin, hkT: masterT, reviewit: x.reviewit, vk: { docs: vkDocs }, joukkueDocs: _joukkueDocs, ikavaihe: window.TM_KEHITYSTYOPOYTA.tmKtIkavaihe(ika) === 'Leikkijä' ? 'leikkija' : '', historiaNimiFn: _ktKonseptiNimi, taitoNimiFn: _ktTaitoNimi, osaFn: '_ktHavaintoLisaa', toimiFn: '_ktToimi', uudelleenFn: '_ktPolkuUudelleen', uudet: _ktUudetKlipit });
 }
 /* K4c · PROFIILI: todistekortit + "Näytä kaikki mittaukset" (koko ruudun sheet, lib/tm_mittaukset*.js). K2:n vanhaa raakalistaa (tm_naytto_lohkot) ei enää näytetä täällä — se säilyy Masterissa; testitapahtumia ei haeta. */
 function _nayttoHTML(p) { return window.TM_MITTAUKSET_HTML.tmMittauksetKehysHTML(_profiiliKortit(p), { t: TT, esc: _e, pid: p.id }); }
@@ -781,7 +782,7 @@ function _kehys(p) {
     { v2: true, valikkoSyyt: { anna_valita: 'kt_valikko_syy_kuvaus' }, esc: _e, t: TT, edellinenFn: '_ktEdellinen', seuraavaFn: '_ktSeuraava', valilehtiFn: '_ktValilehti', toimiFn: '_ktToimi', silminFn: '_ktSilmin', suljeFn: '_ktLista', profiili: true });
 }
 function _aseta(html) {
-  if (!document.getElementById('ktTyylit')) { const st = document.createElement('style'); st.id = 'ktTyylit'; st.textContent = K.tmKtCss() + '\n' + window.TM_KT_POLKU.tmKtPolkuCss() + '\n' + window.TM_SHEET.tmSheetCss() + '\n' + window.TM_KT_ALUE.tmKtAlueCss() + '\n' + window.TM_IDP_LOMAKE.tmIdpLomakeCss() + '\n' + window.TM_NAYTTO_LOHKOT.tmNayttoCss() + '\n' + window.TM_KT_TOIMINTAKORTTI.tmKtToimintakorttiCss() + '\n' + window.TM_TODISTEKORTIT_HTML.tmTodisteCss() + '\n' + window.TM_D3_KORTTI.tmD3KorttiCss() + '\n' + window.TM_PELAAJARAPORTTI.tmRaporttiCss() + '\n' + window.TM_MITTAUKSET_HTML.tmMittauksetCss(); document.head.appendChild(st); }
+  if (!document.getElementById('ktTyylit')) { const st = document.createElement('style'); st.id = 'ktTyylit'; st.textContent = K.tmKtCss() + '\n' + window.TM_KT_POLKU.tmKtPolkuCss() + '\n' + window.TM_SHEET.tmSheetCss() + '\n' + window.TM_KT_ALUE.tmKtAlueCss() + '\n' + window.TM_IDP_LOMAKE.tmIdpLomakeCss() + '\n' + window.TM_NAYTTO_LOHKOT.tmNayttoCss() + '\n' + window.TM_HARJOITUSKERTYMA_NAKYMA.tmKertymaCSS() + '\n' + window.TM_KT_TOIMINTAKORTTI.tmKtToimintakorttiCss() + '\n' + window.TM_TODISTEKORTIT_HTML.tmTodisteCss() + '\n' + window.TM_D3_KORTTI.tmD3KorttiCss() + '\n' + window.TM_PELAAJARAPORTTI.tmRaporttiCss() + '\n' + window.TM_MITTAUKSET_HTML.tmMittauksetCss(); document.head.appendChild(st); }
   if (!document.getElementById('ktKenttaTyylit') && typeof window.tmKenttaCss === 'function') { const sk = document.createElement('style'); sk.id = 'ktKenttaTyylit'; sk.textContent = window.tmKenttaCss(); document.head.appendChild(sk); }
   document.getElementById('ktJuuri').innerHTML = html;
 }
