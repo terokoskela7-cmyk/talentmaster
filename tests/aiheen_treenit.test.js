@@ -18,10 +18,10 @@ const E113 = JSON.parse(require('fs').readFileSync(require('path').join(__dirnam
 const F = (k) => E113[k].fi;
 const N = { y_h0: 3, y_h1: 4, y_h2: 4, y_h3: 5, y_h4: 4, y_h5: 1, y_h9: 2, y_p1: 1 };
 const nIv = (a, iv) => (typeof N[a] === 'object' ? N[a][iv] : N[a]);
-const T4 = (k) => [1, 2, 3, 4].map((i) => H.PANKKI.T[k]['vk' + i].nimi);
+const T4 = (k) => [1, 2, 3, 4].map((i) => H._hNayto(H.PANKKI.T[k]['vk' + i].nimi));   // näytetty nimi: profiilinimi (Maestro —) pois (KEHON TREENIT PR 1)
 const NIMET = {
   y_h0: [F('katso_ennen.nimi'), F('skannaus.nimi'), F('katso_nimea.nimi')],
-  y_h1: T4('kaka'), y_h2: T4('beckham'), y_h3: T4('affelay').concat(['Kiihdytys pallon kanssa']), y_h4: T4('ronaldo'), y_h5: [H.PANKKI.T.kaka.vk3.nimi],
+  y_h1: T4('kaka'), y_h2: T4('beckham'), y_h3: T4('affelay').concat(['Kiihdytys pallon kanssa']), y_h4: T4('ronaldo'), y_h5: [H._hNayto(H.PANKKI.T.kaka.vk3.nimi)],
   y_h9: [F('reaktiolahto.nimi'), F('laukaus.nimi')], y_p1: [F('1v1.nimi')]
 };
 const nimet = (a, iv) => (Array.isArray(NIMET[a]) ? NIMET[a] : NIMET[a][iv]);
@@ -48,10 +48,10 @@ describe('1 · kahdeksan aihetta × kolme ikävaihetta', () => {
   });
   it('cue ja tarina ovat null kuudella (pankin tekstit eivät sovi pelaajalle); T-pankin treenit (Haltuunotto) säilyttävät omansa', () => {
     for (const a of ['y_h0', 'y_h9', 'y_p1']) for (const iv of IVT) for (let i = 0; i < 28; i++) { const r = aja(pel(a, iv), paiva(i)); if (!r.aiheesta) continue; expect(r.cue, a + iv + i).toBeNull(); expect(r.tarina, a + iv + i).toBeNull(); expect(r.viikkotavoite, a + iv + i).toBeNull(); }
-    const t = aja(pel('y_h1', 'rakentaja'), ALKU), v = [1, 2, 3, 4].map((i) => H.PANKKI.T.kaka['vk' + i]).find((x) => x.nimi === t.nimi); expect(t.cue).toBe(v.cue || null); expect(t.tarina).toBe(v.tarina || null);
+    const t = aja(pel('y_h1', 'rakentaja'), ALKU), v = [1, 2, 3, 4].map((i) => H.PANKKI.T.kaka['vk' + i]).find((x) => H._hNayto(x.nimi) === t.nimi); expect(t.cue).toBe(v.cue || null); expect(t.tarina).toBe(v.tarina || null);
   });
   it('viittaus, ei kopio: pankin tekstit tulevat pankista (Haltuunotto = PANKKI.T.kaka vk1–vk4)', () => {
-    const r = aja(pel('y_h1', 'rakentaja'), ALKU); const v = [1, 2, 3, 4].map((i) => H.PANKKI.T.kaka['vk' + i]).find((x) => x.nimi === r.nimi);
+    const r = aja(pel('y_h1', 'rakentaja'), ALKU); const v = [1, 2, 3, 4].map((i) => H.PANKKI.T.kaka['vk' + i]).find((x) => H._hNayto(x.nimi) === r.nimi);
     expect(v).toBeTruthy(); expect(r.ohje).toBe(v.ohje_rakentaja); expect(r.yt).toBe(v.yt || null);
     expect(require('fs').readFileSync(require('path').join(__dirname, '../lib/tm_aiheen_treenit.js'), 'utf8')).not.toContain(v.ohje_rakentaja.slice(0, 30));
   });
