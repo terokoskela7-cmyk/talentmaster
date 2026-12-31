@@ -16,8 +16,8 @@ describe('TM_TT rakenne — kattavuus (OMA_VERSIO kanoninen)', () => {
     expect(pos.sort()).toEqual(['KH', 'KK', 'KY', 'LA', 'LP', 'MV', 'T']);
     pos.forEach(p => expect(TT.TM_TT_FUNDAMENTIT[p].length).toBeGreaterThanOrEqual(10));
   });
-  it('16 joukkueteemaa (J-H/J-P/J-S/J-E)', () => {
-    expect(TT.TM_TT_JOUKKUE.length).toBe(16);
+  it('17 joukkueteemaa (J-H/J-P/J-S/J-E; J-P7 lisätty PR 1d-0)', () => {
+    expect(TT.TM_TT_JOUKKUE.length).toBe(17);
     const ryhmat = new Set(TT.TM_TT_JOUKKUE.map(j => j.ryhma));
     ['hyokkays', 'puolustus', 'siirtyma', 'erikoistilanne'].forEach(r => expect(ryhmat.has(r)).toBe(true));
   });

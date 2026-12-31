@@ -21,6 +21,7 @@ describe('sv-erä 29 + kertymätekstit — vienti', () => {
     const src = teksti('lib/tm_lib_i18n.js');
     for (const [k, x] of Object.entries(R)) { expect(LIB[k], k).toBe(x.sv); expect(src.split("'" + k + "':").length - 1, 'yksi rivi: ' + k).toBe(1); }
   });
+  it("'ei kirjattu' → 'ej registrerad' Masterin kartassa; VP:n 'ej noterat' ja lib ennallaan", () => { expect(MASTER['ei kirjattu']).toBe('ej registrerad'); expect(require('../lib/tm_vp_i18n.js').TM_VP_I18N.sv['ei kirjattu']).toBe('ej noterat'); expect(LIB['ei kirjattu']).toBeUndefined(); });
   it('erän 29 aiemmin viedyt rivit ennallaan', () => {
     const vanhat = { 'Viikoittainen harjoittelu': 'Träning per vecka', 'Ohjattu': 'Ledd träning', 'Omatoiminen': 'Egen träning', 'treeniä': 'träningar', 'aamutreeniä': 'morgonträningar', 'ottelua': 'matcher', 'omatoimista': 'egna träningar', 'Tällä kaudella': 'Den här säsongen' };
     for (const [k, sv] of Object.entries(vanhat)) expect(LIB[k], k).toBe(sv);
@@ -39,8 +40,7 @@ const vainKirjaamatta = HK.tmKertymaKoreista({ [VK]: kori({ treeni: kat({ ei_kir
 const vainKirjaamatta1 = HK.tmKertymaKoreista({ [VK]: kori({ treeni: kat({ ei_kirjattu: 1 }), ottelu: kat({ ei_kirjattu: 1 }) }) }, nyt);
 const tyhja = HK.tmKertymaKoreista({}, nyt);
 const FI_KERTYMA = Object.keys(R).concat(['Ohjattu', 'Omatoiminen', 'Viikoittainen harjoittelu', 'Ei vielä kirjauksia', 'Kausi', 'estynyt', 'ei kirjattu', 'treeniä', 'aamutreeniä', 'ottelua', 'omatoimista', 'Tällä kaudella', 'Tällä kaudella lapsella', 'Viimeiset 8 viikkoa', 'Kausi on vasta alussa — jokainen treeni ja omatoiminen kirjaus kertyy tähän.']);
-/* TUNNETTU AUKKO (31.12.2026): 'ei kirjattu' (poissaolorivin "1 ei kirjattu" Masterin/Polun 4 vk- ja Kausi-sarakkeessa) ei käänny masterT-ketjussa: sv on vain VP:n kartassa (tm_vp_i18n 'ej noterat', PDC-note, eri merkitys). Code ei kirjoita ruotsia (§0) → PM:n rivi puuttuu palautuksesta. */
-const PUUTTUU = ['ei kirjattu'];
+const PUUTTUU = [];   // ei aukkoja: 'ei kirjattu' → 'ej registrerad' (PM 31.12.2026) on Masterin kartassa (lib ylikirjoittaisi VP:n 'ej noterat')
 const teksti_ = (html) => html.replace(/<[^>]*>/g, '|').replace(/&amp;/g, '&');
 describe('kertymä sv-tilassa — ei suomenkielistä kertymätekstiä (data mukana)', () => {
   const haarat = {
@@ -58,7 +58,7 @@ describe('kertymä sv-tilassa — ei suomenkielistä kertymätekstiä (data muka
       expect(html.length).toBeGreaterThan(20);
       const nakyva = teksti_(html);
       for (const fi of FI_KERTYMA) { const sana = new RegExp('(^|[^A-Za-zÅÄÖåäö])' + fi.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^A-Za-zÅÄÖåäö]|$)'); if (sv(fi) !== fi) expect(nakyva, fi).not.toMatch(sana); }
-      expect(nakyva.split('ei kirjattu').join(''), 'suomenkielinen kertymäsana').not.toMatch(/(treen|harjoitus|läsnäol|kirjattu|ottelu|omatoimi|kaudella|viikko|kertymä)/i);   // "ei kirjattu" = TUNNETTU AUKKO (ks. PUUTTUU)
+      expect(nakyva, 'suomenkielinen kertymäsana').not.toMatch(/(treen|harjoitus|läsnäol|kirjattu|ottelu|omatoimi|kaudella|viikko|kertymä)/i);
     });
   }
   it('jokainen kertymän t()-avain kääntyy: ei yhtään avainta jää fi-muotoon (kaikki haarat)', () => {

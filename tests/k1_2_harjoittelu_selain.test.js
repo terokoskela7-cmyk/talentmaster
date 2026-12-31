@@ -55,14 +55,14 @@ describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('K1-2 · Polku
   }, 120000);
   it('SV-TILA, kertymässä DATAA: ruotsinkielisessä Polussa ei yhtään suomenkielistä kertymätekstiä (otsikko, sarakkeet, poissaolot, palkkien selite); sama pelaajan silmin (PM 31.12.2026)', async () => {
     const k = (o) => Object.assign({ paik: 0, myoh: 0, poissa: { sairas: 0, estynyt: 0, muu: 0 }, ei_kirjattu: 0 }, o);
-    const rikas = { treeni: k({ paik: 2, poissa: { sairas: 1, estynyt: 1, muu: 0 } }), aamu: k({ paik: 1 }), ryhma: k({ paik: 1 }), ottelu: k({ paik: 1 }), omatoimi: { n: 2, min: 60 }, srpe: null };
+    const rikas = { treeni: k({ paik: 2, poissa: { sairas: 1, estynyt: 1, muu: 0 }, ei_kirjattu: 1 }), aamu: k({ paik: 1 }), ryhma: k({ paik: 1 }), ottelu: k({ paik: 1 }), omatoimi: { n: 2, min: 60 }, srpe: null };
     const dokit = { 'seurat/demo': { nimi: 'Demo FC', kieli: 'sv' }, [POLKU + LOKERO]: { kausi: LOKERO.slice(8), viikot: { [VK]: rikas } } };
-    const FI_SANAT = ['Harjoittelu', 'Joukkueharjoitukset', 'Ryhmätreenit', 'Aamutreenit', 'Ottelut', 'Omatoimiset', 'Poissa ilmoitettu', 'sairas', 'estynyt', '4 viikkoa', 'Kausi', 'Ohjattu', 'Omatoiminen', 'Viikoittainen harjoittelu', 'Tällä kaudella', 'treeniä', 'aamutreeniä', 'ottelua', 'omatoimista', 'Kertymä alkaa näkyä', 'Kirjaa läsnäolot', 'läsnäoloja ei kirjattu', 'Ei vielä kirjauksia'];
+    const FI_SANAT = ['Harjoittelu', 'Joukkueharjoitukset', 'Ryhmätreenit', 'Aamutreenit', 'Ottelut', 'Omatoimiset', 'Poissa ilmoitettu', 'sairas', 'estynyt', '4 viikkoa', 'Kausi', 'Ohjattu', 'Omatoiminen', 'Viikoittainen harjoittelu', 'Tällä kaudella', 'treeniä', 'aamutreeniä', 'ottelua', 'omatoimista', 'Kertymä alkaa näkyä', 'Kirjaa läsnäolot', 'läsnäoloja ei kirjattu', 'Ei vielä kirjauksia', 'ei kirjattu'];
     const selain = await selainKaynnista(); try {
       const { sk, p, virheet } = await avaa(selain, { hash: '#pelaaja/p2/polku', dokit }); await odota(p); await p.waitForSelector('[data-kt-harjoittelu="ok"]', { timeout: 10000 });
       await expect.poll(() => p.locator('[data-kt-harjoittelu]').innerText(), { timeout: 8000 }).toContain('Lagträningar');
-      const luettu = async () => (await p.locator('[data-kt-harjoittelu]').evaluate((e) => e.parentElement.innerText)).replace(/ei kirjattu/g, '');   // "ei kirjattu": tunnettu aukko (PM:n rivi puuttuu; tests/i18n_era29_kertyma_vienti.test.js PUUTTUU) — datassa ei kirjaamattomia
-      let t = await luettu(); expect(t).toMatch(/^träning\s*4 veckor/i); expect(t).toMatch(/Lagträningar\s*2\/4/); expect(t).toContain('Anmäld frånvaro: 1 sjuk · 1 förhindrad'); expect(t).toContain('Matcher');
+      const luettu = async () => (await p.locator('[data-kt-harjoittelu]').evaluate((e) => e.parentElement.innerText))
+      let t = await luettu(); expect(t).toMatch(/^träning\s*4 veckor/i); expect(t).toMatch(/Lagträningar\s*2\/4/); expect(t).toContain('Anmäld frånvaro: 1 sjuk · 1 förhindrad'); expect(t).toContain('1 ej registrerad'); expect(t).toContain('Matcher');
       for (const fi of FI_SANAT) expect(t, fi).not.toContain(fi);
       await p.evaluate(() => window._ktSilmin()); await p.waitForSelector('#ktNakyma.kt-silmin [data-kt-harjoittelu="ok"] .hk-kortti', { timeout: 10000 }); await p.waitForTimeout(300);
       t = await luettu(); expect(t).toContain('Den här säsongen'); expect(t).toMatch(/träningar|morgonträningar|matcher|egna träningar/);
