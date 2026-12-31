@@ -75,7 +75,7 @@
 |---|---|
 | a | Venytä vastustajan puolustuslinjaa sivurajassa kiinni pysymällä: maksimaalinen leveys avaa keskikentälle ja sisäkaistoille tilaa muille |
 | b | Kavenna boksia kohti viimeistelyvyöhykkeellä: hyökkäyksen edetessä päätyyn leveys muuttuu maalintekouhaksi rangaistusalueen sisällä |
-| c | Palauta hyökkäysleveys ensimmäisen toiminnon jälkeen: leveys ei ole pysyvä paikka, vaan jatkuva tehtävä, joka alkaa jokaisen peliasennon jälkeen uudelleen |
+| c | Palauta hyökkäysleveys ensimmäisen toiminnon jälkeen: leveys ei ole pysyvä paikka, vaan jatkuva tehtävä, joka alkaa jokaisen pelitilanteen jälkeen uudelleen |
 
 ### LA-H2: VAPAAT JUOKSUT
 
