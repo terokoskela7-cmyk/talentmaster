@@ -253,7 +253,7 @@ describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('mittaus · se
       const G = r.ajat.globaalit;
       expect(G.TM_A.lukijat).toEqual({ 'lib_a.js': 1, 'kuluttaja.js': 1 });   // itse-init (lib_a) + kuluttaja erotettavissa tiedostosta
       expect(G.TM_B.lukijat).toEqual({ 'kuluttaja.js': 1 }); expect(G.tmC.n).toBe(2); expect(G.tmC.lukijat).toEqual({ 'kuluttaja.js': 2 });
-      expect(G.TM_A.asetettu).toBeGreaterThanOrEqual(0); expect(G.TM_A.eka).toBeGreaterThanOrEqual(G.TM_A.asetettu - 1);
+      expect(G.TM_A.asetettu).toBeGreaterThanOrEqual(0); expect(G.TM_A.eka).toBeGreaterThanOrEqual(G.TM_A.asetettu - 5);   // sallittu ero 5 ms (oli 1): 'asetettu' ja 'eka' ovat kaksi eri performance.now()-lukemaa eri paikoissa, ja ajastuksen/pyöristyksen takia eka voi näkyä 1–2 ms asetettua aiemmin (mainin Tests: 62 vs 63). Tarkistuksen tarkoitus (lukija ei edellä asettamista) säilyy.
       expect(G.TM_EI_LUETTU).toBeUndefined();
       expect(r.virheet).toBe(0);
       await ctx.close();

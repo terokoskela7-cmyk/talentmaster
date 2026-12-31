@@ -70,6 +70,22 @@ describe.skipIf(!(process.env.TM_CHROME_TESTS !== '0' && CHROME))('K1-2 · Polku
       expect(SUODATA(virheet)).toEqual([]); await sk.close();
     } finally { await selain.close(); }
   }, 120000);
+  it('SV-TILA, kertymä TYHJÄ ja "4 viikkoa" tyhjä (vain vanhaa dataa): "Inga registreringar ännu" / ruotsinkielinen tyhjä tila, ei suomenkielisiä kertymätekstejä (issue #1435: Kehitystyöpöytä ei lataa tm_henkilosto_i18n)', async () => {
+    const VANHA = '2026-09-01', VK0 = HK.tmKertymaVkAvain(VANHA), LOK0 = 'kertyma_' + HK.tmKertymaKausiAvain(HK.tmKertymaVkRajat(VANHA).ma);
+    const k = (o) => Object.assign({ paik: 0, myoh: 0, poissa: { sairas: 0, estynyt: 0, muu: 0 }, ei_kirjattu: 0 }, o);
+    const vanha = { treeni: k({ paik: 2 }), aamu: k(), ryhma: k(), ottelu: k(), omatoimi: { n: 0, min: 0 }, srpe: null };
+    const FI = ['Ei vielä kirjauksia', 'Kertymä alkaa näkyä', 'Kausi on vasta alussa', 'Harjoittelu', 'Joukkueharjoitukset', '4 viikkoa', 'Ohjattu', 'Omatoiminen', 'Viikoittainen harjoittelu', 'Kirjaa läsnäolot', 'läsnäoloja ei kirjattu'];
+    const selain = await selainKaynnista(); try {
+      for (const [nimi, dokit, odotus] of [
+        ['täysin tyhjä kertymä', { 'seurat/demo': { nimi: 'Demo FC', kieli: 'sv' } }, /Sammanställningen visas/],
+        ['vain vanhaa dataa (4 vk -sarake tyhjä)', { 'seurat/demo': { nimi: 'Demo FC', kieli: 'sv' }, [POLKU + LOK0]: { kausi: LOK0.slice(8), viikot: { [VK0]: vanha } } }, /Inga registreringar ännu/]]) {
+        const { sk, p, virheet } = await avaa(selain, { hash: '#pelaaja/p2/polku', dokit }); await odota(p); await p.waitForSelector('[data-kt-harjoittelu="ok"]', { timeout: 10000 });
+        await p.waitForTimeout(400); const t = await p.locator('[data-kt-harjoittelu]').evaluate((e) => e.parentElement.innerText);
+        expect(t, nimi).toMatch(odotus); for (const fi of FI) expect(t, nimi + ': ' + fi).not.toContain(fi);
+        expect(SUODATA(virheet), nimi).toEqual([]); await sk.close();
+      }
+    } finally { await selain.close(); }
+  }, 120000);
   it('TYHJÄ TILA näytetään; LUKUVIRHE piilottaa kohdan (ei virhebanneria)', async () => {
     const selain = await selainKaynnista(); try {
       const a = await avaa(selain, { hash: '#pelaaja/p2/polku', dokit: {} }); await odota(a.p); await a.p.waitForSelector('[data-kt-harjoittelu="ok"]', { timeout: 10000 });
