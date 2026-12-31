@@ -572,7 +572,7 @@ input::placeholder,textarea::placeholder{color:#8C8B86;opacity:1}
 <script src="lib/tm_sitoumus.js"></script><script src="lib/tm_jakson_valinta.js"></script><script src="lib/tm_jakson_valinta_ui.js"></script>   <!-- ALOITUSSIVU B: jakson valinta -->
 <script src="lib/tm_reitin_valinta.js"></script>   <!-- K3: pelaaja valitsee seuraavan reitin + sitoumus Tänään-sivulla (Kenttä-lipun takana) -->
 <script src="lib/tm_kotiharjoitteet.js"></script>   <!-- B 3/3: jakson kotiharjoitteet (jaksofokus.tukiosa.harjoitteet snapshot) + seuran nimi lähdemerkintänä -->   <!-- K0: Kenttä-komponentti (ei vielä käytössä näkymissä) -->
-<script src="lib/tm_viikko.js"></script>   <!-- YKSI ISO 8601 -viikkolasku (D140) — ENNEN viikkoa käyttäviä kirjastoja --><script src="lib/tm_viikon_osa.js"></script>   <!-- K1b/4: viikon osa (Tämän viikon fokus) — sama sääntö kuin valmentajalla -->
+<script src="lib/tm_viikko.js"></script><script src="lib/tm_muu_liikunta.js"></script>   <!-- YKSI ISO 8601 -viikkolasku (D140) — ENNEN viikkoa käyttäviä kirjastoja --><script src="lib/tm_viikon_osa.js"></script>   <!-- K1b/4: viikon osa (Tämän viikon fokus) — sama sääntö kuin valmentajalla -->
 <script src="lib/tm_eerikkila_normit.js"></script>
 <script src="docs/testit_indeksit.js"></script>
 <script src="lib/tm_tekija_nimi.js"></script>   <!-- tekijän nimi: tallennus (ei sähköpostia, puuttuva = null) + näyttö (käännetty oletus) -->
@@ -801,7 +801,8 @@ function draw(){
   if (typeof tmLangValmis === 'function' && !tmLangValmis()) { tmLangLataa().then(function () { draw(); }); return; }   // erä (a): sv/en-haarukka ennen renderiä (ei fi-vilahdusta); fi → ei tee mitään
   if (window._p7Tr && window._p7Tr.sivu && _tab !== 'tanaan' && typeof _p7TrSulje === 'function') _p7TrSulje(true);   // C2: toiselle välilehdelle → ohje/Tehty-sivu kiinni
   const _trs = (typeof _p7TrSivu === 'function') ? _p7TrSivu() : null;   // C2: null kun lippu pois
-  const hideTabs=_sc==='pin'||_sc==='train'||_sc==='lataa'||_sc==='jvalinta'||_sc==='jloppu'||_trs==='ohje';
+  const _mls = (typeof _p7MlSivu === 'function') ? _p7MlSivu() : null;   // E2: muu liikunta / Minun viikkoni (vain lipulla)
+  const hideTabs=_sc==='pin'||_sc==='train'||_sc==='lataa'||_sc==='jvalinta'||_sc==='jloppu'||_trs==='ohje'||!!_mls;
   let html='';
   if(_sc==='lataa')      html=rLataa();
   else if(_sc==='pin')   html=rPin();
@@ -813,6 +814,7 @@ function draw(){
   else if(_sc==='haaste')html=rHaaste();
   else if(_sc==='jvalinta')html=rJakso();   // ALOITUSSIVU B: jakson valinta (koko näyttö)
   else if(_sc==='jloppu')html=rJaksoLoppu();   // ALOITUSSIVU B: lopun arvio
+  else if(_mls)html=_p7MlL().sivuHTML();   // E2: muun liikunnan merkintä / Minun viikkoni (vain Kenttä-lipulla)
   else if(_sc==='valinta')html=rValinta();   // K3: valintaruutu (vain Kenttä-lipulla; rA1Kentta avaa)
   else {
     if      (_tab==='mina')   html=rMina();
@@ -1532,7 +1534,7 @@ function rA1Kentta() {   // TÄNÄÄN C3: uusi asettelu lib/tm_tanaan_c3.js:ssä
       const tk = (kevyt) => window.TM_TREENI_SIVU ? window.TM_TREENI_SIVU.tmTrKorttiHTML({ esc: _thEsc, t: _p7K1T, h: h, st: _p7TrS(), fn: { avaa: '_p7TrAvaa', tein: '_p7TrTeinTanaan' }, kevyt, leikkija: ika === 'leikkija', tehtyLkm: viikkoTehty }) : ''; treeni = sunAvoin ? '' : tk(false); treeniKevyt = sunAvoin ? tk(true) : '';
     }
   } catch (e) { console.warn('[K1 päivän treeni]', e && e.message); }
-  return C.tmC3HTML({ t: _p7K1T, esc: _thEsc, kieli: _p7Kieli(), nyt: new Date(), paiva: tanaan, vkopv: _p7Vkopv, nimi: _pelaaja.etunimi || T('pelaaja'), sukunimi: _pelaaja.sukunimi || '', streak: _haeStreak(), havLkm: window._havLkm, ika: ika, pelipaikka: _p7PaikkaPitka(_pelaaja.pelipaikka), vanhinKirjaus: _kirjVanhin, jaksoja: (_pelaaja.jaksofokus_historia || []).length, x: x, area: K.tmKenttaPelaajalle(_pelaaja, { tanaan }),
+  return C.tmC3HTML({ t: _p7K1T, esc: _thEsc, kieli: _p7Kieli(), nyt: new Date(), paiva: tanaan, vkopv: _p7Vkopv, nimi: _pelaaja.etunimi || T('pelaaja'), sukunimi: _pelaaja.sukunimi || '', streak: _haeStreak(), havLkm: window._havLkm, liikRivi: window.TM_MUU_LIIKUNTA ? _p7MlL().rivi() : '', ika: ika, pelipaikka: _p7PaikkaPitka(_pelaaja.pelipaikka), vanhinKirjaus: _kirjVanhin, jaksoja: (_pelaaja.jaksofokus_historia || []).length, x: x, area: K.tmKenttaPelaajalle(_pelaaja, { tanaan }),
     kentta: function (spec) { return (typeof window.tmKentta === 'function') ? ((typeof window.tmKenttaCss === 'function' ? '<style>' + window.tmKenttaCss() + '</style>' : '') + window.tmKentta(spec, { wrap: true, t: _p7K1T })) : ''; },
     tul: tul && tul.aihe ? '<div class="k1-tuleva" data-k1-tuleva style="margin:12px 20px;padding:12px 16px;background:var(--card);border:.5px solid var(--border);border-radius:12px;font-size:14px;color:var(--text);line-height:1.4">' + _thEsc(T('pelaaja.uusi_jakso_alkaa', { pvm: tul.pvm, aihe: tul.aihe })) + '</div>' : '',
     kalenteri: window._p7Kalenteri, notif: window._p7Notif, kuitatut: _p7Kuitatut(), nimeton: T('seuran_aikataulu'),
@@ -2756,7 +2758,7 @@ function _p7NotifHTML() { return '<div id="p7Ilm">' + _p7NotifSisalto() + '</div
 function _p7C3Meista() { return _p7KenttaKaytossa() ? _p7NotifHTML() + '<div id="p7Aik">' + _p7AikSisalto() + '</div>' : ''; }   // C3: Tänäänistä siirretyt (Meistä): ilmoitukset + tulevat tapahtumat + Lisää kalenteriini
 function _p7C3Mina(osa) {   // C3: Tänäänistä siirretyt (Minä): 'matka' = viikon osat + Tämän tueksi + joukkueen jakso · 'edist' = kertymä
   const TU = window.TM_TAMAN_TUEKSI, K = window.TM_TANAAN_KENTTA, C = window.TM_TANAAN_C3, jf = _pelaaja && _pelaaja.jaksofokus, o = { esc: _thEsc, t: _p7K1T }; if (!TU || !K || !C || !_pelaaja || !_p7KenttaKaytossa()) return '';
-  if (osa === 'edist') return '<div id="p7Kert">' + _p7KertymaHTML() + '</div>';
+  if (osa === 'edist') return '<div id="p7Kert">' + _p7KertymaHTML() + '</div>' + (window.TM_MUU_LIIKUNTA ? _p7MlL().mina() : '');
   const x = C.tmC3Tila(_pelaaja, { K, tanaan: _paivaIso(), konseptiNimi: _p7KonseptiNimi, taitoNimi: _p7TaitoNimi, kaanon: _p7KaanonFn(), pelaajaTeksti: _p7PtFn(), viikonOsa: window.TM_VIIKON_OSA });
   return jf && (x.tila === 'jakso' || x.tila === 'sunnuntai') ? C.tmC3OsatHTML(x, o) + TU.tmTamanTueksiHTML(TU.tmTamanTueksiRivit(jf), Object.assign({ nimiFn: _p7TaitoNimi }, o)) + TU.tmJoukkueenJaksoRiviHTML(jf.joukkuejakso_viite, _paivaIso(), o) : '';
 }
@@ -5434,6 +5436,10 @@ function _p7C3Yla() { return window.TM_TANAAN_C3.tmC3Yla({ t: _p7K1T, esc: _thEs
 function _p7TrS() { return _p7TrL().S(); }  function _p7TrSulje(ui) { return _p7TrL().sulje(ui); }  function rTreeniSivu() { return _p7TrL().sivuHTML(); }
 function _p7TrSivu() { return window.TM_TREENI_SIVU ? _p7TrL().sivu() : null; }  function _p7TrLataa() { return window.TM_TREENI_SIVU ? _p7TrL().lataa() : undefined; }
 window._p7TrAvaa = () => _p7TrL().avaa(); window._p7TrTakaisin = () => _p7TrL().takaisin(); window._p7TrTein = () => _p7TrL().tein(); window._p7TrTeinTanaan = () => _p7TrL().teinTanaan(); window._p7TrFiilis = (a) => _p7TrL().arvo('fiilis', a); window._p7TrRaskaus = (a) => _p7TrL().arvo('raskaus', a);
+/* ══ E2 — muu liikunta + Minun viikkoni (vain Kenttä-lipun takana). Koko ohjaus lib/tm_muu_liikunta.js tmMlLiima; tila window._p7Ml (nollaus lib/tm_p7_nakyma.js IKKUNA_OLETUKSET + pelaajakohtainen pid) ═══ */ let _p7MlLi = null;
+function _p7MlL() { return _p7MlLi || (_p7MlLi = window.TM_MUU_LIIKUNTA.tmMlLiima({ win: window, hist: history, doc: document, paiva: () => _paivaIso(), pelaaja: () => _pelaaja, db: () => window._db, sid: () => window._seuraId || _pelaaja.seuraId, fv: () => firebase.firestore.FieldValue, ts: () => firebase.firestore.Timestamp, fp: () => firebase.firestore.FieldPath, leikkija: () => _laskeStage(_pelaaja.syntymaVuosi, _pelaaja) === '1_leikkija', demo: () => _isDemoUser, verkossa: _p7Verkossa, aikaraja: _p7Aikaraja, t: _p7K1T, vkopv: _p7Vkopv, kalenteri: () => { let r = window._p7Kalenteri || []; try { const m = window.TM_KALENTERI_ILM.tmKalenteriMuistista(window.localStorage, _pelaaja.seuraId, _pelaaja.id); if (m && Array.isArray(m.tapahtumat)) r = r.concat(m.tapahtumat); } catch (e) { /* ei muistia */ } return r; }, piirra: () => draw(), toast: _naytaInfoToast,   // koostettu + viimeksi saatu raakalista (päättyneet, palvelimen −7 pv ikkuna) → aiempien viikkojen joukkuetapahtumat
+  token: () => { const u = window._auth && window._auth.currentUser; return u ? u.getIdToken(true).catch(() => {}) : Promise.resolve(); }, paivita: () => { _ladattu.kertyma = false; window._p7Kertyma = undefined; _lataaCStreak(); } })); }
+function _p7MlSivu() { return window.TM_MUU_LIIKUNTA && window._p7Ml && window._p7Ml.sivu && typeof _p7KenttaKaytossa === 'function' && _p7KenttaKaytossa() ? _p7MlL().sivu() : null; }
 
 /* ══════════════════════════════════════════════════════════
    TAKAUTUVA LIIKUNTAKIRJAUS — 'jalkikateen'-tyyppi
