@@ -23,7 +23,8 @@ describe('erä 125 · lukitusviesti', () => {
   it('vienti idempotentti: ei muutettavaa', () => { const t = V.vie({ kuiva: true }); expect(t.virheet).toEqual([]); expect(t.tehty).toEqual([]); expect(t.ohitettu).toEqual(['fi', 'sv', 'en']); });
   it('vain tämä avain muuttui: functions/ ja Rules koskemattomat', () => {
     const { execSync } = require('child_process');
-    const d = execSync('git diff --name-only origin/main', { cwd: JUURI }).toString().split('\n').filter(Boolean);
+    let d = ''; try { d = execSync('git diff --name-only origin/main...HEAD', { cwd: JUURI, stdio: ['ignore', 'pipe', 'ignore'] }).toString(); } catch (e) { return; }   // ei origin/mainia (matala kloonaus CI:ssä) → ohitetaan
+    d = d.split('\n').filter(Boolean);
     expect(d.filter((f) => /^functions\/|firestore\.rules|storage\.rules/.test(f))).toEqual([]);
   });
 });

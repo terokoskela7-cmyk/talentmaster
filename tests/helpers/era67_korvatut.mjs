@@ -21,7 +21,10 @@ export const E80AVAIN = (avain, vanha) => { for (const k of [avain, K1D.uusi(ava
 /* sv-korjauserä B5 (PM 4.11.2026; docs/i18n/sv_korjaus_b5_utforande.json): "Aktion" → "Utförande" kolmessa avaimessa. Vanhojen erien testit vertaavat erän omaan arvoon:
    KB5(kohde, avain, vanha) palauttaa korjauserän sv:n, jos (kohde = 'tm_lang' | 'lib', avain) on korjattu ja vanha = korjauserän sv_vanha; muuten vanhan arvon. Avain-tarkka. */
 const B5 = JSON.parse(readFileSync(new URL('../../docs/i18n/sv_korjaus_b5_utforande.json', import.meta.url), 'utf8')).osiot;
-export const KB5 = (kohde, avain, vanha) => { const r = B5[kohde] && B5[kohde].rivit[avain]; return r && r.sv_vanha === vanha ? r.sv : vanha; };
+const E125R = JSON.parse(readFileSync(new URL('../../docs/i18n/sv_kaannoserae_125_palautus.json', import.meta.url), 'utf8')).osiot.tekstit.rivit['pelaaja.liian_monta_yritysta_yrita_myohemm'];
+/* Erä 125 (PM 31.12.2026): lukitusviestin teksti sai 15 min -odotusajan (avain liian_monta_yritysta_yrita_myohemm). Avain-tarkka + vanhan arvon tarkistus; vanhat erätestit vertaavat tähän. */
+export const E125 = (avain, vanha) => (/(^|\.)liian_monta_yritysta_yrita_myohemm$/.test(avain) && vanha === 'För många försök. Försök senare.' ? E125R.sv : vanha);
+export const KB5 = (kohde, avain, vanha) => { const r = B5[kohde] && B5[kohde].rivit[avain]; return E125(avain, r && r.sv_vanha === vanha ? r.sv : vanha); };
 /* Erä 102 (PM 10.11.2026): konseptien nimet yhtenäistettiin — lib sn_y_h0…9 = MASTER-sidecarin 'y_hN.nimi' normaalilla kirjoitusasulla (korvasi erän 46 sv:n). Avain-tarkka; vanhojen erien testit vertaavat tähän. */
 const M102 = JSON.parse(readFileSync(new URL('../../docs/i18n/curriculum_kaannettava.sv.MASTER.json', import.meta.url), 'utf8'));
 export const E102 = (avain, vanha) => { const m = /^sn_(y_[hp]\d)$/.exec(avain); const s = m && M102[m[1] + '.nimi']; return typeof s === 'string' ? s.charAt(0) + s.slice(1).toLowerCase() : vanha; };
