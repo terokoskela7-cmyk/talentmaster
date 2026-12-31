@@ -1,6 +1,6 @@
 # JOUKKUETAKTISET TEEMAT — YKSILÖN KONSEPTEIHIN LINKITETTYNÄ (OMA VERSIO, MASTER)
 
-> Yhtenäinen master (16 teemaa, uusi numerointi build→progress→finish). Korvaa erillisen täydennysdokumentin. Joukkuetaso on konteksti, jossa yksilön konseptit elävät: jokainen joukkue-KPI toteutuu vain yksilöiden Y-konseptien kautta, ja pelipaikkavaiheessa sama teema tarkentuu pelipaikkakoodeiksi. Koodit: **J-H** hyökkääminen, **J-P** puolustaminen, **J-S** tilanteenvaihdot, **J-E** erikoistilanteet. Jokainen teema: pelitilanne + KPI (käskyverbi+kaksoispiste+perustelu) + linkitys + cue + konseptipeli. Painotus: perusvaihe (6–9) ydin → yhteispelivaihe (10–14) syventää → pelipaikkavaihe (U15→) erikoistaa.
+> Yhtenäinen master (17 teemaa, uusi numerointi build→progress→finish). Korvaa erillisen täydennysdokumentin. Joukkuetaso on konteksti, jossa yksilön konseptit elävät: jokainen joukkue-KPI toteutuu vain yksilöiden Y-konseptien kautta, ja pelipaikkavaiheessa sama teema tarkentuu pelipaikkakoodeiksi. Koodit: **J-H** hyökkääminen, **J-P** puolustaminen, **J-S** tilanteenvaihdot, **J-E** erikoistilanteet. Jokainen teema: pelitilanne + KPI (käskyverbi+kaksoispiste+perustelu) + linkitys + cue + konseptipeli. Painotus: perusvaihe (6–9) ydin → yhteispelivaihe (10–14) syventää → pelipaikkavaihe (U15→) erikoistaa.
 
 ## JOUKKUEEN HYÖKKÄÄMINEN
 
@@ -156,6 +156,18 @@
 **Cue:** 1. Miltä korkeudelta puolustitte – oliko koko joukkue samalla? 2. Mikä trigger käynnisti prässin – oliko se oikea hetki? 3. Sitoutuiko koko joukkue vai jäikö joku?
 **Konseptipeli:** *Triggerpeli* – sääntö määrää triggerin (esim. taakse menevä pallo); puolustava joukkue 2 pistettä pallonvoitosta 6 sekunnissa triggeristä, hyökkäävä piste jos selviää prässistä. 8v8.
 
+### J-P7: BOKSIN PUOLUSTAMINEN JA MAALIN SUOJAAMINEN
+*Pelitilanne: vastustaja on päässyt viimeiselle kolmannekselle – laukaukset, keskitykset ja irtopallot puolustetaan oman maalin edessä.*
+| KPI | Konsepti |
+|---|---|
+| a | Olkaa pallon ja maalin välissä ja peittäkää laukaus: lyhyt etäisyys laukojaan pienentää maalin |
+| b | Jakakaa vaarallisimmat alueet ennen keskitystä: etutolppa, takatolppa ja taaksepäin syötetty pallo – jokaisella alueella on vastuupelaaja |
+| c | Pelatkaa tilanne loppuun: irtopallo ratkaisee, ja linja nousee vasta, kun pallo on poissa |
+*Painotus: yhteispelivaihe – oman boksin puolustaminen. Pelimuoto: 8v8 → 11v11.*
+*Yksilökonseptit: Y-P1, Y-P2, Y-P4.*
+**Cue:** 1. Kuka oli pallon ja maalin välissä, kun laukaus lähti? 2. Kuka vastasi etutolpasta, takatolpasta ja taaksepäin syötetystä pallosta? 3. Kuka voitti irtopallon – ja mitä sitten tapahtui?
+**Konseptipeli:** *Boksin puolustus* – hyökkääjät keskittävät laidalta tai syöttävät taaksepäin; maali 1 piste, puolustukselle 1 piste peitetystä laukauksesta tai katkosta boksissa. 5v5 + MV.
+
 ## TILANTEENVAIHDOT
 
 ### J-S1: TILANTEENVAIHTO HYÖKKÄYKSESTÄ PUOLUSTUKSEEN (vastaprässi menetyshetkellä)
@@ -226,6 +238,7 @@
 | J-P4 Alivoiman tasaaminen | Y-P1a, Y-P2e | T-P3d, KK-P3, LA-P3 |
 | J-P5 Paitsiolinjalla puolustaminen | Y-P2, Y-P4c | T-P1/P5b, LP-P1, MV-P2 |
 | J-P6 Joukkueprässi ja prässäystriggerit | Y-P1, Y-P2, Y-H0d | KH-P2/P4, KY-P3, LA-P4, KK-P6 |
+| J-P7 Boksin puolustaminen ja maalin suojaaminen | Y-P1, Y-P2, Y-P4 | – |
 | J-S1 Tilanteenvaihto H→P (vastaprässi) | Y-P1, Y-H0d, Y-P4d | Kaikkien vastaprässi-/jatkotilanneteemat |
 | J-S2 Tilanteenvaihto P→H | Y-H0, Y-H2b, Y-H7 | KH-P5, KY-P4, LA-P5, MV-H3 |
 | J-E1 Hyökkäävät erikoistilanteet | Y-H9, Y-H7 | KH-H4, T-P4c, T-P5 |
@@ -245,3 +258,4 @@
 | J-E-teemoihin lisätty T-P4c (ilmakamppailut) | Erikoistilanteet ratkeavat usein ilmassa |
 | Tilanteenvaihdot (J-S) omana ryhmänä, KPI-tasolla | Lähteessä vain maininta |
 | Kytkentämatriisi 11→16 riviä, kahteen lukusuuntaan | Uudet teemat kytketty; oma rakenne |
+| J-P7 Boksin puolustaminen ja maalin suojaaminen (17. teema) | Viimeistelyn estämiselle ei ollut omaa aihetta; linja nostaa oman boksin puolustamisen, keskitykset ja laukausten peittämisen esiin (PR 1d-0) |
