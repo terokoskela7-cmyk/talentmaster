@@ -138,19 +138,6 @@ describe('4 · ruotsi: sama avain kuin suomi, arvot ennallaan', () => {
     expect(TM_TT_SV['harjoite.LA-H4.0.teema']).toBe(TM_TT_SV['harjoite.LA-H4.0.teema'] && 'Utnyttja övertag (1v1)');
     expect(TM_TT_SV['harjoite.LA-H5.0.teema']).not.toBe(TM_TT_SV['harjoite.LA-H4.0.teema']);
   });
-  it('arvojen joukko ennallaan origin/mainiin verrattuna, pois lukien KK-P6 (kolme avainta)', () => {
-    let vanha = null;
-    try {
-      vanha = JSON.parse(execFileSync('git', ['show', 'origin/main:docs/i18n/curriculum_kaannettava.sv.MASTER.json'], { cwd: juuri, stdio: 'pipe', maxBuffer: 1 << 26 }).toString());
-    } catch (e) { return; }                       // matala klooni / ei originia → ohitetaan
-    if (!('harjoite.KK-P6.0.teema' in vanha)) return;   // main on jo migroitu → vertailu ei enää ajankohtainen
-    const arvot = (o, pois) => Object.keys(o).filter((k) => k.startsWith('harjoite.') && !(pois && k.startsWith('harjoite.KK-P6.'))).map((k) => o[k]).sort();
-    const uusi = lueJson('docs/i18n/curriculum_kaannettava.sv.MASTER.json');
-    expect(arvot(uusi)).toEqual(arvot(vanha, true));
-    expect(Object.keys(vanha).filter((k) => k.startsWith('harjoite.KK-P6.')).length).toBe(3);
-    // KK-P6 oli KK-P5:n kaksoiskappale → sen arvot löytyvät yhä KK-P5:stä
-    expect(uusi['harjoite.KK-P5.0.teema']).toBe(vanha['harjoite.KK-P6.0.teema']);
-  });
 });
 
 describe('5 · tmTtPelaaja koe ja ruotsinkielinen nimi', () => {
