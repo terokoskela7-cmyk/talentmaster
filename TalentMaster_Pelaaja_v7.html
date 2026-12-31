@@ -608,7 +608,7 @@ input::placeholder,textarea::placeholder{color:#8C8B86;opacity:1}
 <script src="lib/tm_kalenteri_tilaus_ui.js"></script>   <!-- K35-7b: "Lisää kalenteriini" (iCal-tilaus) -->
 <script src="lib/tm_harjoituskertyma.js"></script><script src="lib/tm_harjoituskertyma_nakyma.js"></script>   <!-- K35-6f -->
 <script src="lib/tm_kalenteri_ilmoitus.js"></script><script src="lib/tm_ilmoitus_lista.js"></script>   <!-- V2 P0.4: tapahtuman päättyminen + ilmoituksen päivä (jaettu Pelaaja + Vanhempi) -->
-<script src="lib/tm_p7_nakyma.js"></script><script src="lib/tm_sanasto.js"></script><script src="lib/tm_p7_jakso.js"></script>   <!-- Pelaaja erä 1 PR A: vierityksen/kenttien säilytys, uloskirjaus, kielirivi · uusi jakso: sanasto (aiheen nimi) + jakson päättely (lib/tm_p7_jakso.js) -->
+<script src="lib/tm_p7_nakyma.js"></script><script src="lib/tm_kirjaudu.js"></script><script src="lib/tm_sanasto.js"></script><script src="lib/tm_p7_jakso.js"></script>   <!-- Pelaaja erä 1 PR A: vierityksen/kenttien säilytys, uloskirjaus, kielirivi · uusi jakso: sanasto (aiheen nimi) + jakson päättely (lib/tm_p7_jakso.js) -->
 <script src="lib/tm_kehityskaari.js"></script>   <!-- Trendi Vaihe 2: kehityskaari (§7.22 kannustava) · v4 = K4 (FLEI "Kehon valmius" + §22 alusta-vartija pelaaja-renderissä) -->
 </head>
 <body>
@@ -660,7 +660,8 @@ input::placeholder,textarea::placeholder{color:#8C8B86;opacity:1}
     if (vanhaLoc && !localStorage.getItem('tm_kieli')) localStorage.setItem('tm_kieli', vanhaLoc === 'de' ? 'fi' : vanhaLoc);
     if (vanhaLoc != null) localStorage.removeItem('tm_loc');
   } catch(e) { /* ei kriittinen */ }
-  if (typeof tmKieliInitSeura === 'function') tmKieliInitSeura(null);   // aktivoi tm_kieli (localStorage → 'fi'); seura.kieli asetetaan kirjautumisen jälkeen
+  if (typeof tmKieliInitSeura === 'function') tmKieliInitSeura(null);   // aktivoi tm_kieli (localStorage → 'fi'); seura.kieli asetetaan kirjautumisen jälkeen · OSA D: sv-selain ennen kirjautumista (ei tallenneta)
+  try { if (window.TM_KIRJAUDU && window.TM_KIRJAUDU.tmKirjKaytossa({ search: location.search, storage: localStorage }) && window.TM_KIRJAUDU.tmKirjAlkuKieli({ storage: localStorage, navigator: navigator }) === 'sv') tmAsetaKieli('sv', false); } catch (e) { /* ei kriittinen */ }
   // Synkkaa kielivalitsimen aktiivinen nappi tm_kieli:in (FI/SV/EN; DE pudotettu).
   try { var _ak = (typeof tmNykyinenKieli === 'function' ? tmNykyinenKieli() : 'fi'); document.querySelectorAll('.loc-btn').forEach(function(b){ b.classList.toggle('on', b.textContent === String(_ak).toUpperCase()); }); } catch(e) {}
 })();
@@ -928,8 +929,9 @@ function _goPin(syy) {
   try { console.warn('[pin] ' + syy); } catch (e) { /* ei konsolia */ }
   go('pin');
 }
+let _p7KirjLi = null; function _p7KirjKaytossa() { try { return !!window.TM_KIRJAUDU && !_isDemoUser && window.TM_KIRJAUDU.tmKirjKaytossa({ search: location.search, storage: window.localStorage }); } catch (e) { return false; } } function _p7KirjL() { return _p7KirjLi || (_p7KirjLi = window.TM_KIRJAUDU.tmKirjLiima({ win: window, doc: document, t: _p7K1T, kieli: () => (typeof tmNykyinenKieli === 'function' ? tmNykyinenKieli() : 'fi'), draw: () => draw(), kirjaudu: (p) => _kirjaudu(p), getPin: () => _pin, setPin: (v) => { _pin = v; }, muistettu: _muistettuTunnus, poistaMuistettu: () => { try { localStorage.removeItem(_TUNNUS_LS); } catch (e) { /* estetty */ } }, linkki: _linkkiKirjautuminen, naytaPalloIdKentta: _naytaPalloIdKentta })); }   // OSA D: lib/tm_kirjaudu.js (vain ulkoasu; _kirjaudu ennallaan)
 
-function rPin(){
+function rPin(){ if (_p7KirjKaytossa()) return _p7KirjL().html();   // OSA D: uusi kirjautumissivu (?uusi_kirjautuminen=1 tai laitemerkki tm_kentta_laite); muuten vanha sivu ennallaan
   const keys=['1','2','3','4','5','6','7','8','9','','0','⌫'];
   const p=_pelaaja;
   const streak=_haeStreak(), _dm=document.body.classList.contains('demo-mode');   // putki/viikko/Tällä viikolla vain demossa: kirjautumissivu ei näytä edellisen pelaajan tietoja
@@ -1311,7 +1313,7 @@ async function _p7LataaLiput() {
   let kentta = false;
   try {
     const jd = await _ennakkoOta('liput', _hakuLiput);
-    kentta = !!(window.TM_LIPUT && window.TM_LIPUT.tmKenttaLippu(jd && jd.exists ? jd.data() : null, null));   // pelaajalla vain uusi dokumentti (vanha seurat.liput.kentta ei ole luettavissa)
+    kentta = !!(window.TM_LIPUT && window.TM_LIPUT.tmKenttaLippu(jd && jd.exists ? jd.data() : null, null)); if (window.TM_KIRJAUDU) window.TM_KIRJAUDU.tmKirjMerkkiLS(kentta);   // OSA D: laitemerkki vain kun luku onnistui   // pelaajalla vain uusi dokumentti (vanha seurat.liput.kentta ei ole luettavissa)
   } catch (e) { console.warn('[K1] liput:', e && e.message); }   // virhe/puuttuva → false → vanha näkymä
   window._p7Liput = kentta;
   if (kentta && _tab === 'tanaan' && ['lataa', 'pin', 'train', 'haptic', 'offline', 'parent', 'vapaa', 'haaste', 'valinta'].indexOf(_sc) < 0 && typeof draw === 'function') draw();
@@ -4721,7 +4723,7 @@ function _nollaaPelaajaTila() {
   _pelaaja = null; _ladattu = {}; _flei = {}; _stage = '2_rakentaja'; _streak = 0; _streakLastDate = null; _kirjVanhin = undefined; _kirjDpv = undefined; _viimeisinKehu = null; _tekniikkaData = null;
   _tdoneCalled = false; _vaTyyppi = null; _vaFiilis = null; _vaKavereita = 0; _vaSaved = false; _haAnswered = {}; _takautuvaTyyppi = null; _takautuvaKesto = null;
   if (window.TM_P7_NAKYMA) TM_P7_NAKYMA.nollaaIkkuna(window);
-  window._seuraId = null;
+  window._seuraId = null; if (_p7KirjLi) _p7KirjLi.nollaa();   // OSA D: uuden kirjautumissivun syötteet pois
 }
 async function kirjauduUlos() {
   _uloskirjautunut = true;
@@ -5576,7 +5578,7 @@ window._tallennaTakautuva = _tallennaTakautuva;
 const _TUNNUS_LS = 'tm_pelaaja_tunnus';
 let _pinIlmoitus = '';
 function _muistettuTunnus() { try { return localStorage.getItem(_TUNNUS_LS) || ''; } catch (e) { return ''; } }
-function _pinVirhe(t) { const e = document.getElementById('pinVirhe'); if (e) e.textContent = t; }
+function _pinVirhe(t) { const e = document.getElementById('pinVirhe'); if (!e) return; if (window._p7KirjA && window._p7KirjA.virhe(e, t)) return; e.textContent = t; }
 const _PK_VIRHE_TUNNISTUS = 'Tunnus tai PIN on väärin.';   // PALVELIMEN viesti-vakio (vertailu e.message === …), EI näyttöteksti — näytetään T('tunnus_tai_pin_on_vaarin')
 /* Suostumus ennen kirjautumista (1.10.2026): oikea PIN, mutta huoltaja ei ole antanut suostumusta → ei tokenia.
    Palvelin tarkistaa tämän VASTA oikean PIN:n jälkeen, joten viesti ei paljasta mitään väärällä PIN:llä. */
@@ -5625,7 +5627,7 @@ async function _kirjaudu(pin) {
     const koodi = String((e && e.code) || '').replace(/^functions\//, '');
     const viesti = String((e && e.message) || '');
     _pin = ''; draw();
-    if (koodi === 'resource-exhausted') { _pinVirhe(viesti || T('liian_monta_yritysta_yrita_myohemm')); return; }
+    if (koodi === 'resource-exhausted') { _pinVirhe(T('liian_monta_yritysta_yrita_myohemm')); return; }   // paikallinen käännetty teksti (palvelimen viesti on vain suomeksi)
     if (koodi === 'invalid-argument' || viesti === _PK_VIRHE_TUNNISTUS) { _pinVirhe(T('tunnus_tai_pin_on_vaarin')); return; }
     if (koodi === 'failed-precondition' && e && e.details && e.details.syy === 'suostumus_puuttuu') { _pinVirhe(T('huoltajasi_ei_ole_viela_antanut')); return; } if (koodi === 'failed-precondition' && e && e.details && e.details.syy === 'ika_alle_10') { _pinVirhe(T('ika_alle_10')); return; }   // 8–9 v -esto · B9: peruttu suostumus → lempeä teksti (PM päätös 7)
     if (koodi === 'failed-precondition' && e && e.details && e.details.syy === 'suostumus_peruttu') { _pinVirhe(T('suostumus_peruttu')); return; }

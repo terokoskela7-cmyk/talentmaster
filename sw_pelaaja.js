@@ -90,6 +90,7 @@ function onAllowlist(url) {
   if (url.indexOf('/lib/tm_kentta.js') !== -1) return true;   // K0: Kenttä-komponentti
   if (url.indexOf('/lib/tm_viikon_osa.js') !== -1) return true;   // K1b/4: viikon osa (Tämän viikon fokus) pelaajan Viikko-kortilla
   if (url.indexOf('/lib/tm_pelaajatekstit') !== -1) return true;   // pelaajatekstit (sv-erä 115): ydinasioiden omat tekstit + data
+  if (url.indexOf('/lib/tm_kirjaudu.js') !== -1) return true;   // OSA D: uusi kirjautumissivu (offline-avaus: sama sivu kuin verkossa)
   if (url.indexOf('/lib/tm_kentta_spec.js') !== -1) return true;   // C: pelaajan kenttäpiirros valmentajan asettamasta alueesta
   if (/\/lib\/tm_(liput|kielletyt|tukitavoitteet|joukkuejakso|taman_tueksi|tanaan_kentta|viikkokatsaus|treeni_sivu|tanaan_c3|muu_liikunta)\.js/.test(url)) return true;   // K1: Kenttä-näkymän libit (versioituja)
   if (url.indexOf('/lib/tm_jakson_valinta') !== -1 || url.indexOf('/lib/tm_sitoumus.js') !== -1) return true;   // ALOITUSSIVU B: jakson valinta (versioitu)
