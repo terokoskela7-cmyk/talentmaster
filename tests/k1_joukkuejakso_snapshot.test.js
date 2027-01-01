@@ -12,11 +12,19 @@ const JF = (lisa) => Object.assign({ osa_alueet: { tekninen_taktinen: { nimi: 'K
 const DOC = (lisa) => ({ nimi: 'KPV U13', jaksofokus: JF(lisa), jaksofokus_historia: [{ salainen: 'x' }] });
 
 describe('tmJoukkuejaksoSnapshot', () => {
-  it('täsmälleen {jid, alku, kesto_vk, nimi, viikot:[{vk, tavoite}]} — EI asetti/lahde/historia/katselmus; viikot järjestettynä ilman lahde-kenttää; nimi = tekninen_taktinen.nimi', () => {
+  it('täsmälleen {jid, alku, kesto_vk, nimi, fy, viikot:[{vk, tavoite}]} — EI asetti/lahde/historia/katselmus; viikot järjestettynä ilman lahde-kenttää; nimi = tekninen_taktinen.nimi', () => {
     const s = J.tmJoukkuejaksoSnapshot(DOC(), 'kpv_u13');
-    expect(Object.keys(s).sort()).toEqual(['alku', 'jid', 'kesto_vk', 'nimi', 'viikot']);
-    expect(s).toEqual({ jid: 'kpv_u13', alku: '2026-10-05', kesto_vk: 6, nimi: 'Kuljettaminen', viikot: [{ vk: 1, tavoite: 'Ensikosketus' }, { vk: 2, tavoite: 'Käännös' }] });
+    expect(Object.keys(s).sort()).toEqual(['alku', 'fy', 'jid', 'kesto_vk', 'nimi', 'viikot']);
+    expect(s).toEqual({ jid: 'kpv_u13', alku: '2026-10-05', kesto_vk: 6, nimi: 'Kuljettaminen', fy: null, viikot: [{ vk: 1, tavoite: 'Ensikosketus' }, { vk: 2, tavoite: 'Käännös' }] });
     s.viikot.forEach((v) => expect(Object.keys(v).sort()).toEqual(['tavoite', 'vk'])); expect(JSON.stringify(s)).not.toMatch(/uid-1|salainen|seura|oma|katselmus/);
+  });
+  it('fy (kotitreeni PR A): vain teeman avain fy_* tai null — ei nimeä eikä ohjelma_id:tä; vanha kopio ilman avainta = ei teemaa', () => {
+    const fy = (osa) => J.tmJoukkuejaksoSnapshot(DOC({ osa_alueet: Object.assign({ tekninen_taktinen: { nimi: 'Kuljettaminen' } }, osa) }), 'j').fy;
+    expect(fy({ fyysinen: { avain: 'fy_ketteryys', nimi: 'Ketteryys', lahde: 'teema' } })).toBe('fy_ketteryys');
+    expect(fy({ fyysinen: { avain: null, nimi: 'Oma painopiste', lahde: 'oma' } })).toBeNull();
+    expect(fy({ fyysinen: { avain: null, nimi: 'Seuran ohjelma', ohjelma_id: 'o1', lahde: 'seura' } })).toBeNull();
+    expect(fy({ fyysinen: { avain: 'Ketteryys!', nimi: 'x' } })).toBeNull(); expect(fy({})).toBeNull();
+    expect(JSON.stringify(J.tmJoukkuejaksoSnapshot(DOC({ osa_alueet: { tekninen_taktinen: { nimi: 'K' }, fyysinen: { avain: 'fy_nopeus', nimi: 'Nopeus', ohjelma_id: 'o1' } } }), 'j'))).not.toMatch(/Nopeus|o1/);
   });
   it('null kun jaksoa/nimeä/alkua/kestoa/jid:tä ei ole; kelvottomat viikot (yli keston, tyhjä, ei-teksti) suodatetaan', () => {
     for (const d of [null, {}, { jaksofokus: {} }, DOC({ osa_alueet: {} }), DOC({ alku: 'huomenna' }), DOC({ kesto_vk: 0 }), DOC({ osa_alueet: { tekninen_taktinen: { nimi: '  ' } } })]) expect(J.tmJoukkuejaksoSnapshot(d, 'j')).toBeNull();
@@ -38,7 +46,7 @@ describe('tmJoukkuejaksoSynkka (J2-propagointi)', () => {
   it('viikkotavoite muuttuu (sama alku): päivittyvät vain pelaajat, joilla sama jid + alku — myös vanha {jid, alku} -viite saa koko snapshotin; muut pelaajat ja toinen joukkue eivät', () => {
     const r = J.tmJoukkuejaksoSynkka(VANHA, DOC({ viikot: [{ vk: 1, tavoite: 'Uusi' }] }), 'kpv_u13', pelaajat);
     expect(r.ohitettu).toBeNull(); expect(r.paivitykset.map((x) => x.id)).toEqual(['a', 'b', 'h']);
-    r.paivitykset.forEach((x) => { expect(Object.keys(x.update)).toEqual(['jaksofokus.joukkuejakso_viite']); expect(x.update['jaksofokus.joukkuejakso_viite']).toEqual({ jid: 'kpv_u13', alku: '2026-10-05', kesto_vk: 6, nimi: 'Kuljettaminen', viikot: [{ vk: 1, tavoite: 'Uusi' }] }); });
+    r.paivitykset.forEach((x) => { expect(Object.keys(x.update)).toEqual(['jaksofokus.joukkuejakso_viite']); expect(x.update['jaksofokus.joukkuejakso_viite']).toEqual({ jid: 'kpv_u13', alku: '2026-10-05', kesto_vk: 6, nimi: 'Kuljettaminen', fy: null, viikot: [{ vk: 1, tavoite: 'Uusi' }] }); });
   });
   it('ALKU MUUTTUU (sama jakso, edellinen alku): pelaajat haetaan EDELTÄVÄLLÄ alulla ja viite.alku päivittyy uuteen', () => {
     const r = J.tmJoukkuejaksoSynkka(VANHA, DOC({ alku: '2026-10-12' }), 'kpv_u13', pelaajat);

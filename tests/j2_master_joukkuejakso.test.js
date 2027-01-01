@@ -154,7 +154,7 @@ describe('K1/A · J2-tallennus propagoi viikkotavoitteet pelaajien joukkuejakso_
     const e = await perusta([P('a', { jid: 'kpv_u13', alku: A1 }), P('b', { jid: 'kpv_u13', alku: A1, kesto_vk: 6, nimi: 'Vanha', viikot: [] }), P('c', { jid: 'kpv_u13', alku: '2020-01-06' }), P('d', { jid: 'kpv_u14', alku: A1 }), { id: 'e', jaksofokus: null }]);
     await muokkaa(e, { _jjVk_1: 'Syöttö kahdella kosketuksella' });
     expect(viiteIdt(e)).toEqual(['a', 'b']); expect(e.log.luvut).toContain('pelaajat?jaksofokus.joukkuejakso_viite.jid==kpv_u13');
-    e.log.pelaajaUpd.forEach((u) => { expect(Object.keys(u.data)).toEqual(['jaksofokus.joukkuejakso_viite']); const v = u.data['jaksofokus.joukkuejakso_viite']; expect(Object.keys(v).sort()).toEqual(['alku', 'jid', 'kesto_vk', 'nimi', 'viikot']); expect(v).toMatchObject({ jid: 'kpv_u13', alku: A1, kesto_vk: 6, nimi: 'Syöttötaito ja -peli', viikot: [{ vk: 1, tavoite: 'Syöttö kahdella kosketuksella' }] }); });
+    e.log.pelaajaUpd.forEach((u) => { expect(Object.keys(u.data)).toEqual(['jaksofokus.joukkuejakso_viite']); const v = u.data['jaksofokus.joukkuejakso_viite']; expect(Object.keys(v).sort()).toEqual(['alku', 'fy', 'jid', 'kesto_vk', 'nimi', 'viikot']); expect(v).toMatchObject({ jid: 'kpv_u13', alku: A1, kesto_vk: 6, nimi: 'Syöttötaito ja -peli', viikot: [{ vk: 1, tavoite: 'Syöttö kahdella kosketuksella' }] }); });
     expect(e.log.toastit.some(([t, k]) => /Joukkuejakso tallennettu ✓/.test(t) && k === 'ok')).toBe(true); expect(kortti(e)).not.toContain('tm-jj-synkka');
   });
   it('ALKU MUUTTUU (sama jakso): pelaajat haetaan edeltävällä alulla ja heidän viite.alku päivittyy uuteen; uudelleenajo vanhalla parilla ei osu jo päivitettyihin', async () => {

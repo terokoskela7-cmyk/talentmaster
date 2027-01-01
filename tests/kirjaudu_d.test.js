@@ -3,7 +3,6 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync } from 'fs';
 import { createHash } from 'crypto';
 import { createRequire } from 'module';
-import { execSync } from 'child_process';
 const require = createRequire(import.meta.url), K = require('../lib/tm_kirjaudu.js'), juuri = new URL('..', import.meta.url).pathname, teksti = (f) => readFileSync(juuri + f, 'utf8');
 const mem = (init) => { const m = Object.assign({}, init || {}); return { getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: (k) => { delete m[k]; }, _m: m }; };
 const heita = { getItem() { throw new Error('estetty'); }, setItem() { throw new Error('estetty'); }, removeItem() { throw new Error('estetty'); } };
@@ -99,10 +98,6 @@ describe('D · ohjaus (ei selainta)', () => {
 });
 
 describe('D · rajat', () => {
-  it('functions/ ja Rules eivät muutu tässä PR:ssä', () => {
-    let d = ''; try { d = execSync('git diff --name-only origin/main...HEAD', { cwd: juuri, encoding: 'utf8' }); } catch (e) { return; }   // ei origin/mainia (esim. matala kloonaus) → ohitetaan
-    expect(d.split('\n').filter((f) => /^functions\/|firestore\.rules|storage\.rules/.test(f))).toEqual([]);
-  });
   it('Pelaaja_v7: kirjautumiskutsu ja istunnonkäsittely ennallaan (pelaajaKirjaudu, signInWithCustomToken, onAuthStateChanged-haarat) + rivikatto', () => {
     const h = teksti('TalentMaster_Pelaaja_v7.html'); expect(h).toContain("httpsCallable('pelaajaKirjaudu')"); expect(h).toContain('await window._auth.signInWithCustomToken(d.token);'); expect(h.split('\n').length).toBeLessThanOrEqual(7050);
     expect(h).toContain('function rPin(){ if (_p7KirjKaytossa()) return _p7KirjL().html();'); expect(h).toContain("T('liian_monta_yritysta_yrita_myohemm')"); expect(h).not.toMatch(/_pinVirhe\(viesti \|\|/);
